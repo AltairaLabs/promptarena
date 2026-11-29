@@ -112,14 +112,6 @@ Next: [Your first pack](/packc/tutorials/01-first-pack/).
       "description": "A friendly assistant that greets users",
       "id": "greeting",
       "name": "Greeting Assistant",
-      "pipeline": {
-        "middleware": [
-          { "config": { "allow_undefined": true, "strict_mode": false }, "type": "template" },
-          { "config": { "retry_attempts": 3, "timeout": 30 }, "type": "provider" },
-          { "config": { "fail_fast": false }, "type": "validator" }
-        ],
-        "stages": ["template", "provider", "validator"]
-      },
       "system_template": "You are a friendly assistant. Greet the user warmly.\n",
       "version": "v1.0.0"
     }
