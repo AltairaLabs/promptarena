@@ -106,8 +106,7 @@ The pack's top-level `version` is `--pack-version`, or `v1.0.0` without it, and 
       "name": "Greeting Assistant",
       "version": "v1.0.0",
       "system_template": "You are a friendly assistant...",
-      "variables": [ ... ],
-      "pipeline": { ... }
+      "variables": [ ... ]
     }
   },
   "template_engine": {
