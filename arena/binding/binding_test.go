@@ -4,6 +4,7 @@ import (
 	"context"
 	"testing"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/classify"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
@@ -29,14 +30,14 @@ func registries(t *testing.T) (*providers.Registry, *inference.Registry) {
 }
 
 func TestNewReturnsNilWhenNothingIsWired(t *testing.T) {
-	require.Nil(t, New(nil, nil, nil),
+	require.Nil(t, NewWithInference(nil, nil, nil),
 		"a binding over nothing must be nil so the runtime reports ErrNoBinding, "+
 			"which is a different fix from an unbound key")
 }
 
 func TestLLMResolvesAProviderID(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, nil)
+	b := NewWithInference(pr, ir, nil)
 
 	p, err := b.LLM("agent")
 	require.NoError(t, err)
@@ -45,7 +46,7 @@ func TestLLMResolvesAProviderID(t *testing.T) {
 
 func TestLLMResolvesAJudgeAlias(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, map[string]string{"grader": "agent"})
+	b := NewWithInference(pr, ir, map[string]string{"grader": "agent"})
 
 	p, err := b.LLM("grader")
 	require.NoError(t, err)
@@ -58,7 +59,7 @@ func TestLLMResolvesAJudgeAlias(t *testing.T) {
 // hunting for a missing provider instead of looking at the one they supplied.
 func TestLLMReportsAnInferenceProviderAsTheWrongKind(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, nil)
+	b := NewWithInference(pr, ir, nil)
 
 	_, err := b.LLM("topic")
 	require.ErrorIs(t, err, evals.ErrWrongKind)
@@ -67,7 +68,7 @@ func TestLLMReportsAnInferenceProviderAsTheWrongKind(t *testing.T) {
 
 func TestLLMReportsAnUnknownNameAsUnbound(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, nil)
+	b := NewWithInference(pr, ir, nil)
 
 	_, err := b.LLM("nobody")
 	require.ErrorIs(t, err, evals.ErrUnboundKey)
@@ -83,7 +84,7 @@ func TestClassifierReturnsTheNamedInferenceProvider(t *testing.T) {
 	ir := inference.NewRegistry()
 	require.NoError(t, ir.Register("first", &stubInference{name: "first"}))
 	require.NoError(t, ir.Register("wanted", wanted))
-	b := New(providers.NewRegistry(), ir, nil)
+	b := NewWithInference(providers.NewRegistry(), ir, nil)
 
 	got, err := b.Classifier("wanted")
 	require.NoError(t, err)
@@ -94,7 +95,7 @@ func TestClassifierReturnsTheNamedInferenceProvider(t *testing.T) {
 
 func TestClassifierReportsAnLLMAsTheWrongKind(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, nil)
+	b := NewWithInference(pr, ir, nil)
 
 	_, err := b.Classifier("agent")
 	require.ErrorIs(t, err, evals.ErrWrongKind)
@@ -107,8 +108,23 @@ func TestClassifierReportsAnLLMAsTheWrongKind(t *testing.T) {
 // the registry on the context instead.
 func TestAnEmptyKeyNeverResolves(t *testing.T) {
 	pr, ir := registries(t)
-	b := New(pr, ir, nil)
+	b := NewWithInference(pr, ir, nil)
 
 	_, err := b.Classifier("")
+	require.ErrorIs(t, err, evals.ErrUnboundKey)
+}
+
+// New is the v2.8 signature, kept so the module stays compatible. It still
+// resolves LLM providers, but PromptKit no longer reads the classify registry
+// it takes, so no classifier is reachable through it.
+func TestDeprecatedNewResolvesLLMsButNoClassifiers(t *testing.T) {
+	pr, _ := registries(t)
+	b := New(pr, classify.NewRegistry(), nil)
+
+	p, err := b.LLM("agent")
+	require.NoError(t, err)
+	require.Equal(t, "agent", p.ID())
+
+	_, err = b.Classifier("topic")
 	require.ErrorIs(t, err, evals.ErrUnboundKey)
 }

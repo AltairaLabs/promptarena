@@ -5,6 +5,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/classify"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
@@ -127,6 +128,13 @@ func (h *EvalOrchestrator) SetMetadata(metadata map[string]any) {
 	}
 	h.metadata = metadata
 }
+
+// SetClassifyRegistry is kept for API compatibility and does nothing.
+//
+// Deprecated: use SetInferenceRegistry. PromptKit no longer reads a
+// classify.Registry; classifier-backed checks resolve through the inference
+// registry.
+func (h *EvalOrchestrator) SetClassifyRegistry(_ *classify.Registry) {}
 
 // SetInferenceRegistry sets the inference.Registry attached to the context
 // passed to every eval/assertion handler. Safe to call with nil.
