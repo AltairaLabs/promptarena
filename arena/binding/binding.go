@@ -16,6 +16,7 @@ package binding
 import (
 	"fmt"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/classify"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
@@ -32,10 +33,24 @@ type Binding struct {
 
 var _ evals.ProviderBinding = (*Binding)(nil)
 
-// New returns the binding for a run, or nil when nothing was wired that a pack
-// could name. A nil binding is meaningful: the runtime reports "no binding
-// configured", which is a different fix from "you named something unbound".
+// New returns a binding that resolves LLM providers only.
+//
+// Deprecated: use NewWithInference. PromptKit no longer reads a
+// classify.Registry, so the classifier registry passed here is ignored and a
+// classifier-backed check bound through this binding finds no classifier.
 func New(
+	providerRegistry *providers.Registry,
+	_ *classify.Registry,
+	judgeAliases map[string]string,
+) evals.ProviderBinding {
+	return NewWithInference(providerRegistry, nil, judgeAliases)
+}
+
+// NewWithInference returns the binding for a run, or nil when nothing was
+// wired that a pack could name. A nil binding is meaningful: the runtime
+// reports "no binding configured", which is a different fix from "you named
+// something unbound".
+func NewWithInference(
 	providerRegistry *providers.Registry,
 	inferenceRegistry *inference.Registry,
 	judgeAliases map[string]string,

@@ -238,7 +238,7 @@ func buildProviderBinding(
 			aliases[name] = jt.Provider.ID
 		}
 	}
-	return binding.New(providerRegistry, inferenceRegistry, aliases)
+	return binding.NewWithInference(providerRegistry, inferenceRegistry, aliases)
 }
 
 // registerMediaGenTools wires the built-in image__generate / video__generate
