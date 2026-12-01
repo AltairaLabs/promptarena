@@ -155,9 +155,7 @@ func (r *CheckResult) addAll(isErr bool, stage, source string, msgs []string) {
 // `packc compile-prompt` and `packc validate` (ValidatePackFile), so the three
 // never disagree about whether a finding is an error or a warning.
 func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string) {
-	skillErrs, skillWarnings := runSkillValidation(pack, configDir)
-	r.addAll(true, StageSkills, configFile, skillErrs)
-	r.addAll(false, StageSkills, configFile, skillWarnings)
+	r.addAll(true, StageSkills, configFile, ValidateSkillErrors(pack, configDir))
 
 	wf := pack.ValidateWorkflow()
 	r.addAll(true, StageWorkflow, configFile, wf.Errors)

@@ -1,6 +1,7 @@
 package arenaconfig
 
 import (
+	"errors"
 	"fmt"
 	"maps"
 	"slices"
@@ -17,10 +18,12 @@ var toolCallAssertionTypes = map[string]bool{
 	"tools_called_session": true,
 }
 
-// validateToolUsage warns about tools the model is never offered. A prompt
-// offers the model only the tools in its allowed_tools, plus whatever an
-// active skill grants. A real model never calls a tool the config defines but
-// no prompt or skill lists, and when a prompt offers no tools at all even a
+// validateToolUsage warns about defined tools the model is never offered. Of
+// the tools a config defines, a prompt offers the model only those in its
+// allowed_tools, plus whatever an active skill grants. (Platform tools, such as
+// workflow__transition, are offered by their feature and are never "defined".)
+// A real model never calls a tool the config defines but no prompt or skill
+// lists, and when a prompt offers no tools at all even a
 // scripted mock call does not run, so a tools_called assertion fails with
 // "got 0" — which reads like a mock problem rather than the missing
 // allowed_tools entry it is.
@@ -221,6 +224,37 @@ func (v *ConfigValidator) getAllowedToolNames() map[string]bool {
 		}
 	}
 	return allowed
+}
+
+// validateSkillAllowedTools reports, as errors, skill allowed-tools entries
+// that can never be granted: patterns, and names the config doesn't define
+// that aren't MCP tools. The runtime drops such a grant without a word, so the
+// skill silently does less than it says. packc applies the same rule.
+func (v *ConfigValidator) validateSkillAllowedTools() {
+	if len(v.config.LoadedSkillSources) == 0 {
+		return
+	}
+	reg := skills.NewRegistry()
+	if err := reg.Discover(v.config.SkillSources()); err != nil {
+		return // reported by the skills load
+	}
+	defined := v.getDefinedToolNames()
+	skipBare := false
+	for _, s := range v.config.MCPServers {
+		if s.Source != "" {
+			skipBare = true // its tools have bare names known only at run time
+		}
+	}
+
+	check := ValidationCheck{Name: "Skill allowed-tools name defined tools", Passed: true}
+	for _, sk := range reg.List() {
+		for _, issue := range SkillAllowedToolIssues(sk.Name, sk.AllowedTools, defined, skipBare) {
+			check.Passed = false
+			check.Issues = append(check.Issues, issue)
+			v.errors = append(v.errors, errors.New(issue))
+		}
+	}
+	v.checks = append(v.checks, check)
 }
 
 // getSkillGrantedToolNames returns the tools the config's skills may grant on

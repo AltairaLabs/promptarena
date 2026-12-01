@@ -1,0 +1,28 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: escalate_ticket
+spec:
+  description: "Escalate the current ticket to a manager"
+  mode: mock
+  timeout_ms: 5000
+  input_schema:
+    type: object
+    properties:
+      priority:
+        type: string
+        enum: [critical, high, medium, low]
+        description: "Escalation priority, per the escalation policy"
+      reason:
+        type: string
+        description: "Why the ticket is being escalated"
+    required:
+      - priority
+      - reason
+  output_schema:
+    type: object
+    properties:
+      ticket_id:
+        type: string
+  mock_result:
+    ticket_id: "ESC-4471"

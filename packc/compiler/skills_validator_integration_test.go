@@ -217,8 +217,8 @@ func TestValidateSkillErrors_WorkflowState(t *testing.T) {
 	})
 }
 
-func TestValidateSkills_CrossRef(t *testing.T) {
-	t.Run("missing tool warns", func(t *testing.T) {
+func TestValidateSkillErrors_AllowedTools(t *testing.T) {
+	t.Run("missing tool is an error", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSkillWithTools(t, filepath.Join(dir, "skills", "sk"), "sk", "desc", []string{"known", "unknown"})
 		pack := &prompt.Pack{Pack: packspec.Pack{
@@ -226,13 +226,25 @@ func TestValidateSkills_CrossRef(t *testing.T) {
 			Tools:   map[string]*prompt.PackTool{"known": {Name: "known"}},
 			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 		}}
-		warnings := ValidateSkills(pack, dir)
-		require.Len(t, warnings, 1)
-		assert.Contains(t, warnings[0], "unknown")
-		assert.Contains(t, warnings[0], "not defined in pack tools")
+		assert.Equal(t,
+			[]string{`skill "sk": allowed-tools entry "unknown" is not a tool this pack defines`},
+			ValidateSkillErrors(pack, dir))
 	})
 
-	t.Run("all tools known no warnings", func(t *testing.T) {
+	t.Run("MCP tool accepted, glob rejected", func(t *testing.T) {
+		dir := t.TempDir()
+		writeSkillWithTools(t, filepath.Join(dir, "skills", "sk"), "sk", "desc",
+			[]string{"mcp__github__create_issue", "mcp__github__*"})
+		pack := &prompt.Pack{Pack: packspec.Pack{
+			Skills:  []*prompt.SkillSourceConfig{{Path: "skills"}},
+			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
+		}}
+		assert.Equal(t,
+			[]string{`skill "sk": allowed-tools entry "mcp__github__*" is a pattern; list each tool by its exact name`},
+			ValidateSkillErrors(pack, dir))
+	})
+
+	t.Run("all tools known no errors", func(t *testing.T) {
 		dir := t.TempDir()
 		writeSkillWithTools(t, filepath.Join(dir, "skills", "sk"), "sk", "desc", []string{"known"})
 		pack := &prompt.Pack{Pack: packspec.Pack{
@@ -240,7 +252,7 @@ func TestValidateSkills_CrossRef(t *testing.T) {
 			Tools:   map[string]*prompt.PackTool{"known": {Name: "known"}},
 			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 		}}
-		assert.Empty(t, ValidateSkills(pack, dir))
+		assert.Empty(t, ValidateSkillErrors(pack, dir))
 	})
 
 	t.Run("inline skills skipped by cross-ref", func(t *testing.T) {
@@ -250,16 +262,18 @@ func TestValidateSkills_CrossRef(t *testing.T) {
 			},
 			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 		}}
-		assert.Empty(t, ValidateSkills(pack, "/tmp"))
+		assert.Empty(t, ValidateSkillErrors(pack, "/tmp"))
 	})
 
-	t.Run("traversal dir skipped by cross-ref", func(t *testing.T) {
+	t.Run("traversal dir reported once, not cross-checked", func(t *testing.T) {
 		dir := t.TempDir()
 		pack := &prompt.Pack{Pack: packspec.Pack{
 			Skills:  []*prompt.SkillSourceConfig{{Path: "../../etc"}},
 			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 		}}
-		assert.Empty(t, ValidateSkills(pack, dir))
+		errs := ValidateSkillErrors(pack, dir)
+		require.Len(t, errs, 1)
+		assert.Contains(t, errs[0], "path traversal detected")
 	})
 }
 

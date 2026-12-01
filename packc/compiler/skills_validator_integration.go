@@ -68,18 +68,22 @@ func ValidateSkillErrors(pack *prompt.Pack, packDir string) []string {
 		errs = append(errs, validateWorkflowStateSkills(pack.Workflow, packDir)...)
 	}
 
+	errs = append(errs, validateSkillAllowedTools(pack, packDir)...)
+
 	return errs
 }
 
-// ValidateSkills returns non-blocking warnings for skill configuration in the pack.
-func ValidateSkills(pack *prompt.Pack, packDir string) []string {
-	var warnings []string
-
-	packToolNames := make(map[string]bool)
+// validateSkillAllowedTools returns an error for each skill allowed-tools entry
+// the skill could never be granted: a pattern, or a non-MCP name the pack
+// doesn't define. The runtime drops such a grant without a word.
+// `promptarena validate` applies the same rule (arenaconfig.SkillAllowedToolIssues).
+func validateSkillAllowedTools(pack *prompt.Pack, packDir string) []string {
+	defined := make(map[string]bool, len(pack.Tools))
 	for name := range pack.Tools {
-		packToolNames[name] = true
+		defined[name] = true
 	}
 
+	var errs []string
 	for i := range pack.Skills {
 		dir := prompt.SkillPath(pack.Skills[i])
 		if dir == "" {
@@ -87,13 +91,11 @@ func ValidateSkills(pack *prompt.Pack, packDir string) []string {
 		}
 		absDir, err := ResolveSkillDir(dir, packDir)
 		if err != nil {
-			continue
+			continue // reported by validateSkillDirectory
 		}
-
-		warnings = append(warnings, checkAllowedToolsCrossRef(absDir, packToolNames)...)
+		errs = append(errs, checkAllowedToolsCrossRef(absDir, defined)...)
 	}
-
-	return warnings
+	return errs
 }
 
 // ResolveSkillDir returns the directory a skill path names. An @org/name
@@ -215,9 +217,10 @@ func validateWorkflowStateSkills(wf *prompt.WorkflowConfig, packDir string) []st
 	return errs
 }
 
-// checkAllowedToolsCrossRef checks if skill allowed-tools reference tools defined in the pack.
+// checkAllowedToolsCrossRef checks the allowed-tools of every SKILL.md under
+// absDir against the pack's tools.
 func checkAllowedToolsCrossRef(absDir string, packToolNames map[string]bool) []string {
-	var warnings []string
+	var issues []string
 
 	_ = filepath.WalkDir(absDir, func(path string, d fs.DirEntry, err error) error {
 		if err != nil || d.IsDir() || d.Name() != skillMDFilename {
@@ -229,14 +232,9 @@ func checkAllowedToolsCrossRef(absDir string, packToolNames map[string]bool) []s
 			return nil
 		}
 
-		for _, tool := range meta.AllowedTools {
-			if !packToolNames[tool] {
-				warnings = append(warnings, fmt.Sprintf(
-					"skill %q: allowed-tool %q is not defined in pack tools", meta.Name, tool))
-			}
-		}
+		issues = append(issues, arenaconfig.SkillAllowedToolIssues(meta.Name, meta.AllowedTools, packToolNames, false)...)
 		return nil
 	})
 
-	return warnings
+	return issues
 }

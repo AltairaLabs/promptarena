@@ -201,13 +201,6 @@ func parseSkillsFromConfig(cfg *arenaconfig.Config, configDir string) []prompt.S
 	return result
 }
 
-// runSkillValidation validates skill configurations in a pack, returning errors and warnings.
-func runSkillValidation(pack *prompt.Pack, dir string) (fatalErrors, warnings []string) {
-	fatalErrors = ValidateSkillErrors(pack, dir)
-	warnings = ValidateSkills(pack, dir)
-	return fatalErrors, warnings
-}
-
 // Pre-compiled regexes for SanitizePackID and validatePackID.
 var (
 	reNonAlphanumDash = regexp.MustCompile(`[^a-z0-9-]`)

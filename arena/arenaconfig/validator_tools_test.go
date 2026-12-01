@@ -341,3 +341,68 @@ func TestCheckToolModeRunnable(t *testing.T) {
 	assert.ErrorContains(t, CheckToolModeRunnable(&tools.ToolDescriptor{Name: "t", Mode: "local"}),
 		"promptarena has no local executor")
 }
+
+// writeSkill writes a SKILL.md granting allowed under dir/name and returns dir.
+func writeSkill(t *testing.T, dir, name string, allowed string) string {
+	t.Helper()
+	skillDir := filepath.Join(dir, name)
+	require.NoError(t, os.MkdirAll(skillDir, 0o750))
+	require.NoError(t, os.WriteFile(filepath.Join(skillDir, "SKILL.md"), []byte("---\nname: "+name+
+		"\ndescription: A skill.\nallowed-tools: "+allowed+"\n---\nDo it.\n"), 0o600))
+	return dir
+}
+
+// A skill that grants a tool the config doesn't define fails validation,
+// naming the skill and the tool. The runtime would drop the grant silently.
+func TestValidateSkillAllowedTools_UnknownToolIsError(t *testing.T) {
+	dir := writeSkill(t, t.TempDir(), "refunds", "[refund_order, escalate]")
+	cfg := &Config{
+		LoadedTools:        []config.ToolData{toolData("refund_order")},
+		LoadedSkillSources: []prompt.SkillSourceConfig{{Path: dir}},
+	}
+	v := NewConfigValidatorWithPath(cfg, "")
+	v.validateSkillAllowedTools()
+
+	assert.Equal(t,
+		[]string{`skill "refunds": allowed-tools entry "escalate" is not a tool this pack defines`},
+		v.GetErrors())
+	require.Len(t, v.GetChecks(), 1)
+	assert.False(t, v.GetChecks()[0].Passed)
+	assert.False(t, v.GetChecks()[0].Warning)
+}
+
+func TestValidateSkillAllowedTools_GlobIsError(t *testing.T) {
+	dir := writeSkill(t, t.TempDir(), "gh", `["mcp__github__*"]`)
+	cfg := &Config{LoadedSkillSources: []prompt.SkillSourceConfig{{Path: dir}}}
+	v := NewConfigValidatorWithPath(cfg, "")
+	v.validateSkillAllowedTools()
+
+	assert.Equal(t,
+		[]string{`skill "gh": allowed-tools entry "mcp__github__*" is a pattern; list each tool by its exact name`},
+		v.GetErrors())
+}
+
+func TestValidateSkillAllowedTools_MCPNameAccepted(t *testing.T) {
+	dir := writeSkill(t, t.TempDir(), "gh", "[mcp__github__create_issue]")
+	cfg := &Config{LoadedSkillSources: []prompt.SkillSourceConfig{{Path: dir}}}
+	v := NewConfigValidatorWithPath(cfg, "")
+	v.validateSkillAllowedTools()
+
+	assert.Empty(t, v.GetErrors())
+	require.Len(t, v.GetChecks(), 1)
+	assert.True(t, v.GetChecks()[0].Passed)
+}
+
+// A source-backed MCP server's tools have bare names known only at run time,
+// so a bare unknown name can't be judged.
+func TestValidateSkillAllowedTools_SourceBackedMCPSkipsBareNames(t *testing.T) {
+	dir := writeSkill(t, t.TempDir(), "lookup", "[search_docs]")
+	cfg := &Config{
+		LoadedSkillSources: []prompt.SkillSourceConfig{{Path: dir}},
+		MCPServers:         []config.MCPServerConfig{{Name: "docs", Source: "registry"}},
+	}
+	v := NewConfigValidatorWithPath(cfg, "")
+	v.validateSkillAllowedTools()
+
+	assert.Empty(t, v.GetErrors())
+}

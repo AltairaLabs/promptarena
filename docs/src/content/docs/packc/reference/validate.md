@@ -53,7 +53,7 @@ Errors:
 | `workflow` | `version` not 1 or 2; `states` empty; `entry` not a state; a state's `prompt_task` not a prompt (except `orchestration: composition` states); an `on_event` or `on_max_visits` target not a state; `persistence` not `transient` or `persistent`; `orchestration` not `internal`, `external`, `hybrid` or `composition`; `control` not `user` or `agent`; `composition` set without `orchestration: composition`, or missing with it |
 | `compositions` | a step graph that is not valid; a step referencing a prompt, tool or eval the pack does not define; a workflow state naming a composition that does not exist |
 | `agents` | `members` empty; `entry` not a member; a member key not a prompt; a member's `state` set without a workflow, or not a workflow state |
-| Skills | a missing directory, a path outside the pack's directory (an `@org/name` reference resolves to its `promptarena skill install` directory instead), an unparseable `SKILL.md`, a duplicate name, an incomplete inline skill |
+| Skills | a missing directory, a path outside the pack's directory (an `@org/name` reference resolves to its `promptarena skill install` directory instead), an unparseable `SKILL.md`, a duplicate name, an incomplete inline skill, an `allowed-tools` entry that is a pattern or names a tool the pack does not define (`mcp__` names are accepted) |
 | Governance | an obligation or review naming an eval, validator, field or obligation the pack does not declare |
 
 Warnings print and the pack still passes:
@@ -64,7 +64,6 @@ Warnings print and the pack still passes:
 | `workflow` | an event name that is not PascalCase; a cycle; a `control: agent` state that is terminal, or in a cycle with nothing that yields, ends or caps visits; a terminal state with `on_event`; an `on_max_visits` target that has its own `max_visits`; in version 2, a non-terminal state with no `on_event` and no `max_visits` |
 | `compositions` | a composition no workflow state uses |
 | `agents` | an `input_modes` or `output_modes` entry without a `/`; an empty tag |
-| Skills | a skill's `allowed-tools` naming a tool the pack does not define |
 | Governance | an undeclared vocabulary prefix |
 
 ## Output
