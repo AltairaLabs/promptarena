@@ -64,7 +64,6 @@ func TestValidateSkillErrors_SkillRef(t *testing.T) {
 
 	ok := &prompt.Pack{Pack: packspec.Pack{Skills: []*prompt.SkillSourceConfig{{Path: "@acme/pdf"}}}}
 	assert.Empty(t, ValidateSkillErrors(ok, packDir))
-	assert.Empty(t, ValidateSkills(ok, packDir))
 
 	missing := &prompt.Pack{Pack: packspec.Pack{Skills: []*prompt.SkillSourceConfig{{Path: "@acme/missing"}}}}
 	errs := ValidateSkillErrors(missing, packDir)

@@ -77,9 +77,10 @@ Each skill source in the pack is checked against the directory the paths are rel
 - a `SKILL.md` that does not parse;
 - two skills with the same name in different places;
 - an inline skill without `name`, `description` or `instructions`;
-- a workflow state whose `skills` path does not exist (glob patterns and `none` are skipped).
+- a workflow state whose `skills` path does not exist (glob patterns and `none` are skipped);
+- a skill whose `allowed-tools` names a tool the pack does not define, or uses a pattern such as `mcp__github__*`. A skill lists exact tool names. A name starting `mcp__` is accepted: the pack doesn't declare MCP servers, so it can't be checked until they connect.
 
-A skill whose `allowed-tools` names a tool the pack does not define is a warning.
+A skill can only grant tools the pack defines, so the runtime would otherwise drop an unknown name without telling you. `promptarena validate` applies the same check to an arena config.
 
 ### Workflow
 

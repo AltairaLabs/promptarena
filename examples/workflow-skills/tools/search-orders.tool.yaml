@@ -1,0 +1,26 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: search_orders
+spec:
+  description: "Find a customer's orders and their shipping status"
+  mode: mock
+  timeout_ms: 5000
+  input_schema:
+    type: object
+    properties:
+      query:
+        type: string
+        description: "An order ID, or the customer's email address"
+    required:
+      - query
+  output_schema:
+    type: object
+    properties:
+      orders:
+        type: array
+  mock_result:
+    orders:
+      - order_id: "ORD-10231"
+        status: in_transit
+        estimated_delivery: "2026-12-04"

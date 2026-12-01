@@ -55,25 +55,27 @@ intake ──RouteBilling──→ billing ──Resolve──→ closed
 ## Three-Level Tool Scoping
 
 ```
-Ceiling (declared tools):  refund
+Ceiling (declared tools):  refund, search_orders, escalate_ticket
                               │
 Prompt baseline:           skill__activate, skill__deactivate,
                            skill__read_resource, workflow__transition
                               │
-Skill extension:           + refund  ← only reachable once a skill
-                                       naming it in allowed-tools is active
+Skill extension:           + refund, search_orders, …  ← each reachable only
+                                       once a skill naming it in
+                                       allowed-tools is active
 ```
 
 Two rules, and the example is built so that both are visible:
 
-1. **A skill can only grant a tool the runtime declares.** The ceiling is the
-   union of a compiled pack's tools and the tools this config declares under
-   `tools:`. `escalation-policy` asks for `escalate_ticket` and
-   `order-troubleshooting` asks for `search_orders`; neither tool is declared,
-   so neither is ever granted — asking is not enough.
-2. **The grant has to matter.** `refund` is deliberately left out of the prompt
-   baselines, so the only route to it is activating `refund-processing` or
-   `pci-compliance`. A baseline that already contained `refund` would make the
+1. **A skill can only grant a tool the config declares.** Each skill's
+   `allowed-tools` names a tool declared under `tools:`: `refund`,
+   `search_orders` or `escalate_ticket`. A skill that names an undeclared tool,
+   or uses a pattern, fails `promptarena validate` and `packc compile`; MCP
+   tools (`mcp__<server>__<tool>`) are the exception, because they can't be
+   checked until the server connects.
+2. **The grant has to matter.** The granted tools are deliberately left out of
+   the prompt baselines, so the only route to `refund` is activating
+   `refund-processing` or `pci-compliance`. A baseline that already contained `refund` would make the
    grant a no-op and the example would prove nothing.
 
 Verified against a live model: with the grants in place the model activates a
@@ -89,9 +91,8 @@ it. The scenarios check the tools array itself with `tools_offered`:
   active, and is offered from the turn that activates `pci-compliance`. It
   stops being offered once the conversation reaches `closed`, where
   `skills: none` leaves no skill active.
-- `orders-flow` asserts that `search_orders` is still not offered after
-  `order-troubleshooting`, which asks for it, is active: the config never
-  declares that tool.
+- `orders-flow` asserts that `search_orders` is offered once
+  `order-troubleshooting`, which grants it, is active.
 
 Remove `refund` from `pci-compliance`'s `allowed-tools`, or add it to a prompt
 baseline, and `billing-flow` fails.

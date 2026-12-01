@@ -22,9 +22,12 @@ spec:
 
   tools:
     # The grant ceiling. A skill's allowed-tools can only name a tool declared
-    # here — refund-processing asks for `refund`, so activating it extends the
-    # provider's tools array with this one.
+    # here, and validation fails if one names anything else. refund-processing
+    # asks for `refund`, so activating it extends the provider's tools array
+    # with this one.
     - file: tools/refund.tool.yaml
+    - file: tools/search-orders.tool.yaml
+    - file: tools/escalate-ticket.tool.yaml
 
   skills:
     # Load everything under skills/ as on-demand. The LLM can discover these

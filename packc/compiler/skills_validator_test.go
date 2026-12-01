@@ -241,7 +241,7 @@ func TestValidateSkillErrors_WorkflowStateSkills_Missing(t *testing.T) {
 	assert.Contains(t, errs[0], "does not exist")
 }
 
-func TestValidateSkills_AllowedToolsCrossRef(t *testing.T) {
+func TestValidateSkillErrors_AllowedToolsCrossRef(t *testing.T) {
 	tmpDir := t.TempDir()
 	skillDir := filepath.Join(tmpDir, "skills", "my-skill")
 	writeSkillMDWithTools(t, skillDir, "my-skill", "Skill with tools", []string{"existing_tool", "missing_tool"})
@@ -256,13 +256,12 @@ func TestValidateSkills_AllowedToolsCrossRef(t *testing.T) {
 		Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 	}}
 
-	warnings := ValidateSkills(pack, tmpDir)
-	require.Len(t, warnings, 1)
-	assert.Contains(t, warnings[0], "missing_tool")
-	assert.Contains(t, warnings[0], "not defined in pack tools")
+	assert.Equal(t,
+		[]string{`skill "my-skill": allowed-tools entry "missing_tool" is not a tool this pack defines`},
+		ValidateSkillErrors(pack, tmpDir))
 }
 
-func TestValidateSkills_AllToolsExist(t *testing.T) {
+func TestValidateSkillErrors_AllToolsExist(t *testing.T) {
 	tmpDir := t.TempDir()
 	skillDir := filepath.Join(tmpDir, "skills", "my-skill")
 	writeSkillMDWithTools(t, skillDir, "my-skill", "Skill with tools", []string{"tool_a"})
@@ -277,8 +276,7 @@ func TestValidateSkills_AllToolsExist(t *testing.T) {
 		Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 	}}
 
-	warnings := ValidateSkills(pack, tmpDir)
-	assert.Empty(t, warnings)
+	assert.Empty(t, ValidateSkillErrors(pack, tmpDir))
 }
 
 func TestValidateSkillErrors_SkillMDMissingName(t *testing.T) {

@@ -775,7 +775,11 @@ spec:
 
 The allowlist of tools this prompt may call, naming tools registered under the arena config's `spec.tools` (or, for MCP, `mcp__<server>__<tool>`).
 
-Registering a tool with the arena makes it available; `allowed_tools` grants a particular prompt access to it. A prompt with no `allowed_tools` gets no tools.
+Registering a tool with the arena makes it available; `allowed_tools` grants a particular prompt access to it. A prompt with no `allowed_tools` is offered none of the registered tools. The model is offered three kinds of tool:
+
+- the prompt's `allowed_tools`;
+- platform tools such as `workflow__transition`, `skill__activate` and `memory__recall`, which each feature offers where it applies, without an `allowed_tools` entry;
+- the tools a skill's `allowed-tools` names, once the model activates that skill. A skill can only name tools registered here, or MCP tools, by exact name; `promptarena validate` fails otherwise.
 
 If `system_template` promises tools while the allowlist is empty, the model writes tool-shaped text into `content`. A real call appears as a `tool` role message in the transcript.
 
