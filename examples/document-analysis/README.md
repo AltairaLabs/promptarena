@@ -71,7 +71,7 @@ input
        ├─ meta_summary (prompt)
        └─ meta_keywords (prompt)
        reduce: barrier → metadata
-  └─ synthesize (agent, max_steps: 3)   ← composition output
+  └─ synthesize (agent)                 ← composition output
 ```
 
 ## Assertions explained
