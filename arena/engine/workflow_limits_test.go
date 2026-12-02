@@ -2,6 +2,8 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -11,9 +13,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
+	runtimestore "github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 )
 
 // cycleKitArena is a two-state workflow whose states hand off to each other on
@@ -164,4 +168,79 @@ func TestPackEngineBudgetNeedsUsePackLimits(t *testing.T) {
 	narrowed := runCycleKit(t, "  limits:\n    workflow_max_visits: 6\n    use_pack_limits: true\n", budget)
 	assert.Equal(t, limits.LimitMaxTotalVisits, narrowed.StopLimit)
 	assert.Contains(t, narrowed.Error, "max_total_visits 3 reached limit 3")
+}
+
+// workflow_max_tool_calls stops the run at the call that reaches it.
+func TestScenarioWorkflowMaxToolCalls(t *testing.T) {
+	result := runCycleKit(t, "  limits:\n    workflow_max_tool_calls: 3\n", "")
+
+	assert.Equal(t, StopReasonBudgetExhausted, result.StopReason)
+	assert.Equal(t, limits.LimitMaxToolCalls, result.StopLimit)
+	assert.Contains(t, result.Error, "max_tool_calls 3 reached limit 3")
+}
+
+// pendingBudgetRun registers a run whose first transition exhausts its visit
+// budget, queues that transition, and reads the workflow metadata the way the
+// assertion stage does, which commits it and logs the failure.
+func pendingBudgetRun(t *testing.T, runID string) *workflowTransitionExecutor {
+	t.Helper()
+	exec := newWorkflowTransitionExecutor(testWorkflowSpec())
+	exec.RegisterRun(runID, &arenaconfig.Scenario{
+		ID: runID, TaskType: "intake", Limits: &arenaconfig.RunLimits{WorkflowMaxVisits: 1},
+	})
+	args, err := json.Marshal(map[string]string{"event": "Escalate"})
+	require.NoError(t, err)
+	_, err = exec.Execute(withRunID(context.Background(), runID), nil, args)
+	require.NoError(t, err)
+	provider := &workflowRunMetadataProvider{exec: exec, scenarioID: runID}
+	assert.Equal(t, "intake", provider.WorkflowMetadata()["workflow_current_state"])
+	return exec
+}
+
+// A budget error from the metadata read must survive to the post-turn commit,
+// which would otherwise find nothing pending.
+func TestCommitPendingTransition_RemembersBudgetErrorFromMetadataRead(t *testing.T) {
+	exec := pendingBudgetRun(t, "r1")
+
+	err := exec.CommitPendingTransition("r1", nil)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, limits.ErrBudgetExhausted))
+	assert.Equal(t, limits.LimitMaxTotalVisits, limits.ExhaustedLimit(err))
+}
+
+// A turn whose pending transition exhausts the budget in the post-turn commit
+// ends the run, streaming or not, and reports the limit.
+func TestPostTurnBudgetExhaustionEndsRun(t *testing.T) {
+	for _, streaming := range []bool{false, true} {
+		t.Run(fmt.Sprintf("streaming=%v", streaming), func(t *testing.T) {
+			ctx := context.Background()
+			exec := pendingBudgetRun(t, "conv")
+			store := statestore.NewArenaStateStore()
+			require.NoError(t, store.Save(ctx, &runtimestore.ConversationState{ID: "conv"}))
+			req := ConversationRequest{
+				Provider: &MockProvider{id: "mock"},
+				Scenario: &arenaconfig.Scenario{
+					ID:        "sc",
+					Streaming: streaming,
+					Turns: []arenaconfig.TurnDefinition{
+						{Role: "user", Content: "one"},
+						{Role: "user", Content: "two"},
+					},
+				},
+				Config:           &arenaconfig.Config{},
+				ConversationID:   "conv",
+				RunID:            "conv",
+				StateStoreConfig: &StateStoreConfig{Store: store},
+				PostTurnHook:     func() error { return exec.CommitPendingTransition("conv", nil) },
+			}
+			ce := &DefaultConversationExecutor{scriptedExecutor: &stampingTurnExecutor{}}
+
+			res := ce.ExecuteConversation(ctx, req)
+
+			assert.True(t, res.Failed)
+			assert.Equal(t, StopReasonBudgetExhausted, res.StopReason)
+			assert.Equal(t, limits.LimitMaxTotalVisits, res.StopLimit)
+			assert.Len(t, res.Messages, 2, "the run ends after the first turn")
+		})
+	}
 }

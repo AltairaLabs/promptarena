@@ -17,6 +17,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
@@ -175,6 +176,9 @@ func (ce *DefaultConversationExecutor) runNonStreamingTurn(
 	// Commit deferred workflow transitions after the pipeline completes
 	if req.PostTurnHook != nil {
 		if hookErr := req.PostTurnHook(); hookErr != nil {
+			if errors.Is(hookErr, limits.ErrBudgetExhausted) {
+				return ce.failAtBudget(ctx, req, emitter, turnIdx, scenarioTurn, hookErr)
+			}
 			logger.Error("Post-turn hook failed", "turn", turnIdx, "error", hookErr)
 		}
 	}
@@ -215,6 +219,23 @@ func (ce *DefaultConversationExecutor) countAssistantMessages(ctx context.Contex
 		}
 	}
 	return count
+}
+
+// failAtBudget ends the run at a workflow limit a post-turn commit hit. The
+// result is the failure a turn error would give, so it reports stop_reason
+// budget_exhausted and the limit.
+func (ce *DefaultConversationExecutor) failAtBudget(
+	ctx context.Context, req *ConversationRequest, emitter *events.Emitter, turnIdx int,
+	scenarioTurn arenaconfig.TurnDefinition, err error,
+) *ConversationResult {
+	logger.Error("Turn ended at workflow limit", "turn", turnIdx, "role", scenarioTurn.Role, "error", err)
+	ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
+	req.objectives.recordUnreached(req.Scenario)
+	result := ce.buildResultFromStateStore(ctx, req)
+	result.Failed = true
+	result.Error = err.Error()
+	result.StopReason, result.StopLimit = stopFor(err)
+	return result
 }
 
 // executeNonStreamingTurn executes a single turn without streaming
@@ -288,6 +309,16 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		if err != nil {
 			ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
 			return ce.handleTurnExecutionError(ctx, req, err, turnIdx, scenarioTurn)
+		}
+
+		// Commit deferred workflow transitions, as the non-streaming path does.
+		if req.PostTurnHook != nil {
+			if hookErr := req.PostTurnHook(); hookErr != nil {
+				if errors.Is(hookErr, limits.ErrBudgetExhausted) {
+					return ce.failAtBudget(ctx, req, emitter, turnIdx, scenarioTurn, hookErr)
+				}
+				logger.Error("Post-turn hook failed", "turn", turnIdx, "error", hookErr)
+			}
 		}
 
 		ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, nil)

@@ -1,6 +1,7 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
 	"sync"
 	"time"
@@ -8,6 +9,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
@@ -25,6 +27,11 @@ type workflowRunState struct {
 	// onStateChange runs after each commit, outside the executor's lock: the
 	// run recomputes its tools for the new state.
 	onStateChange func()
+	// budgetErr is the budget error a commit hit. A commit clears the pending
+	// transition before it can fail, so a failure on a path that only logs (the
+	// assertions' metadata read) would otherwise be lost: the post-turn hook
+	// returns this instead, and the turn ends at the limit.
+	budgetErr error
 }
 
 // workflowTransitionExecutor holds each run's workflow: its own
@@ -144,11 +151,25 @@ func (e *workflowTransitionExecutor) CommitPendingTransition(
 	run := e.runs[runID]
 	e.mu.Unlock()
 
-	if run == nil || run.transExec.Pending() == nil {
+	if run == nil {
+		return nil
+	}
+	e.mu.Lock()
+	budgetErr := run.budgetErr
+	e.mu.Unlock()
+	if budgetErr != nil {
+		return fmt.Errorf("transition commit failed: %w", budgetErr)
+	}
+	if run.transExec.Pending() == nil {
 		return nil
 	}
 
 	if _, err := run.transExec.CommitPending(); err != nil {
+		if errors.Is(err, limits.ErrBudgetExhausted) {
+			e.mu.Lock()
+			run.budgetErr = err
+			e.mu.Unlock()
+		}
 		// OnCommitError already emitted the observability event; just wrap
 		// the underlying error for the caller.
 		return fmt.Errorf("transition commit failed: %w", err)
@@ -329,9 +350,9 @@ type workflowRunMetadataProvider struct {
 //
 // CommitPendingTransition is a no-op when nothing is pending, so the
 // post-turn hook still runs harmlessly. Errors during commit are
-// non-fatal here — the post-turn hook will surface the same error on
-// its retry — but they are logged so silent metadata-time failures
-// don't mask a real workflow problem.
+// non-fatal here and are logged, except an exhausted budget: the run
+// remembers it, and the post-turn hook returns it so the turn ends at the
+// limit (a commit clears the pending transition, so the hook never retries).
 func (p *workflowRunMetadataProvider) WorkflowMetadata() map[string]any {
 	if err := p.exec.CommitPendingTransition(p.scenarioID, p.emitter); err != nil {
 		logger.Warn("workflow commit at metadata read time failed",

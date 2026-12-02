@@ -230,7 +230,9 @@ func (r *workflowStateResolver) resolveWith(
 		//
 		// An exhausted budget is the exception (RFC 0020). It is a stop at a
 		// limit, not a declined event: the run ends, and the error carries the
-		// limit so the result reports stop_reason budget_exhausted.
+		// limit so the result reports stop_reason budget_exhausted. The other
+		// commit paths (the post-turn hook and the assertions' metadata read,
+		// see CommitPendingTransition) end the run the same way.
 		if _, err := run.transExec.CommitPending(); err != nil {
 			if errors.Is(err, limits.ErrBudgetExhausted) {
 				return stage.Handoff{}, err
