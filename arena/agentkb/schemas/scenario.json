@@ -548,6 +548,47 @@
       ],
       "description": "RelevanceConfig configures embedding-based relevance truncation."
     },
+    "RunLimits": {
+      "properties": {
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "MaxRounds caps the tool-call rounds in one turn. 0 or unset uses the\nruntime default, 50."
+        },
+        "agent_step_max_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "AgentStepMaxRounds caps the tool-call rounds in one composition agent\nstep. 0 or unset uses the runtime default, the value of max_rounds."
+        },
+        "retry_attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "RetryAttempts caps the attempts for a composition step that declares\nretry. 0 or unset uses the runtime default, 3."
+        },
+        "workflow_max_visits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxVisits caps how many times a workflow may enter one state.\n0 or unset uses the runtime default, 100."
+        },
+        "workflow_max_tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxToolCalls caps the tool calls across a whole workflow run.\n0 or unset sets no limit."
+        },
+        "workflow_max_wall_time_sec": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxWallTimeSec caps the wall-clock seconds of a whole workflow\nrun. 0 or unset sets no limit."
+        },
+        "use_pack_limits": {
+          "type": "boolean",
+          "description": "UsePackLimits lets the pack's deprecated tool_policy.max_rounds,\nmax_tool_calls_per_turn, termination.max_steps, retry.max_attempts and\nworkflow.engine.budget narrow these limits, as an operator can opt in to\nin production."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "RunLimits sets the numeric spend limits a scenario's runs execute under: tool rounds, retries and the workflow budget."
+    },
     "Scenario": {
       "oneOf": [
         {
@@ -672,6 +713,10 @@
         "trial_budget": {
           "$ref": "#/$defs/TrialBudget",
           "description": "TrialBudget stops the scenario's trials early: once one achieves every\nobjective, or once they have cost a set amount."
+        },
+        "limits": {
+          "$ref": "#/$defs/RunLimits",
+          "description": "Limits sets the spend limits runs of this scenario execute under: tool\nrounds, retries and the workflow budget. Unset fields use the runtime\ndefaults."
         },
         "data": {
           "$ref": "#/$defs/ScenarioData",

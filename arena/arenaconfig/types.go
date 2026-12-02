@@ -750,6 +750,10 @@ type Scenario struct {
 	// TrialBudget stops the scenario's trials early: once one achieves every
 	// objective, or once they have cost a set amount.
 	TrialBudget *TrialBudget `json:"trial_budget,omitempty" yaml:"trial_budget,omitempty"`
+	// Limits sets the spend limits runs of this scenario execute under: tool
+	// rounds, retries and the workflow budget. Unset fields use the runtime
+	// defaults.
+	Limits *RunLimits `json:"limits,omitempty" yaml:"limits,omitempty"`
 	// Data runs the scenario once per row of a JSONL or CSV file, substituting
 	// each row's columns as {column}. Mutually exclusive with turn perturbations.
 	Data *ScenarioData `json:"data,omitempty" yaml:"data,omitempty" jsonschema:"description=Run the scenario once per row of a JSONL or CSV dataset"` //nolint:lll
@@ -814,6 +818,11 @@ func (s *Scenario) Validate() error {
 		if err := s.TrialBudget.validate(s); err != nil {
 			return fmt.Errorf("scenario %s: %w", s.ID, err)
 		}
+	}
+
+	// The config-dependent checks run in ConfigValidator, which has the config.
+	if err := s.Limits.validate(s, nil); err != nil {
+		return fmt.Errorf("scenario %s: %w", s.ID, err)
 	}
 
 	for i := range s.Turns {

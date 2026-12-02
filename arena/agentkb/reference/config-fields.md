@@ -304,6 +304,7 @@ Fields under `spec`:
 | `duplex` | object |  | Duplex enables bidirectional streaming mode for voice/audio scenarios. |
 | `id` | string |  | — |
 | `labels` | object |  | Labels are key/value tags copied from the scenario manifest's metadata.labels (K8s-style). Used for stratified reporting in arena. Populated by LoadScenario; not read from the spec body itself. |
+| `limits` | object |  | Limits sets the spend limits runs of this scenario execute under: tool rounds, retries and the workflow budget. Unset fields use the runtime defaults. |
 | `mode` | string |  | — |
 | `provider_group` | string |  | — |
 | `providers` | array |  | ProvidersOverride: If empty, uses all arena providers. |
