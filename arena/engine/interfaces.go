@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -70,6 +71,9 @@ type ConversationRequest struct {
 
 	// For distributed execution and tracing (v0.2.0+)
 	RunID string // Unique identifier for this run
+	// RunDeadline is when the run's run_timeout budget ends; zero for none.
+	// Each turn's pipeline gets the time left as its ExecutionTimeout.
+	RunDeadline time.Time
 	// TrialIndex is the 0-based trial this run is, when the scenario has trials.
 	TrialIndex int
 	// Repetition is RunCombination.Repetition: the trial counted once per

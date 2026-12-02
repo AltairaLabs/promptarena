@@ -32,6 +32,8 @@ func TestStopFor(t *testing.T) {
 		{"max rounds", fmt.Errorf("pipeline execution failed: %w", &stage.MaxRoundsError{Rounds: 2}), "budget_exhausted", "max_rounds"},
 		{"workflow visits", fmt.Errorf("workflow: %w", &workflow.BudgetExhaustedError{Limit: workflow.BudgetLimitTotalVisits, Current: 5, Max: 5}), "budget_exhausted", "max_total_visits"},
 		{"cost cap", fmt.Errorf("provider stage: %w", &limits.CostBudgetError{Spent: 2, Max: 1}), "budget_exhausted", "max_cost_usd"},
+		{"pipeline execution timeout", fmt.Errorf("pipeline execution failed: %w", stage.ErrExecutionTimeout), "budget_exhausted", "max_execution_time"},
+		{"caller deadline", context.DeadlineExceeded, "", ""},
 		{"context canceled", context.Canceled, "", ""},
 		{"eof", io.EOF, "", ""},
 		{"nil", nil, "", ""},

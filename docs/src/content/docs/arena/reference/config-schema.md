@@ -215,7 +215,7 @@ spec:
     seed: 42                        # Optional: reproducibility seed.
                                     # Omit (or 0) to send no seed at all.
     # Execution settings
-    run_timeout: 5m                 # Default: 5m (per run)
+    run_timeout: 5m                 # Default: 5m (per run); reported as max_execution_time
     concurrency: 3                  # Default: 6; `run -j` overrides it
 
     # Output configuration

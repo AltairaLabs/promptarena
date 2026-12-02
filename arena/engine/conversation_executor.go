@@ -428,6 +428,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		StateStoreConfig:      convertStateStoreConfig(req.StateStoreConfig),
 		ConversationID:        req.ConversationID,
 		RunID:                 req.RunID,
+		RunDeadline:           req.RunDeadline,
 		EventBus:              req.EventBus,
 		ScriptedContent:       scenarioTurn.Content, // Legacy text content (for backward compatibility)
 		ScriptedParts:         scenarioTurn.Parts,   // Multimodal content parts (takes precedence over ScriptedContent)

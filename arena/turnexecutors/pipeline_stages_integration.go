@@ -104,6 +104,23 @@ func (e *PipelineExecutor) pipelineConfig(provider providers.Provider) *stage.Pi
 	return cfg
 }
 
+// turnPipelineConfig is pipelineConfig for one turn: when the run has a time
+// budget (req.RunDeadline), the pipeline's ExecutionTimeout is what is left of
+// it. The runtime then reports the cut-off as budget_exhausted with
+// max_execution_time; Arena only configures the limit. A budget already spent
+// still gets a minimal timeout, so the turn ends at once as exhausted.
+func (e *PipelineExecutor) turnPipelineConfig(req *TurnRequest) *stage.PipelineConfig {
+	cfg := e.pipelineConfig(req.Provider)
+	if !req.RunDeadline.IsZero() {
+		cfg.ExecutionTimeout = max(time.Until(req.RunDeadline), minExecutionTimeout)
+	}
+	return cfg
+}
+
+// minExecutionTimeout is the ExecutionTimeout given to a turn that starts
+// after its run's deadline; the pipeline needs a positive value to apply one.
+const minExecutionTimeout = time.Millisecond
+
 // buildBaseVariables creates base variables map from request
 func buildBaseVariables(region string) map[string]string {
 	baseVariables := map[string]string{}
@@ -403,7 +420,7 @@ func (e *PipelineExecutor) buildStagePipeline(
 	req *TurnRequest, baseVariables map[string]string,
 ) (*stage.StreamPipeline, error) {
 	logger.Debug("Building stage pipeline", "provider_type", fmt.Sprintf("%T", req.Provider))
-	builder := stage.NewPipelineBuilderWithConfig(e.pipelineConfig(req.Provider))
+	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
 
 	// Merge prompt vars into base variables
@@ -902,7 +919,7 @@ func (e *PipelineExecutor) buildCommonStreamingStages(
 	cfg StreamingStagesConfig,
 ) (*stage.StreamPipeline, error) {
 	mergedVars := mergePromptVars(req)
-	builder := stage.NewPipelineBuilderWithConfig(e.pipelineConfig(req.Provider))
+	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
 	var stages []stage.Stage
 

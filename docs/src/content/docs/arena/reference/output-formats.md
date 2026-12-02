@@ -240,7 +240,7 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `Error` | string | Error message. Empty string when none. |
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
 | `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit; empty otherwise. |
-| `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec` or `max_cost_usd`. |
+| `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec`, `max_execution_time` or `max_cost_usd`. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
 
@@ -256,6 +256,9 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `max_tool_calls` | `limits.workflow_max_tool_calls` |
 | `max_wall_time_sec` | `limits.workflow_max_wall_time_sec` |
 | `max_cost_usd` | the scenario's `tool_policy.max_cost_usd` |
+| `max_execution_time` | `defaults.run_timeout`, for text and streaming scenarios |
+
+A text or streaming run that is still inside a turn when `defaults.run_timeout` ends stops with `budget_exhausted` and `max_execution_time`. The `Error` field starts `run timed out after`. A run that ends between turns, while a simulated user or an eval is running, has the same `Error` but an empty `StopReason`. So does a duplex (voice) run: the runtime applies no execution time limit to duplex turns, so the run's `defaults.run_timeout` (or the scenario's `duplex.timeout`) cancels the run instead.
 
 ## Interactive Web UI
 
