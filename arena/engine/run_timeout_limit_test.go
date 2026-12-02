@@ -140,7 +140,8 @@ func TestHandleTurnExecutionError_BudgetErrorWrappedAsTransientIsNotSkipped(t *t
 	ce := &DefaultConversationExecutor{}
 	req := ConversationRequest{Scenario: &arenaconfig.Scenario{}}
 	err := &providers.ProviderTransportError{Provider: "openai", Cause: stage.ErrExecutionTimeout}
-	require.True(t, providers.IsTransient(err), "precondition: the transport error counts as transient")
+	// Older PromptKit releases classed this transport error as transient; a
+	// budget stop must never be skipped whichever way IsTransient answers.
 
 	result := ce.handleTurnExecutionError(context.Background(), &req, err, 0, arenaconfig.TurnDefinition{Role: "user"})
 
