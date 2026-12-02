@@ -159,7 +159,7 @@ Write a scenario: the scripted conversation Arena sends to a provider, with the 
 
    `tool_choice` is `auto`, `required`, `none` or a tool name. The scenario's `tool_policy` is merged with the prompt's `tool_policy`. `blocklist` lists are combined, and the scenario's `tool_choice` is used when it sets one, otherwise the prompt's, otherwise `auto`.
 
-   Round and call limits are set in `limits` (next step), not in the pack. A prompt's `tool_policy.max_rounds` and `max_tool_calls_per_turn` are deprecated and ignored unless the scenario sets `limits.use_pack_limits: true`; they can then only lower the scenario's limits.
+   `max_tool_calls_per_turn` (no cap when unset), `max_cost_usd` and `max_identical_tool_calls` stay in the scenario's `tool_policy`. Tool-call rounds are also capped by `limits.max_rounds` (next step); when the scenario's `tool_policy.max_rounds` is set as well, the lower of the two applies. A prompt's own `tool_policy.max_rounds` and `max_tool_calls_per_turn` are deprecated and ignored unless the scenario sets `limits.use_pack_limits: true`; they can then only lower the scenario's values.
 
 9. To change how far a run may go before it is stopped, set `limits`:
 

@@ -19,8 +19,8 @@
     }
   },
   "compilation": {
-    "compiled_with": "packc-v2.8.1-0.20261127152312-a31c88d436c4+dirty",
-    "created_at": "2026-11-29T16:29:21Z",
+    "compiled_with": "packc-v2.9.1-0.20261202152752-7d884825ab82+dirty",
+    "created_at": "2026-12-02T15:30:53Z",
     "schema": "v1"
   },
   "description": "Pack containing 3 prompts",
@@ -58,13 +58,6 @@
   },
   "version": "v1.0.0",
   "workflow": {
-    "engine": {
-      "budget": {
-        "max_tool_calls": 50,
-        "max_total_visits": 10,
-        "max_wall_time_sec": 60
-      }
-    },
     "entry": "research",
     "states": {
       "done": {

@@ -77,7 +77,7 @@ spec:
 | `context_policy` | object | Context management for long conversations. |
 | `context_metadata` | object | `domain` and `user_role`. `project_stage` is accepted but ignored, with a load warning. |
 | `context`, `constraints` | map | Free-form scenario context and constraints. |
-| `tool_policy` | object | Tool choice and blocklist for the scenario. |
+| `tool_policy` | object | Tool choice, blocklist and per-turn caps for the scenario: `tool_choice`, `blocklist`, `max_tool_calls_per_turn`, `max_rounds`, `max_cost_usd` and `max_identical_tool_calls`. |
 | `limits` | object | Limits a run may reach before it stops: `max_rounds`, `agent_step_max_rounds`, `retry_attempts`, `workflow_max_visits`, `workflow_max_tool_calls`, `workflow_max_wall_time_sec` and `use_pack_limits`. See [Write scenarios](/arena/how-to/scenarios/write-scenarios/). |
 | `tool_result_transforms` | list | Rewrites named tools' results before the agent sees them. |
 | `seed_memories` | list | Memories written to the memory store before the first turn. Each has `content`, and optionally `type`, `confidence` and `metadata`. |

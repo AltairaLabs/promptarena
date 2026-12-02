@@ -83,7 +83,7 @@ Workflow-wide limits are set per scenario, not in the pack:
 ```yaml
 # scenarios/loop-converges.scenario.yaml excerpt
 limits:
-  workflow_max_visits: 10          # total transitions across the whole workflow
+  workflow_max_visits: 10          # total state visits across the whole workflow
   workflow_max_tool_calls: 50
   workflow_max_wall_time_sec: 60
 ```

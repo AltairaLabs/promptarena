@@ -32,7 +32,7 @@ spec:
   # Workflow-wide limits (total visits, tool calls, wall time) are runtime
   # policy, set per scenario under `limits:` (workflow_max_visits,
   # workflow_max_tool_calls, workflow_max_wall_time_sec). If the workflow
-  # transitions more than workflow_max_visits times in total, the run stops
+  # visits states more than workflow_max_visits times in total, the run stops
   # with stop_reason budget_exhausted and stop_limit max_total_visits.
   workflow:
     version: 2
