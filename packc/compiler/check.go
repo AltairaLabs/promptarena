@@ -23,6 +23,7 @@ const (
 	StageCompositions = "compositions" // composition step graphs and their references
 	StageAgents       = "agents"       // the agents block
 	StageGovernance   = "governance"   // governance references a schema cannot express (RFC 0016)
+	StageDeprecated   = "deprecated"   // fields RFC 0020 deprecates: limits are runtime policy
 	StagePack         = "pack"         // pack structure, as `packc validate` checks it
 	StagePackSchema   = "pack_schema"  // the compiled pack against the PromptPack spec schema
 )
@@ -181,7 +182,14 @@ func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string)
 	r.addAll(true, StageGovernance, configFile, gov.Errors)
 	r.addAll(false, StageGovernance, configFile, gov.Warnings)
 
-	structural := structuralFindings(pack, gov)
+	// Deprecated limits are warnings, never errors. They are read off the whole
+	// pack, so the workflow budget is included, and reported once here.
+	deprecated := pack.DeprecatedFields()
+	for _, d := range deprecated {
+		r.add(false, Problem{Stage: StageDeprecated, Source: configFile, Message: d.Message})
+	}
+
+	structural := structuralFindings(pack, gov, deprecated)
 	r.addAll(true, StagePack, configFile, structural.Errors)
 	r.addAll(false, StagePack, configFile, structural.Warnings)
 }
@@ -194,7 +202,9 @@ func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string)
 // no workflow and no agents, which it then skips entirely. Governance stays,
 // because pack-level governance can reference anything; its findings are
 // dropped by text.
-func structuralFindings(pack *prompt.Pack, gov *prompt.GovernanceValidationResult) *prompt.PackValidationResult {
+func structuralFindings(
+	pack *prompt.Pack, gov *prompt.GovernanceValidationResult, deprecated []prompt.DeprecatedField,
+) *prompt.PackValidationResult {
 	structural := *pack
 	structural.Workflow = nil
 	structural.Agents = nil
@@ -204,6 +214,9 @@ func structuralFindings(pack *prompt.Pack, gov *prompt.GovernanceValidationResul
 		for _, m := range list {
 			reported[m] = true
 		}
+	}
+	for _, d := range deprecated {
+		reported[d.Message] = true
 	}
 	unreported := func(msgs []string) []string {
 		var out []string

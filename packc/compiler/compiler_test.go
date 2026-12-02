@@ -986,3 +986,57 @@ spec:
 	assert.True(t, hasWarning(res.Warnings, "was ignored"),
 		"the ignored spec.metadata must be reported, got %v", res.Warnings)
 }
+
+// A pack that sets the limits RFC 0020 deprecates still checks clean; each
+// field is one warning, worded as PromptKit words it.
+func TestCheck_DeprecatedLimitsWarn(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "prompts/greeting.yaml", `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: greeting
+spec:
+  task_type: "greeting"
+  version: "v1.0.0"
+  description: "A simple greeting prompt"
+  system_template: "You are a friendly assistant."
+  tool_policy:
+    max_rounds: 1
+`)
+	configFile := writeFixture(t, dir, "config.arena.yaml", `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: test
+spec:
+  prompt_configs:
+    - id: prompt0
+      file: prompts/greeting.yaml
+  providers: []
+  workflow:
+    version: 1
+    entry: start
+    engine:
+      budget:
+        max_total_visits: 5
+    states:
+      start:
+        prompt_task: greeting
+  defaults:
+    temperature: 0.7
+    max_tokens: 100
+`)
+
+	r := Check(configFile, WithPackID("dep-pack"), WithSkipSchemaValidation())
+	require.Empty(t, r.Errors)
+
+	var got []string
+	for _, w := range r.Warnings {
+		if strings.Contains(w.Message, "RFC 0020") {
+			got = append(got, w.Message)
+		}
+	}
+	assert.Equal(t, []string{
+		`prompts["greeting"].tool_policy.max_rounds is deprecated (RFC 0020): limits are runtime policy`,
+		`workflow.engine.budget is deprecated (RFC 0020): limits are runtime policy`,
+	}, got)
+}
