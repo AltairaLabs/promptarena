@@ -2126,27 +2126,6 @@
         "mime_type"
       ]
     },
-    "MockOutput": {
-      "properties": {
-        "id": {
-          "type": "string"
-        },
-        "file": {
-          "type": "string"
-        },
-        "filename": {
-          "type": "string"
-        },
-        "mime_type": {
-          "type": "string"
-        },
-        "size_bytes": {
-          "type": "integer"
-        }
-      },
-      "additionalProperties": false,
-      "type": "object"
-    },
     "MockPartSpec": {
       "properties": {
         "type": {
@@ -2777,10 +2756,14 @@
           "type": "array"
         },
         "max_rounds": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of LLM → tool → LLM cycles allowed per turn.",
+          "deprecated": true
         },
         "max_tool_calls_per_turn": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of tool calls allowed in a single turn.",
+          "deprecated": true
         },
         "tool_choice": {
           "type": "string"
@@ -4312,7 +4295,8 @@
       "properties": {
         "max_attempts": {
           "type": "integer",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         }
       },
       "additionalProperties": false,
@@ -4400,22 +4384,11 @@
       ]
     },
     "TerminationPredicate": {
-      "anyOf": [
-        {
-          "required": [
-            "max_steps"
-          ]
-        },
-        {
-          "required": [
-            "tool_called"
-          ]
-        }
-      ],
       "properties": {
         "max_steps": {
           "type": "integer",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         },
         "tool_called": {
           "type": "string",
@@ -4612,13 +4585,6 @@
             "$ref": "#/$defs/MockPartSpec"
           },
           "type": "array"
-        },
-        "mock_outputs": {
-          "items": {
-            "$ref": "#/$defs/MockOutput"
-          },
-          "type": "array",
-          "description": "Files a mock run of the tool presents to the person"
         },
         "http": {
           "$ref": "#/$defs/HTTPConfig"
@@ -5160,7 +5126,8 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: resource budget for workflow execution."
+      "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: resource budget for workflow execution.",
+      "deprecated": true
     },
     "WorkflowConfig": {
       "properties": {
@@ -5197,7 +5164,8 @@
       "properties": {
         "budget": {
           "$ref": "#/$defs/WorkflowBudget",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         }
       },
       "additionalProperties": true,

@@ -798,10 +798,14 @@
           "type": "array"
         },
         "max_rounds": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of LLM → tool → LLM cycles allowed per turn.",
+          "deprecated": true
         },
         "max_tool_calls_per_turn": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of tool calls allowed in a single turn.",
+          "deprecated": true
         },
         "tool_choice": {
           "type": "string"

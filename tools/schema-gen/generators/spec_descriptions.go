@@ -54,14 +54,14 @@ var specDescriptionSources = map[string][]string{
 // change here.
 var specDescriptionFallbacks = map[string]map[string]string{
 	"TerminationPredicate": {
-		"max_steps": "Maximum number of LLM rounds the agent step's tool loop may run before it exits.",
+		"max_steps": "Deprecated: the step's loop is bounded by runtime policy.",
 	},
 	"StepModifiersRetry": {
-		"":             "Re-runs the step on error, up to max_attempts.",
-		"max_attempts": "Maximum number of attempts, including the first, before the step's error is returned.",
+		"":             "Declares that the step may be retried; the number of attempts is runtime policy.",
+		"max_attempts": "Deprecated: the number of attempts is runtime policy.",
 	},
 	"StepModifiers": {
-		"retry": "Re-runs the step on error, up to max_attempts.",
+		"retry": "Declares that the step may be retried; the number of attempts is runtime policy.",
 	},
 	"Step": {
 		"description": "Human-readable description of what this step does.",
@@ -157,4 +157,90 @@ func specPropertyDescription(nodes []map[string]interface{}, name string) string
 		}
 	}
 	return ""
+}
+
+// specDeprecation names a definition (or one of its properties) the spec marks
+// deprecated, and the spec node that says so.
+type specDeprecation struct {
+	defs    []string // generated definition names carrying the node
+	prop    string   // property to mark; "" marks the definition itself
+	pointer string   // spec JSON Pointer to the deprecated node
+}
+
+// specDeprecations lists the RFC 0020 limit fields the spec deprecated in
+// v1.10.0. The marker and the description come from the spec, so a field the
+// spec later drops from this list fails generation here rather than staying
+// flagged.
+var specDeprecations = []specDeprecation{
+	{[]string{"PackspecToolPolicy"}, "max_rounds", "/$defs/ToolPolicy/properties/max_rounds"},
+	{[]string{"PackspecToolPolicy"}, "max_tool_calls_per_turn", "/$defs/ToolPolicy/properties/max_tool_calls_per_turn"},
+	{[]string{"WorkflowBudget"}, "", "/$defs/WorkflowBudget"},
+	{[]string{"WorkflowConfigEngine", "WorkflowConfig"}, "budget",
+		"/$defs/WorkflowConfig/properties/engine/properties/budget"},
+	{[]string{"StepModifiersRetry"}, "max_attempts", "/$defs/StepModifiers/properties/retry/properties/max_attempts"},
+	{[]string{"TerminationPredicate"}, "max_steps", "/$defs/TerminationPredicate/properties/max_steps"},
+}
+
+// applySpecDeprecations marks the deprecated limit fields. rename maps a
+// table definition name to the one a schema uses, for a schema where the pack's tool policy is
+// reflected under another name (prompt configs call it ToolPolicy).
+func applySpecDeprecations(schema *jsonschema.Schema, rename map[string]string) error {
+	if schema == nil || schema.Definitions == nil {
+		return nil
+	}
+	spec, err := parseEmbeddedSpec()
+	if err != nil {
+		return err
+	}
+	for _, d := range specDeprecations {
+		desc, err := deprecatedSpecDescription(spec, d.pointer)
+		if err != nil {
+			return err
+		}
+		for _, name := range d.defs {
+			if to, ok := rename[name]; ok {
+				name = to
+			}
+			for _, def := range definitionsNamed(schema, name) {
+				markDeprecated(def, d.prop, desc)
+			}
+		}
+	}
+	return nil
+}
+
+// markDeprecated flags def, or its named property, as deprecated and fills a
+// missing description from the spec. A definition without the property is left
+// alone: not every schema reaches every field.
+func markDeprecated(def *jsonschema.Schema, prop, desc string) {
+	target := def
+	if prop != "" {
+		if def.Properties == nil {
+			return
+		}
+		p, ok := def.Properties.Get(prop)
+		if !ok || p == nil {
+			return
+		}
+		target = p
+	}
+	target.Deprecated = true
+	if target.Description == "" {
+		target.Description = desc
+	}
+}
+
+// deprecatedSpecDescription returns the description of the spec node at
+// pointer, failing if the spec no longer marks it deprecated.
+func deprecatedSpecDescription(spec map[string]interface{}, pointer string) (string, error) {
+	node, err := resolvePointer(spec, pointer)
+	if err != nil {
+		return "", fmt.Errorf("resolving %s: %w", pointer, err)
+	}
+	obj, _ := node.(map[string]interface{})
+	if dep, _ := obj["deprecated"].(bool); !dep {
+		return "", fmt.Errorf("%s is no longer deprecated in the spec; update specDeprecations", pointer)
+	}
+	desc, _ := obj["description"].(string)
+	return desc, nil
 }

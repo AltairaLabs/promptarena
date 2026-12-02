@@ -176,6 +176,14 @@ func Generate(cfg *SchemaConfig) (interface{}, error) {
 	if err := applySpecDescriptions(schema); err != nil {
 		return nil, fmt.Errorf("apply spec descriptions to %s: %w", cfg.Filename, err)
 	}
+	// A prompt config reflects the pack's tool policy as ToolPolicy.
+	rename := map[string]string{}
+	if cfg.Filename == "promptconfig.json" {
+		rename["PackspecToolPolicy"] = "ToolPolicy"
+	}
+	if err := applySpecDeprecations(schema, rename); err != nil {
+		return nil, fmt.Errorf("apply spec deprecations to %s: %w", cfg.Filename, err)
+	}
 
 	return schema, nil
 }

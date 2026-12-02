@@ -2,6 +2,7 @@ package generators
 
 import (
 	"slices"
+	"strings"
 	"testing"
 
 	"github.com/invopop/jsonschema"
@@ -137,13 +138,37 @@ func TestArenaSchema_CompositionShapes(t *testing.T) {
 		}
 	})
 
-	t.Run("termination requires max_steps or tool_called", func(t *testing.T) {
+	t.Run("termination requires nothing and stays closed", func(t *testing.T) {
 		def := defs["TerminationPredicate"]
-		if def == nil || len(def.AnyOf) != 2 {
-			t.Fatalf("TerminationPredicate should carry the spec's anyOf, got %+v", def)
+		if def == nil {
+			t.Fatal("TerminationPredicate missing from arena.json")
+		}
+		if len(def.AnyOf) != 0 || len(def.Required) != 0 {
+			t.Errorf("termination: {} must validate; got anyOf=%d required=%v", len(def.AnyOf), def.Required)
 		}
 		if def.AdditionalProperties != jsonschema.FalseSchema {
 			t.Error("TerminationPredicate must stay closed, so a misspelled key is rejected")
+		}
+		if p, _ := def.Properties.Get("max_steps"); p == nil || !p.Deprecated {
+			t.Error("termination.max_steps must be marked deprecated")
+		}
+	})
+
+	t.Run("deprecated limit fields carry the deprecated flag", func(t *testing.T) {
+		for _, c := range [][2]string{
+			{"PackspecToolPolicy", "max_rounds"}, {"PackspecToolPolicy", "max_tool_calls_per_turn"},
+			{"StepModifiersRetry", "max_attempts"}, {"WorkflowConfigEngine", "budget"},
+		} {
+			p, _ := defs[c[0]].Properties.Get(c[1])
+			if p == nil || !p.Deprecated {
+				t.Errorf("%s.%s should be deprecated", c[0], c[1])
+			}
+		}
+		if !defs["WorkflowBudget"].Deprecated {
+			t.Error("WorkflowBudget should be deprecated")
+		}
+		if strings.Contains(defs["StepModifiersRetry"].Description, "up to max_attempts") {
+			t.Error("retry description must not promise max_attempts")
 		}
 	})
 }
