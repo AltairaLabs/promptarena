@@ -656,7 +656,12 @@ func (e *Engine) executeScenarioRun(
 	endSession()
 
 	if bail, msg := e.stampTimeoutError(runCtx, convResult, runTimeout); bail {
-		return saveError(msg)
+		// Keep the stop the runtime reported, though there is no transcript.
+		var reason, limit string
+		if convResult != nil {
+			reason, limit = convResult.StopReason, convResult.StopLimit
+		}
+		return e.saveRunErrorWithStop(ctx, arenaStore, combo, runID, startTime, msg, reason, limit, runEmitter)
 	}
 	// A failed tool_result_transform left the planted content out, so the
 	// run tested something else: fail it rather than report a pass.
@@ -961,6 +966,20 @@ func (e *Engine) saveRunError(
 	errMsg string,
 	runEmitter *events.Emitter,
 ) (string, error) {
+	return e.saveRunErrorWithStop(ctx, store, combo, runID, start, errMsg, "", "", runEmitter)
+}
+
+// saveRunErrorWithStop is saveRunError for a run that stopped at a runtime
+// limit: it records the stop reason and limit with the error.
+func (e *Engine) saveRunErrorWithStop(
+	ctx context.Context,
+	store *statestore.ArenaStateStore,
+	combo RunCombination,
+	runID string,
+	start time.Time,
+	errMsg, stopReason, stopLimit string,
+	runEmitter *events.Emitter,
+) (string, error) {
 	metadata := &statestore.RunMetadata{
 		RunID:      runID,
 		Region:     combo.Region,
@@ -972,6 +991,8 @@ func (e *Engine) saveRunError(
 		EndTime:    time.Now(),
 		Duration:   time.Since(start),
 		Error:      errMsg,
+		StopReason: stopReason,
+		StopLimit:  stopLimit,
 		A2AAgents:  e.getA2AAgentsFromConfig(),
 	}
 	if err := store.SaveMetadata(ctx, runID, metadata); err != nil {

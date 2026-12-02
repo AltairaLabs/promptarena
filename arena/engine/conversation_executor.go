@@ -748,7 +748,9 @@ func (ce *DefaultConversationExecutor) executeScriptedTurn(
 func (ce *DefaultConversationExecutor) handleTurnExecutionError(
 	ctx context.Context, req *ConversationRequest, err error, turnIdx int, scenarioTurn arenaconfig.TurnDefinition,
 ) *ConversationResult {
-	transient := providers.IsTransient(err)
+	// A stop at a runtime limit is a result, never a skip: a transport error
+	// can wrap the pipeline's execution timeout, which looks transient.
+	transient := !errors.Is(err, limits.ErrBudgetExhausted) && providers.IsTransient(err)
 	if !transient {
 		// A skipped run is left out of the results, so only a failed one
 		// reports the objectives it never reached.
