@@ -201,11 +201,11 @@ func TestValidateJSON_DeprecatedLimitsWarn(t *testing.T) {
 	var got []string
 	for _, w := range report.Warnings {
 		if w.Stage == compiler.StageDeprecated {
-			got = append(got, w.Description)
+			got = append(got, w.Field+" | "+w.Description)
 		}
 	}
 	assert.Equal(t, []string{
-		`prompts["greeting"].tool_policy.max_rounds is deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
-		`workflow.engine.budget is deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
+		`prompts["greeting"].tool_policy.max_rounds | deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
+		`workflow.engine.budget | deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
 	}, got)
 }

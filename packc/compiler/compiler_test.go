@@ -1031,13 +1031,14 @@ spec:
 
 	var got []string
 	for _, w := range r.Warnings {
-		if strings.Contains(w.Message, "RFC 0020") {
-			got = append(got, w.Message)
+		if w.Stage == StageDeprecated {
+			got = append(got, w.String())
 		}
 	}
+	// The path is printed once: Problem carries it, the message does not repeat it.
 	assert.Equal(t, []string{
-		`prompts["greeting"].tool_policy.max_rounds is deprecated (RFC 0020): limits are runtime policy`,
-		`workflow.engine.budget is deprecated (RFC 0020): limits are runtime policy`,
+		`[deprecated] prompts["greeting"].tool_policy.max_rounds: deprecated (RFC 0020): limits are runtime policy`,
+		`[deprecated] workflow.engine.budget: deprecated (RFC 0020): limits are runtime policy`,
 	}, got)
 }
 
