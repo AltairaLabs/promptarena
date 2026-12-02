@@ -952,15 +952,17 @@ func (r *RelevanceConfig) Validate() error {
 }
 
 // ToolPolicy defines constraints for tool usage in scenarios. They are merged
-// with the tool_policy of the prompt under test and can only narrow it: the
-// lower max_rounds / max_tool_calls_per_turn wins, blocklists combine, and the
-// scenario's tool_choice wins when set.
+// with the tool_policy of the prompt under test: blocklists combine and the
+// scenario's tool_choice wins when set. The prompt's deprecated max_rounds and
+// max_tool_calls_per_turn are ignored unless limits.use_pack_limits is set.
 type ToolPolicy struct {
 	// ToolChoice is "auto", "required", "none" or a tool name. Unset means the
 	// prompt's tool_choice, or "auto".
 	ToolChoice string `json:"tool_choice,omitempty" yaml:"tool_choice,omitempty"`
 	// MaxToolCallsPerTurn caps tool calls across all of a turn's rounds.
-	// 0/unset means the prompt's tool_policy.max_tool_calls_per_turn, if any.
+	// 0/unset means no per-turn cap. The prompt's deprecated
+	// tool_policy.max_tool_calls_per_turn is ignored unless
+	// limits.use_pack_limits is set.
 	// There is no scenario-wide total: per-turn is the only call cap.
 	MaxToolCallsPerTurn int      `json:"max_tool_calls_per_turn,omitempty" yaml:"max_tool_calls_per_turn,omitempty"`
 	Blocklist           []string `json:"blocklist,omitempty" yaml:"blocklist,omitempty"`
@@ -970,8 +972,9 @@ type ToolPolicy struct {
 	// Deprecated: use MaxToolCallsPerTurn.
 	MaxTotalToolCalls int `json:"-" yaml:"-"`
 	// MaxRounds is the maximum number of tool-call rounds per turn.
-	// 0/unset means the prompt's tool_policy.max_rounds, or 50 when it sets
-	// none. Never unlimited.
+	// 0/unset means the runtime default (50). The prompt's deprecated
+	// tool_policy.max_rounds is ignored unless limits.use_pack_limits is set.
+	// Never unlimited.
 	MaxRounds int `json:"max_rounds,omitempty" yaml:"max_rounds,omitempty"`
 	// MaxCostUSD is the maximum cost in USD allowed per turn.
 	// 0/unset means use the Arena default ($2.00). Never unlimited.

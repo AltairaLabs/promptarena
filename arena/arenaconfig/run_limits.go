@@ -1,6 +1,11 @@
 package arenaconfig
 
-import "fmt"
+import (
+	"fmt"
+	"time"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
+)
 
 // RunLimits sets the numeric spend limits a scenario's runs execute under:
 // tool rounds, retries and the workflow budget. They are operator settings, so
@@ -30,6 +35,25 @@ type RunLimits struct {
 	// workflow.engine.budget narrow these limits, as an operator can opt in to
 	// in production.
 	UsePackLimits bool `json:"use_pack_limits,omitempty" yaml:"use_pack_limits,omitempty"`
+}
+
+// RuntimeLimits returns the limits as the runtime's limits.Limits, which is how
+// the runtime's tool loop, composition executor and workflow state machine take
+// them. It is nil-safe: nil limits map to the zero value, which means every
+// runtime default.
+func (l *RunLimits) RuntimeLimits() limits.Limits {
+	if l == nil {
+		return limits.Limits{}
+	}
+	return limits.Limits{
+		MaxRounds:            l.MaxRounds,
+		AgentStepMaxRounds:   l.AgentStepMaxRounds,
+		RetryAttempts:        l.RetryAttempts,
+		WorkflowMaxVisits:    l.WorkflowMaxVisits,
+		WorkflowMaxToolCalls: l.WorkflowMaxToolCalls,
+		WorkflowMaxWallTime:  time.Duration(l.WorkflowMaxWallTimeSec) * time.Second,
+		UsePackLimits:        l.UsePackLimits,
+	}
 }
 
 // validate checks the limits against the scenario and the config it runs in.

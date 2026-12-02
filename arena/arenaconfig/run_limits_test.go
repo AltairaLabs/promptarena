@@ -2,8 +2,10 @@ package arenaconfig
 
 import (
 	"testing"
+	"time"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -92,4 +94,18 @@ limits:
 		MaxRounds: 7, AgentStepMaxRounds: 8, RetryAttempts: 2, WorkflowMaxVisits: 9,
 		WorkflowMaxToolCalls: 10, WorkflowMaxWallTimeSec: 11, UsePackLimits: true,
 	}, *s.Limits)
+}
+
+func TestRunLimits_RuntimeLimits(t *testing.T) {
+	var nilLimits *RunLimits
+	assert.Equal(t, limits.Limits{}, nilLimits.RuntimeLimits(), "nil limits mean every runtime default")
+
+	full := &RunLimits{
+		MaxRounds: 1, AgentStepMaxRounds: 2, RetryAttempts: 3, WorkflowMaxVisits: 4,
+		WorkflowMaxToolCalls: 5, WorkflowMaxWallTimeSec: 6, UsePackLimits: true,
+	}
+	assert.Equal(t, limits.Limits{
+		MaxRounds: 1, AgentStepMaxRounds: 2, RetryAttempts: 3, WorkflowMaxVisits: 4,
+		WorkflowMaxToolCalls: 5, WorkflowMaxWallTime: 6 * time.Second, UsePackLimits: true,
+	}, full.RuntimeLimits())
 }
