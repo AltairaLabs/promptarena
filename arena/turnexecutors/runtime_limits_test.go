@@ -175,3 +175,86 @@ func TestBuildToolPolicy_AppliesScenarioLimits(t *testing.T) {
 	got = buildToolPolicy(nil)
 	assert.Equal(t, limits.DefaultMaxRounds, got.MaxRounds)
 }
+
+// failingProvider fails every call and counts them, so the number of attempts
+// a composition step made is the number of calls.
+type failingProvider struct {
+	*mock.ToolProvider
+	calls atomic.Int64
+}
+
+func newFailingProvider() *failingProvider {
+	return &failingProvider{ToolProvider: mock.NewToolProvider("failing", "m", false, nil)}
+}
+
+func (p *failingProvider) SupportsStreaming() bool { return false }
+
+func (p *failingProvider) Predict(
+	_ context.Context, _ providers.PredictionRequest,
+) (providers.PredictionResponse, error) {
+	p.calls.Add(1)
+	return providers.PredictionResponse{}, errors.New("boom")
+}
+
+func (p *failingProvider) PredictWithTools(
+	_ context.Context, _ providers.PredictionRequest, _ providers.ProviderTools, _ string,
+) (providers.PredictionResponse, []types.MessageToolCall, error) {
+	p.calls.Add(1)
+	return providers.PredictionResponse{}, nil, errors.New("boom")
+}
+
+// runRetryStep runs a one-step composition whose agent step always fails and
+// carries a retry modifier (packMax is its deprecated max_attempts, 0 = unset).
+// It returns the failing provider's call count and the run's error.
+func runRetryStep(t *testing.T, sc *arenaconfig.Scenario, packMax int) (int64, error) {
+	t.Helper()
+	f := newLimitsFixture(t, 0)
+	prov := newFailingProvider()
+	retry := &composition.RetryModifier{}
+	if packMax > 0 {
+		retry.MaxAttempts = packspec.Ptr(packMax)
+	}
+	comp := &composition.Composition{Version: 1, Steps: []*composition.Step{{
+		ID: "s", Kind: composition.KindAgent, PromptTask: "a",
+		Modifiers: &composition.StepModifiers{Retry: retry},
+	}}}
+	req := &TurnRequest{
+		Provider: prov, Scenario: sc, TaskType: "a", PromptRegistry: f.reg, ActiveComposition: comp,
+		ToolCatalog: f.catalog, BaseDir: t.TempDir(),
+	}
+	pl, err := f.executor.buildStagePipeline(req, map[string]string{})
+	require.NoError(t, err)
+	_, err = pl.ExecuteSync(context.Background(), stage.NewMessageElement(&types.Message{Role: "user", Content: `"go"`}))
+	return prov.calls.Load(), err
+}
+
+// RFC 0020: limits.retry_attempts is the total attempts a step with a retry
+// modifier gets; unset, the runtime default of 3 applies.
+func TestScenarioRetryAttempts(t *testing.T) {
+	calls, err := runRetryStep(t, &arenaconfig.Scenario{ID: "s", TaskType: "a",
+		Limits: &arenaconfig.RunLimits{RetryAttempts: 2}}, 0)
+	require.Error(t, err)
+	assert.EqualValues(t, 2, calls)
+
+	calls, err = runRetryStep(t, &arenaconfig.Scenario{ID: "s", TaskType: "a"}, 0)
+	require.Error(t, err)
+	assert.EqualValues(t, limits.DefaultRetryAttempts, calls)
+	assert.EqualValues(t, 3, calls)
+}
+
+// A step's own retry.max_attempts is a deprecated pack cap: ignored by default,
+// and under use_pack_limits it can only narrow.
+func TestPackRetryMaxAttempts(t *testing.T) {
+	calls, err := runRetryStep(t, &arenaconfig.Scenario{ID: "s", TaskType: "a"}, 5)
+	require.Error(t, err)
+	assert.EqualValues(t, 3, calls, "pack max_attempts 5 ignored without use_pack_limits")
+
+	sc := &arenaconfig.Scenario{ID: "s", TaskType: "a", Limits: &arenaconfig.RunLimits{UsePackLimits: true}}
+	calls, err = runRetryStep(t, sc, 1)
+	require.Error(t, err)
+	assert.EqualValues(t, 1, calls, "use_pack_limits lets max_attempts 1 narrow the default 3")
+
+	calls, err = runRetryStep(t, sc, 5)
+	require.Error(t, err)
+	assert.EqualValues(t, 3, calls, "use_pack_limits never widens")
+}
