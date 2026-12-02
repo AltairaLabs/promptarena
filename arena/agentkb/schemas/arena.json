@@ -3551,7 +3551,7 @@
         "workflow_max_visits": {
           "type": "integer",
           "minimum": 0,
-          "description": "WorkflowMaxVisits caps how many times a workflow may enter one state.\n0 or unset uses the runtime default, 100."
+          "description": "WorkflowMaxVisits caps the total state visits of a workflow run, across\nall states.\n0 or unset uses the runtime default, 100."
         },
         "workflow_max_tool_calls": {
           "type": "integer",

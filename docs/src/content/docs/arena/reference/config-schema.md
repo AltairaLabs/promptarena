@@ -577,7 +577,7 @@ error too. Write logs to stderr.
 **Lifecycle.** Session evals run once per session, after the agent's last
 turn, while the session's sandbox container is still running. Mounts with
 `when: eval` are copied in first, before the evals run. They run
-whether the run ended normally or was cut off by `tool_policy.max_rounds`,
+whether the run ended normally or was cut off by `limits.max_rounds`,
 `tool_policy.max_cost_usd` or `defaults.run_timeout`; after a timeout they
 run on a fresh context, bounded by their own `timeout_ms`. The `session_end`
 hook runs after them, and the container is removed last. The program can

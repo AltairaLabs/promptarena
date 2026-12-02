@@ -21,7 +21,8 @@ type RunLimits struct {
 	// RetryAttempts caps the attempts for a composition step that declares
 	// retry. 0 or unset uses the runtime default, 3.
 	RetryAttempts int `json:"retry_attempts,omitempty" yaml:"retry_attempts,omitempty" jsonschema:"minimum=0"`
-	// WorkflowMaxVisits caps how many times a workflow may enter one state.
+	// WorkflowMaxVisits caps the total state visits of a workflow run, across
+	// all states.
 	// 0 or unset uses the runtime default, 100.
 	WorkflowMaxVisits int `json:"workflow_max_visits,omitempty" yaml:"workflow_max_visits,omitempty" jsonschema:"minimum=0"` //nolint:lll
 	// WorkflowMaxToolCalls caps the tool calls across a whole workflow run.

@@ -240,7 +240,7 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `Error` | string | Error message. Empty string when none. |
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
 | `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit; empty otherwise. |
-| `StopLimit` | string | The limit behind `StopReason`, such as `max_rounds`. |
+| `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec` or `max_cost_usd`. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
 
@@ -380,7 +380,7 @@ Every row starts with the same fixed columns:
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run was skipped (e.g. a transient provider error) rather than failed |
 | `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
-| `stop_limit` | The limit the run stopped at, e.g. `max_rounds`; empty otherwise |
+| `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |
 | `input_tokens` | Uncached input tokens |

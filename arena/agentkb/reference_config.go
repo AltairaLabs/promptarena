@@ -87,9 +87,13 @@ type nestedSection struct {
 // The workflow and composition blocks are deep and typo-prone, and their fields
 // are what an agent brief needs to describe; one level of `object` says nothing.
 var nestedSections = map[string][]nestedSection{
+	"scenario": {
+		{"spec.limits", "RunLimits"},
+	},
 	"arena": {
 		{"spec.workflow", "WorkflowConfig"},
-		{"spec.workflow.engine.budget", "WorkflowBudget"},
+		// Deprecated: workflow limits are runtime policy, set in the scenario's limits.
+		{"spec.workflow.engine.budget (deprecated)", "WorkflowBudget"},
 		{"spec.workflow.states.<state>", "WorkflowState"},
 		{"spec.workflow.states.<state>.artifacts.<name>", "ArtifactDef"},
 		{"spec.compositions.<name>", "Composition"},
