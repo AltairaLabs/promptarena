@@ -17,6 +17,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/memory"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 )
 
 // TestConcurrentRuns_MemoryIsIsolatedPerRun is the end-to-end guard for the
@@ -66,12 +67,8 @@ func TestConcurrentRuns_MemoryIsIsolatedPerRun(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			res, err := req.ToolRegistry.Execute(ctx, memory.RememberToolName, args)
-			if err != nil {
-				return err
-			}
-			if res.Error != "" {
-				return fmt.Errorf("remember failed: %s", res.Error)
+			if _, err := executeToolsetTool(ctx, req.Toolset, memory.RememberToolName, args); err != nil {
+				return fmt.Errorf("remember failed: %w", err)
 			}
 
 			wrote.Done()
@@ -81,16 +78,13 @@ func TestConcurrentRuns_MemoryIsIsolatedPerRun(t *testing.T) {
 			if err != nil {
 				return err
 			}
-			listRes, err := req.ToolRegistry.Execute(ctx, memory.ListToolName, listArgs)
+			listRes, err := executeToolsetTool(ctx, req.Toolset, memory.ListToolName, listArgs)
 			if err != nil {
-				return err
-			}
-			if listRes.Error != "" {
-				return fmt.Errorf("list failed: %s", listRes.Error)
+				return fmt.Errorf("list failed: %w", err)
 			}
 
 			mu.Lock()
-			seen[req.Scenario.ID] = contentsOf(listRes.Result)
+			seen[req.Scenario.ID] = contentsOf(listRes)
 			mu.Unlock()
 			return nil
 		},
@@ -148,4 +142,19 @@ func contentsOf(raw json.RawMessage) []string {
 		out = append(out, m.Content)
 	}
 	return out
+}
+
+// executeToolsetTool runs name on the executor the run's toolset holds for it,
+// as the provider stage does. It fails when the toolset does not hold name.
+func executeToolsetTool(
+	ctx context.Context, ts *toolset.SessionToolset, name string, args json.RawMessage,
+) (json.RawMessage, error) {
+	if ts == nil {
+		return nil, fmt.Errorf("run has no toolset")
+	}
+	entry, ok := ts.Lookup(name)
+	if !ok || !ts.Allows(name) {
+		return nil, fmt.Errorf("toolset does not offer %s", name)
+	}
+	return entry.Executor.Execute(ctx, entry.Descriptor, args)
 }

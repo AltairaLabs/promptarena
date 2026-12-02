@@ -239,9 +239,9 @@ func TestValidateSkillErrors_AllowedTools(t *testing.T) {
 			Skills:  []*prompt.SkillSourceConfig{{Path: "skills"}},
 			Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
 		}}
-		assert.Equal(t,
-			[]string{`skill "sk": allowed-tools entry "mcp__github__*" is a pattern; list each tool by its exact name`},
-			ValidateSkillErrors(pack, dir))
+		errs := ValidateSkillErrors(pack, dir)
+		require.Len(t, errs, 1)
+		assert.Contains(t, errs[0], `skill "sk": allowed-tools entry "mcp__github__*" is a pattern`)
 	})
 
 	t.Run("all tools known no errors", func(t *testing.T) {

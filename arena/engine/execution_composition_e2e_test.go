@@ -107,7 +107,7 @@ func TestExecuteRun_CompositionState(t *testing.T) {
 	scriptedExec := turnexecutors.NewScriptedExecutor(pipelineExec)
 	convExec := NewDefaultConversationExecutor(scriptedExec, nil, nil, nil, nil)
 
-	transExec := newWorkflowTransitionExecutor(wfSpec, reg)
+	transExec := newWorkflowTransitionExecutor(wfSpec)
 
 	e := &Engine{
 		config: &arenaconfig.Config{

@@ -33,19 +33,16 @@ tools/arena/
 
 ### 1. Deferred Workflow Transitions
 
-Arena uses the same deferred transition pattern as the SDK, via the runtime's `TransitionExecutor`. The executor defers `ProcessEvent` during tool execution and commits it after the turn completes:
+Arena uses the same deferred transition pattern as the SDK, via the runtime's `TransitionExecutor`. Each run has its own; the run's `workflow__transition` (offered by the runtime's workflow capability) runs on it, defers `ProcessEvent` during tool execution, and the commit happens after the turn completes:
 
 ```go
-// In workflowTransitionExecutor.Execute():
-// Delegates to TransitionExecutor which defers the transition
-
-// In CommitPendingTransition() — called via PostTurnHook after each turn:
+// In CommitPendingTransition() — called via PostTurnHook after each turn,
+// and from the resolver for a mid-turn handoff:
 tr, err := run.transExec.CommitPending()
-run.scenario.TaskType = newState.PromptTask  // update for next turn
-run.transExec.RegisterForState(registry, newState)  // re-register for new events
+// OnCommit: applyPostCommit records the transition and updates
+// run.scenario.TaskType, then the run's state-change hook recomputes its
+// toolset for the new state (runTools.stateChanged).
 ```
-
-Both SDK and Arena now share the same deferred commit pattern — the runtime `TransitionExecutor` handles deferral, and each consumer commits at the appropriate point in its turn loop.
 
 ### 2. Per-Run State Machine Isolation
 
@@ -53,26 +50,18 @@ Each scenario execution gets its own `StateMachine` via `RegisterRun(runID, scen
 
 ```go
 type workflowRunState struct {
-    sm          *workflow.StateMachine  // independent per run
-    scenario    *config.Scenario        // mutable TaskType
-    transitions []map[string]any        // transition history
+    transExec     *workflow.TransitionExecutor // independent per run
+    scenario      *config.Scenario             // mutable TaskType
+    transitions   []map[string]any             // transition history
+    onStateChange func()                       // the run's toolset recompute
 }
 ```
 
-This enables concurrent scenario execution without shared state. Context propagates the run ID: `withWorkflowScenarioID(ctx, runID)`.
+This enables concurrent scenario execution without shared state.
 
-### 3. Direct Executor Registration
+### 3. Tools Come From the Runtime
 
-Arena registers executors directly on the `tools.Registry`, not through a Capability abstraction:
-
-```go
-// In initWorkflow():
-transExec := newWorkflowTransitionExecutor(spec, registry)
-registry.RegisterExecutor(transExec)  // Name() = "workflow-transition"
-registerTransitionToolForSpec(registry, spec)  // once, spec-wide; sets Mode = "workflow-transition"
-```
-
-The Mode on the tool descriptor routes to the executor via `Registry.getExecutorForTool()`.
+Arena decides no tool offer. The engine builds one `toolset.Catalog` (`tool_catalog.go`) from the registry's tools and the runtime capabilities (workflow, skills, memory, media, a2a); each run gets a `toolset.SessionToolset` (`run_tools.go`) that the provider stage, the duplex stage and composition steps offer and run tools from. The run recomputes it on a commit, a skill activation or deactivation. The registry holds only what the config declares (its tools, MCP and A2A tools) and their executors; capability tools are never registered there.
 
 ### 4. Pipeline Per Turn (not Per Conversation)
 
@@ -147,23 +136,19 @@ The tools execute for real. Only the LLM's decision-making is mocked.
 
 ## Adding New Functionality
 
-- **New tool executor**: Implement `tools.Executor`, register in `initWorkflow()` or `BuildEngineComponents()`
+- **New tool executor**: Implement `tools.Executor`, register in `BuildEngineComponents()`; one that carries per-run state goes in the run's toolset inputs (`runTools.inputsLocked`)
 - **New assertion type**: Add handler in `assertions/`, register in handler registry
 - **New output format**: Implement in `results/`, wire in render pipeline
-- **New workflow tool**: Descriptor in `runtime/workflow/`. Executor in `engine/workflow_tool_executor.go`. Register in `initWorkflow()`.
+- **New workflow tool**: Belongs to the runtime's workflow capability (`runtime/workflow/capability.go` in PromptKit), not Arena.
 
 ## Common Mistakes to Avoid
 
 - **Don't import SDK** — Arena and SDK are peers, both consuming runtime
 - **Don't share state machines across runs** — always use `RegisterRun` for per-run isolation
-- **Don't forget to set `desc.Mode`** — Arena's local `registerTransitionToolForSpec` sets Mode to route to the custom executor. Without it, the registry can't find the executor.
-- **Never mutate the tool registry during a run** — it is shared by every concurrent scenario, so it must describe what the runtime CAN do, never what one run is currently doing. Per-turn availability comes from the state's allowed-tool list; per-run validity comes from that run's own state machine. `TestToolRegistryIsImmutableAcrossRuns` enforces this.
-- **This covers executors, not just descriptors.** `RegisterExecutor` keys by `Name()`, so registering a per-run executor replaces the one every other in-flight run is using. Memory did exactly this and wrote one run's memories into another's scope. Per-run tool state now has two sanctioned homes, both set up in `buildRunTools` (`run_tools.go`):
-  - **State the executor does not own** — the skills `ActiveSet` and the memory scope. The executor is catalog and policy only; the run carries its own state on the run context (`skills.WithActiveSet`, `memory.WithScope`), so one executor is registered engine-wide and shared safely.
-  - **State the executor does own** — the HTTP response budget. The run gets a `Registry.Child()`: it shares the engine's tool *descriptors* but owns its *executors*, with lookup falling through to the parent for names the run never claims.
-
-  `TestExecutorRegistrationIsConfinedToInit`, `TestRunToolsRegistersOnlyIntoTheChildRegistry` and `TestPerRunFunctionsDoNotRegisterExecutors` enforce this. Never register per-run executors into `e.toolRegistry`.
-- **`runIDFromContext` is the single answer to "which run is asking".** Don't add a second context key carrying the same identity; the workflow scenario-ID key was one and has been collapsed into it. It remains for the workflow transition executor, which keeps its per-run state in a run-keyed map.
+- **Never decide a tool offer in Arena.** What a run is offered is its toolset's, computed by the runtime's capabilities and the prompt's `allowed_tools`. Arena supplies inputs (the run's state, skills, scope, session MCP tools, own executors) and nothing else.
+- **Never mutate the tool registry or the catalog during a run** — both are shared by every concurrent scenario. `TestToolRegistryIsImmutableAcrossRuns` enforces this.
+- **This covers executors, not just descriptors.** `RegisterExecutor` keys by `Name()`, so registering a per-run executor replaces the one every other in-flight run is using. Memory did exactly this and wrote one run's memories into another's scope. Per-run tool state lives in the run's toolset inputs, set up in `run_tools.go`: the skills `ActiveSet`, the memory scope and the run's own HTTP executor (its response budget is per instance). `TestExecutorRegistrationIsConfinedToInit`, `TestDescriptorRegistrationIsConfinedToInit`, `TestRunToolsRegistersNothing` and `TestPerRunFunctionsDoNotRegisterExecutors` enforce this.
+- **`runIDFromContext` is the single answer to "which run is asking".** Don't add a second context key carrying the same identity; the workflow scenario-ID key was one and has been collapsed into it. It remains for the workflow bookkeeping, which keeps its per-run state in a run-keyed map.
 - **Don't mutate shared EvalOrchestrator** — always Clone() for concurrent runs
 
 ## Testing

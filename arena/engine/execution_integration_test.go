@@ -14,7 +14,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	runtimestore "github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 )
 
 func TestEngine_ExecuteRun_InvalidStateStore(t *testing.T) {
@@ -81,7 +80,7 @@ func TestEngine_ExecuteRun_WorkflowBadTaskTypeFailsLoudly(t *testing.T) {
 		stateStore:        statestore.NewArenaStateStore(),
 		eventBus:          events.NewEventBus(),
 		workflowSpec:      spec,
-		workflowTransExec: newWorkflowTransitionExecutor(spec, tools.NewRegistry()),
+		workflowTransExec: newWorkflowTransitionExecutor(spec),
 	}
 
 	combo := RunCombination{ScenarioID: "sc", ProviderID: "p", Region: "default"}

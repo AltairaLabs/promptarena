@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -104,11 +103,14 @@ func TestInitMemory_RegistersToolsAndStore(t *testing.T) {
 	require.NoError(t, eng.initMemory())
 	require.NotNil(t, eng.memoryStore, "a configured memory section must leave a store behind")
 
+	// The memory tools are the runtime memory capability's: in the catalog,
+	// never on the shared registry.
 	for _, name := range []string{
 		memory.RecallToolName, memory.RememberToolName,
 		memory.ListToolName, memory.ForgetToolName,
 	} {
-		assert.NotNil(t, eng.toolRegistry.Get(name), "tool %s must be registered", name)
+		assert.NotNil(t, eng.toolCatalog().Get(name), "tool %s must be in the catalog", name)
+		assert.Nil(t, eng.toolRegistry.Get(name), "tool %s must not be on the shared registry", name)
 	}
 }
 
@@ -123,7 +125,7 @@ func TestInitMemory_NoConfigLeavesEverythingAlone(t *testing.T) {
 
 	require.NoError(t, eng.initMemory())
 	assert.Nil(t, eng.memoryStore)
-	assert.Nil(t, eng.toolRegistry.Get(memory.RecallToolName))
+	assert.Nil(t, eng.toolCatalog().Get(memory.RecallToolName))
 }
 
 // TestInitMemory_EnabledFalseLeavesEverythingAlone: `memory: {enabled: false}`
@@ -137,13 +139,13 @@ func TestInitMemory_EnabledFalseLeavesEverythingAlone(t *testing.T) {
 
 	require.NoError(t, eng.initMemory())
 	assert.Nil(t, eng.memoryStore)
-	assert.Nil(t, eng.toolRegistry.Get(memory.RecallToolName))
+	assert.Nil(t, eng.toolCatalog().Get(memory.RecallToolName))
 }
 
 // The scope a run writes under is the isolation boundary between runs — get it
 // wrong and one scenario recalls another's memories, which surfaces as a
-// passing assertion rather than an error. buildRunTools builds the scope and
-// registers the executor carrying it into the run's own child registry.
+// passing assertion rather than an error. buildRunTools builds the scope, and
+// the runtime's memory capability binds the run's memory tools to it.
 func TestBuildRunTools_ScopesMemoryToScenarioAndRun(t *testing.T) {
 	eng := &Engine{
 		config:       &arenaconfig.Config{Memory: map[string]any{"enabled": true}},
@@ -155,13 +157,8 @@ func TestBuildRunTools_ScopesMemoryToScenarioAndRun(t *testing.T) {
 	require.Equal(t, map[string]string{"scenario": "scenario-a", "run": "run-1"}, runA.memoryScope)
 
 	ctx := t.Context()
-	require.NotNil(t, eng.toolRegistry.Get(memory.RememberToolName),
-		"the descriptors stay engine-wide; only the executor is per run")
-
-	res, err := runA.registry.Execute(runA.bindContext(ctx), memory.RememberToolName,
-		json.RawMessage(`{"content":"scoped to run-1"}`))
-	require.NoError(t, err)
-	require.Empty(t, res.Error)
+	runA.startToolset("", nil, nil)
+	callTool(t, runA, memory.RememberToolName, map[string]any{"content": "scoped to run-1"})
 
 	got, err := eng.memoryStore.List(ctx, runA.memoryScope, memory.ListOptions{Limit: 10})
 	require.NoError(t, err)

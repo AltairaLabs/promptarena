@@ -49,6 +49,12 @@ spec:
     ## When in doubt
     Escalate via `escalate_to_human`. Better to hand off than break policy.
 
+  allowed_tools:
+    - lookup_order
+    - check_warranty_status
+    - issue_refund
+    - escalate_to_human
+
   validators:
     - type: max_length
       params:

@@ -421,7 +421,7 @@ func TestNewConversationExecutor_WithSelfPlay(t *testing.T) {
 	providerRegistry := providers.NewRegistry()
 	providerRegistry.Register(mock.NewProvider("mock-assistant", "mock-model", false))
 
-	executor, adapterReg, err := newConversationExecutor(cfg, nil, nil, nil, providerRegistry, nil, "", nil)
+	executor, adapterReg, err := newConversationExecutor(cfg, nil, nil, nil, providerRegistry, nil, nil)
 	require.NoError(t, err)
 	require.NotNil(t, executor)
 	require.NotNil(t, adapterReg)
@@ -567,7 +567,7 @@ func TestNewConversationExecutor_WithoutSelfPlay(t *testing.T) {
 	// Empty provider registry (no self-play, so not used)
 	providerRegistry := providers.NewRegistry()
 
-	executor, adapterReg, err := newConversationExecutor(cfg, nil, nil, nil, providerRegistry, nil, "", nil)
+	executor, adapterReg, err := newConversationExecutor(cfg, nil, nil, nil, providerRegistry, nil, nil)
 	require.NoError(t, err)
 	require.NotNil(t, executor)
 	require.NotNil(t, adapterReg)
@@ -678,7 +678,7 @@ func TestBuildEngineComponents_FilterIncludesSelfPlayRoleProviders(t *testing.T)
 		"selfplay-role provider must be loaded regardless of run-matrix filter")
 }
 
-func TestDiscoverAndRegisterSkillTools_FromConfig(t *testing.T) {
+func TestDiscoverSkills_FromConfig(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "skills", "test-skill")
 	require.NoError(t, os.MkdirAll(skillDir, 0o755))
@@ -695,27 +695,26 @@ func TestDiscoverAndRegisterSkillTools_FromConfig(t *testing.T) {
 	}
 
 	registry := tools.NewRegistry()
-	exec, preloadedInstructions, err := discoverAndRegisterSkillTools(cfg, registry)
+	factory, err := discoverSkills(cfg, registry)
 	require.NoError(t, err)
-	require.NotNil(t, exec)
+	require.NotNil(t, factory)
 
-	allTools := registry.GetTools()
-	assert.Contains(t, allTools, "skill__activate")
-	assert.Contains(t, allTools, "skill__deactivate")
+	// The skill tools are the runtime skills capability's, never the shared
+	// registry's.
+	assert.Empty(t, registry.GetTools())
 
-	// skill__activate descriptor must embed the available-skills index so the
+	// The catalog's skill__activate embeds the available-skills index so the
 	// LLM can discover which skills exist (issue #954).
-	activateDesc := registry.Get("skill__activate")
+	eng := &Engine{toolRegistry: registry, skillsFactory: factory}
+	activateDesc := eng.toolCatalog().Get(skills.SkillActivateTool)
 	require.NotNil(t, activateDesc)
 	assert.Contains(t, activateDesc.Description, "Available skills:",
 		"skill__activate description should embed the skills index")
 	assert.Contains(t, activateDesc.Description, "test-skill: A test skill")
-
-	// Skill has no preload: true, so preloaded instructions should be empty.
-	assert.Empty(t, preloadedInstructions)
+	assert.NotNil(t, eng.toolCatalog().Get(skills.SkillDeactivateTool))
 }
 
-func TestDiscoverAndRegisterSkillTools_PreloadedInstructions(t *testing.T) {
+func TestDiscoverSkills_PreloadedInstructions(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "skills", "memory-protocol")
 	require.NoError(t, os.MkdirAll(skillDir, 0o755))
@@ -731,24 +730,25 @@ func TestDiscoverAndRegisterSkillTools_PreloadedInstructions(t *testing.T) {
 		},
 	}
 
-	registry := tools.NewRegistry()
-	_, preloadedInstructions, err := discoverAndRegisterSkillTools(cfg, registry)
+	factory, err := discoverSkills(cfg, tools.NewRegistry())
 	require.NoError(t, err)
 
-	// Preloaded skill instructions must be returned so they can be injected
-	// into the system prompt (issue #953).
-	assert.Contains(t, preloadedInstructions, "# Active Skills")
-	assert.Contains(t, preloadedInstructions, "memory-protocol")
-	assert.Contains(t, preloadedInstructions, "MUST call memory__recall first.")
+	// A run starts with its preloaded skills active, and their instructions
+	// are what its system prompt carries (issue #953).
+	eng := &Engine{toolRegistry: tools.NewRegistry(), skillsFactory: factory}
+	rt := eng.buildRunTools("scenario-x", "run-x")
+	rt.startToolset("", nil, nil)
+	assert.Equal(t, []string{"memory-protocol"}, rt.activeSet.Names())
+	instructions := rt.skillInstructions()
+	assert.Contains(t, instructions, "memory-protocol")
+	assert.Contains(t, instructions, "MUST call memory__recall first.")
 }
 
-func TestDiscoverAndRegisterSkillTools_EmptyConfig(t *testing.T) {
-	cfg := &arenaconfig.Config{}
+func TestDiscoverSkills_EmptyConfig(t *testing.T) {
 	registry := tools.NewRegistry()
-	exec, preloadedInstructions, err := discoverAndRegisterSkillTools(cfg, registry)
+	factory, err := discoverSkills(&arenaconfig.Config{}, registry)
 	require.NoError(t, err)
-	assert.Nil(t, exec)
-	assert.Empty(t, preloadedInstructions)
+	assert.Nil(t, factory)
 	assert.Empty(t, registry.GetTools())
 }
 
@@ -758,7 +758,7 @@ func TestDiscoverAndRegisterSkillTools_EmptyConfig(t *testing.T) {
 // directory — makes filepath.Rel fail, leaves the absolute path in place, and
 // no glob can ever match. Every state-scoped skill then reports "not available
 // in the current state", which is how examples/workflow-skills was failing.
-func TestDiscoverAndRegisterSkillTools_StateGlobMatchesWithRelativeConfigDir(t *testing.T) {
+func TestDiscoverSkills_StateGlobMatchesWithRelativeConfigDir(t *testing.T) {
 	dir := t.TempDir()
 	skillDir := filepath.Join(dir, "skills", "billing", "pci-compliance")
 	require.NoError(t, os.MkdirAll(skillDir, 0o755))
@@ -781,21 +781,23 @@ func TestDiscoverAndRegisterSkillTools_StateGlobMatchesWithRelativeConfigDir(t *
 	t.Chdir(dir)
 
 	registry := tools.NewRegistry()
-	factory, _, err := discoverAndRegisterSkillTools(cfg, registry)
+	factory, err := discoverSkills(cfg, registry)
 	require.NoError(t, err)
 	require.NotNil(t, factory)
 
 	// The state's glob must reach the skill. Activation is refused when it does
-	// not, which is the failure this guards. Driven through the live path: a
-	// run's own registry and executor, with the workflow state's glob on the
-	// context, which is how a state-scoped skill is actually activated.
+	// not, which is the failure this guards. Driven through the live path: the
+	// run's toolset entry for skill__activate, in a state whose glob is
+	// skills/billing/*.
 	eng := &Engine{toolRegistry: registry, skillsFactory: factory}
 	rt := eng.buildRunTools("scenario-x", "run-x")
-	ctx := skills.WithSkillFilter(t.Context(), "skills/billing/*")
+	rt.startToolset("", nil, nil)
+	factory.executor.EnterState(rt.activeSet, "skills/billing/*")
+	rt.recompute()
 
-	args := json.RawMessage(`{"name":"pci-compliance"}`)
-	res, execErr := rt.registry.Execute(ctx, skills.SkillActivateTool, args)
-	require.NoError(t, execErr)
-	require.Empty(t, res.Error,
-		"a skills glob must match under a relative ConfigDir")
+	entry, ok := rt.toolset().Lookup(skills.SkillActivateTool)
+	require.True(t, ok, "skill__activate must be offered")
+	_, execErr := entry.Executor.Execute(t.Context(), entry.Descriptor, json.RawMessage(`{"name":"pci-compliance"}`))
+	require.NoError(t, execErr, "a skills glob must match under a relative ConfigDir")
+	assert.Equal(t, []string{"pci-compliance"}, rt.activeSet.Names())
 }

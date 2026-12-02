@@ -164,28 +164,28 @@ func TestBuildConversationRequest(t *testing.T) {
 	assert.Equal(t, "openai", req.StateStoreConfig.Metadata["provider"])
 	assert.Equal(t, "s1", req.StateStoreConfig.Metadata["scenario"])
 	assert.Equal(t, "us", req.StateStoreConfig.Metadata["region"])
-	assert.Nil(t, req.SkillToolGrants, "no skills configured means no grants accessor")
+	assert.Nil(t, req.Toolset, "a request built without run tools carries no toolset")
+	assert.Nil(t, req.SkillInstructions, "no skills configured means no skill instructions")
 }
 
-// The run's skill tool grants must reach the conversation request, bound to
-// this run. Without this thread the provider never learns what a skill
-// activation granted, which is the inert behavior issue #195 describes.
-func TestBuildConversationRequest_BindsSkillToolGrantsToTheRun(t *testing.T) {
+// The run's toolset must reach the conversation request, bound to this run:
+// the provider stage offers and runs tools from it alone, so a skill
+// activation that never reached it would grant nothing (issue #195).
+func TestBuildConversationRequest_BindsTheRunsToolset(t *testing.T) {
 	eng := newSkillsEngine(t, billingSkillDoc, []string{"issue_refund"})
-	rt := eng.buildRunTools("s1", "run-1")
+	rt := startedRun(eng, "s1", "run-1")
 
 	combo := RunCombination{Region: "us", ProviderID: "openai", ScenarioID: "s1"}
 	req := eng.buildConversationRequest(
 		combo, &arenaconfig.Scenario{ID: "s1"}, nil, nil, nil, "run-1", time.Now(), rt)
 
-	require.NotNil(t, req.ToolRegistry, "the run's own registry must reach the turn")
-	require.NotNil(t, req.SkillToolGrants)
-	assert.Empty(t, req.SkillToolGrants(), "nothing activated yet")
+	require.Same(t, rt.toolset(), req.Toolset, "the run's own toolset must reach the turn")
+	assert.Same(t, eng.toolCatalog(), req.ToolCatalog)
+	require.NotNil(t, req.SkillInstructions)
+	assert.False(t, req.Toolset.Allows("issue_refund"), "nothing activated yet")
 
-	// Activate in this run: the accessor is live, so the same closure now
-	// reports the grant.
-	_, activateErr := eng.skillsFactory.executor.ActivateIn(rt.activeSet, "billing")
-	require.NoError(t, activateErr)
-
-	assert.Equal(t, []string{"issue_refund"}, req.SkillToolGrants())
+	// Activate in this run: the run recomputes the same toolset, so the turn
+	// sees the grant.
+	activateBilling(t, rt)
+	assert.True(t, req.Toolset.Allows("issue_refund"))
 }

@@ -80,12 +80,13 @@ func workflowPromptTasks(spec *workflow.Spec) []string {
 	return tasks
 }
 
-// initWorkflow parses the workflow config and registers the workflow__transition
-// tool in the tool registry. Called during engine initialization when config.WorkflowSpec
-// is present.
+// initWorkflow sets up the engine's workflow when config.WorkflowSpec is
+// present. Which workflow tools a run is offered, and when, is the runtime's
+// workflow capability's decision (tool_catalog.go); each run's own
+// TransitionExecutor runs them.
 //
-// The transition tool executor updates scenario.TaskType on each transition so that
-// the next pipeline turn uses the correct prompt from the PromptRegistry.
+// A commit updates scenario.TaskType so that the next pipeline turn uses the
+// destination state's prompt from the PromptRegistry.
 func (e *Engine) initWorkflow() error {
 	if e.config.WorkflowSpec == nil {
 		return nil
@@ -93,24 +94,11 @@ func (e *Engine) initWorkflow() error {
 
 	spec := e.config.WorkflowSpec
 
-	// Register transition tool executor. The prompt registry is what lets it
-	// hand a turn over to a destination state mid-flight rather than waiting
-	// for the next scripted turn; without one, ResolverForRun returns nil and
-	// the pre-resolver behavior stands.
-	transExec := newWorkflowTransitionExecutor(spec, e.toolRegistry)
+	// The prompt registry is what lets a run hand a turn over to a destination
+	// state mid-flight rather than waiting for the next scripted turn; without
+	// one, ResolverForRun returns nil and the pre-resolver behavior stands.
+	transExec := newWorkflowTransitionExecutor(spec)
 	transExec.setPromptRegistry(e.promptRegistry)
-	e.toolRegistry.RegisterExecutor(transExec)
-
-	// Register the transition tool once, for the whole spec. This is the only
-	// place the descriptor is written; see registerTransitionToolForSpec for why
-	// nothing may narrow it per run.
-	registerTransitionToolForSpec(e.toolRegistry, spec)
-
-	// Register the per-run artifact executor + workflow__set_artifact tool when
-	// any state declares artifacts. The executor dispatches to the per-run
-	// state machine via the shared transExec run map.
-	e.toolRegistry.RegisterExecutor(&workflowArtifactExecutor{transExec: transExec})
-	workflow.RegisterArtifactTool(e.toolRegistry, spec)
 
 	e.workflowSpec = spec
 	e.workflowTransExec = transExec
@@ -378,28 +366,17 @@ func (e *Engine) buildEntryStateMeta(stateName string) map[string]interface{} {
 }
 
 // wireWorkflowHooks sets up per-turn hooks for workflow scenarios:
-// PostTurnHook commits deferred transitions, ContextEnricher injects
-// the per-run skill filter into context for the next turn's tool execution,
+// PostTurnHook commits deferred transitions,
 // ActiveCompositionResolver resolves the active composition for the
 // current workflow state (RFC 0010), and CompositionRecorder threads the
 // per-run recorder so buildStagePipeline can wire it into CompositionStage.
-func (e *Engine) wireWorkflowHooks(req *ConversationRequest, runID string, rt *runTools) {
+func (e *Engine) wireWorkflowHooks(req *ConversationRequest, runID string) {
 	req.PostTurnHook = func() error {
 		var emitter *events.Emitter
 		if req.EventBus != nil {
 			emitter = events.NewEmitter(req.EventBus, req.RunID, req.RunID, req.ConversationID)
 		}
 		return e.workflowTransExec.CommitPendingTransition(runID, emitter)
-	}
-	// Apply the current state's skills glob to this run's own active set. The
-	// set deactivates anything that no longer matches and refuses activations
-	// outside the glob, and because the set belongs to the run, a state
-	// narrowing one conversation's skills cannot narrow another's.
-	req.ContextEnricher = func(ctx context.Context) context.Context {
-		if rt != nil && rt.activeSet != nil {
-			rt.activeSet.SetFilter(e.workflowTransExec.SkillFilter(runID))
-		}
-		return ctx
 	}
 	// Bind a resolver to this run so the tool loop can advance the turn into a
 	// destination state rather than waiting for the next scripted turn. Bound

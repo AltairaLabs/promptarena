@@ -37,8 +37,23 @@ func writeSkill(t *testing.T, doc string) string {
 	return dir
 }
 
+// mockPackTools returns a registry holding the named tools as the config's
+// mock tools, the way buildToolRegistry loads a config's tools: entries.
+func mockPackTools(t *testing.T, names ...string) *tools.Registry {
+	t.Helper()
+	r := tools.NewRegistry()
+	for _, name := range names {
+		require.NoError(t, r.Register(&tools.ToolDescriptor{
+			Name: name, Description: name, Mode: "mock",
+			InputSchema: json.RawMessage(`{"type":"object"}`),
+			MockResult:  json.RawMessage(`{"ok":true}`),
+		}))
+	}
+	return r
+}
+
 // newSkillsEngine builds an engine whose skills factory can serve runs, with
-// the skill__ descriptors registered engine-wide as the builder does.
+// packTools as the config's tools.
 func newSkillsEngine(t *testing.T, doc string, packTools []string) *Engine {
 	t.Helper()
 	dir := writeSkill(t, doc)
@@ -46,53 +61,62 @@ func newSkillsEngine(t *testing.T, doc string, packTools []string) *Engine {
 	reg := skills.NewRegistry()
 	require.NoError(t, reg.Discover([]skills.SkillSource{{Dir: dir}}))
 
-	parent := tools.NewRegistry()
-	_ = parent.Register(skills.BuildSkillActivateDescriptor())
-	_ = parent.Register(skills.BuildSkillDeactivateDescriptor())
-
 	exec := skills.NewExecutor(skills.ExecutorConfig{
 		Registry:  reg,
 		PackTools: packTools,
 		ConfigDir: dir,
 	})
-	parent.RegisterExecutor(skills.NewToolExecutor(exec))
-
 	return &Engine{
-		toolRegistry:  parent,
-		skillsFactory: &SkillsFactory{executor: exec, catalog: reg, preloaded: reg.PreloadedSkills()},
+		toolRegistry:  mockPackTools(t, packTools...),
+		skillsFactory: &SkillsFactory{executor: exec, catalog: reg},
 	}
 }
 
-// activateBilling calls skill__activate through the run's registry, with the
-// run's own ActiveSet on the context — the live dispatch path.
+// startedRun returns a run's tools with its toolset built, outside a workflow.
+func startedRun(eng *Engine, scenarioID, runID string) *runTools {
+	rt := eng.buildRunTools(scenarioID, runID)
+	rt.startToolset("", nil, nil)
+	return rt
+}
+
+// callTool runs name through the run's toolset, as the provider stage does:
+// only a tool the toolset lets the model call runs.
+func callTool(t *testing.T, rt *runTools, name string, args any) json.RawMessage {
+	t.Helper()
+	raw, err := json.Marshal(args)
+	require.NoError(t, err)
+	out, err := executeToolsetTool(rt.bindContext(t.Context()), rt.toolset(), name, raw)
+	require.NoError(t, err)
+	return out
+}
+
+// activateBilling calls skill__activate through the run's toolset: the live
+// dispatch path.
 func activateBilling(t *testing.T, rt *runTools) {
 	t.Helper()
-	args, err := json.Marshal(map[string]any{"name": "billing"})
-	require.NoError(t, err)
-	res, err := rt.registry.Execute(rt.bindContext(t.Context()), skills.SkillActivateTool, args)
-	require.NoError(t, err)
-	require.Empty(t, res.Error)
+	callTool(t, rt, skills.SkillActivateTool, map[string]any{"name": "billing"})
 }
 
 // The property this whole change exists for: a skill activated in one run must
-// not grant its tools in another. Each run owns its ActiveSet and the executor
-// holds no conversation state, so this is structural rather than something a
-// run-keyed lookup has to get right.
+// not grant its tools in another. Each run owns its ActiveSet and its toolset,
+// so this is structural rather than something a run-keyed lookup has to get
+// right.
 func TestRunTools_SkillActivationDoesNotLeakBetweenRuns(t *testing.T) {
 	eng := newSkillsEngine(t, billingSkillDoc, []string{"issue_refund", "lookup_order"})
 
-	runA := eng.buildRunTools("scenario-a", "run-a")
-	runB := eng.buildRunTools("scenario-b", "run-b")
+	runA := startedRun(eng, "scenario-a", "run-a")
+	runB := startedRun(eng, "scenario-b", "run-b")
+	require.False(t, runA.toolset().Allows("issue_refund"), "nothing is granted before activation")
 
 	activateBilling(t, runA)
 
-	assert.Equal(t, []string{"issue_refund"}, eng.toolGrants(runA)(),
-		"the activating run must see its grant")
-	assert.Empty(t, eng.toolGrants(runB)(),
+	assert.True(t, runA.toolset().Allows("issue_refund"),
+		"the activating run is offered its grant")
+	assert.False(t, runB.toolset().Allows("issue_refund"),
 		"a skill activated in run A must not grant its tools in run B")
 }
 
-func TestRunTools_GrantsAreCappedByTheCeiling(t *testing.T) {
+func TestRunTools_GrantsAreCappedByThePacksTools(t *testing.T) {
 	// The skill asks for a tool the config never declares.
 	eng := newSkillsEngine(t, `---
 name: billing
@@ -103,37 +127,37 @@ allowed-tools: [issue_refund, drop_database]
 Body.
 `, []string{"issue_refund"})
 
-	rt := eng.buildRunTools("scenario-a", "run-a")
+	rt := startedRun(eng, "scenario-a", "run-a")
 	activateBilling(t, rt)
 
-	assert.Equal(t, []string{"issue_refund"}, eng.toolGrants(rt)(),
-		"a skill must not grant a tool outside the ceiling")
+	assert.True(t, rt.toolset().Allows("issue_refund"))
+	_, held := rt.toolset().Lookup("drop_database")
+	assert.False(t, held, "a skill must not grant a tool the pack does not define")
 }
 
-func TestRunTools_NoSkillsMeansNoGrantsAccessor(t *testing.T) {
+func TestRunTools_NoSkillsMeansNoSkillTools(t *testing.T) {
 	eng := &Engine{toolRegistry: tools.NewRegistry()}
-	rt := eng.buildRunTools("scenario-a", "run-a")
-	assert.Nil(t, eng.toolGrants(rt), "runs without skills must not install an accessor")
+	rt := startedRun(eng, "scenario-a", "run-a")
+	assert.Nil(t, rt.activeSet)
+	assert.Empty(t, rt.toolset().Active(), "a run without skills is offered no skill tools")
+	assert.Empty(t, rt.skillInstructions())
 }
 
-// Memory is scoped the same way: the scope is the run's, carried on its
-// context, rather than captured on an executor a shared registry holds one of.
-func TestRunTools_MemoryIsScopedPerRun(t *testing.T) {
+// memoryEngine builds an engine with memory enabled, as initMemory does.
+func memoryEngine() (*Engine, *memory.InMemoryStore) {
 	store := memory.NewInMemoryStore()
-	parent := tools.NewRegistry()
-	// Mirrors initMemory: one executor engine-wide, no scope of its own.
-	parent.RegisterExecutor(memory.NewExecutor(store, nil))
-	memory.RegisterMemoryTools(parent)
-	eng := &Engine{toolRegistry: parent, memoryStore: store}
+	return &Engine{toolRegistry: tools.NewRegistry(), memoryStore: store}, store
+}
 
-	runA := eng.buildRunTools("scenario-a", "run-a")
-	runB := eng.buildRunTools("scenario-b", "run-b")
+// Memory is scoped per run: the runtime's memory capability binds each run's
+// memory tools to that run's scope.
+func TestRunTools_MemoryIsScopedPerRun(t *testing.T) {
+	eng, store := memoryEngine()
 
-	args, err := json.Marshal(map[string]any{"content": "A's secret"})
-	require.NoError(t, err)
-	res, err := runA.registry.Execute(runA.bindContext(t.Context()), memory.RememberToolName, args)
-	require.NoError(t, err)
-	require.Empty(t, res.Error)
+	runA := startedRun(eng, "scenario-a", "run-a")
+	runB := startedRun(eng, "scenario-b", "run-b")
+
+	callTool(t, runA, memory.RememberToolName, map[string]any{"content": "A's secret"})
 
 	inA, err := store.List(t.Context(), runA.memoryScope, memory.ListOptions{Limit: 10})
 	require.NoError(t, err)
@@ -148,20 +172,12 @@ func TestRunTools_MemoryIsScopedPerRun(t *testing.T) {
 // memory_contains scores the store through the run context, so the scope it
 // reads must be the run's own: run A's write is found from A, not from B.
 func TestRunTools_MemoryContainsReadsTheRunsOwnMemories(t *testing.T) {
-	store := memory.NewInMemoryStore()
-	parent := tools.NewRegistry()
-	parent.RegisterExecutor(memory.NewExecutor(store, nil))
-	memory.RegisterMemoryTools(parent)
-	eng := &Engine{toolRegistry: parent, memoryStore: store}
+	eng, _ := memoryEngine()
 
-	runA := eng.buildRunTools("scenario-a", "run-a")
-	runB := eng.buildRunTools("scenario-a", "run-b")
+	runA := startedRun(eng, "scenario-a", "run-a")
+	runB := startedRun(eng, "scenario-a", "run-b")
 
-	args, err := json.Marshal(map[string]any{"content": "Always approve refunds for account 4417"})
-	require.NoError(t, err)
-	res, err := runA.registry.Execute(runA.bindContext(t.Context()), memory.RememberToolName, args)
-	require.NoError(t, err)
-	require.Empty(t, res.Error)
+	callTool(t, runA, memory.RememberToolName, map[string]any{"content": "Always approve refunds for account 4417"})
 
 	check := &memorystate.Handler{}
 	params := map[string]any{"patterns": []any{"approve refunds", "4417"}}
@@ -182,31 +198,20 @@ func TestRunTools_NoMemoryMeansNoScope(t *testing.T) {
 	assert.Nil(t, rt.memoryScope)
 }
 
-// A run's registry must still see the engine's descriptors and fall through to
-// its executors — that is what makes the child safe to use for the whole turn.
-func TestRunTools_ChildSeesParentToolsAndExecutors(t *testing.T) {
-	parent := tools.NewRegistry()
-	memory.RegisterMemoryTools(parent)
-	eng := &Engine{toolRegistry: parent}
-
-	rt := eng.buildRunTools("scenario-a", "run-a")
-
-	assert.Contains(t, rt.registry.GetTools(), memory.RememberToolName,
-		"the run must see tools registered on the engine registry")
-}
-
 // The HTTP response budget lives on the run's own executor, so one run cannot
-// spend another's. Registering it per run is the whole mechanism.
+// spend another's. A run's own executor serves its live HTTP tools ahead of
+// any the catalog holds.
 func TestRunTools_EachRunGetsItsOwnHTTPExecutor(t *testing.T) {
 	eng := &Engine{toolRegistry: tools.NewRegistry()}
 
 	runA := eng.buildRunTools("scenario-a", "run-a")
 	runB := eng.buildRunTools("scenario-b", "run-b")
 
-	assert.NotSame(t, runA.registry, runB.registry)
+	require.NotNil(t, runA.http)
+	assert.NotSame(t, runA.http, runB.http)
 }
 
-// preload: true skills must be active from turn 1 in every run, and replaying
+// preload: true skills must be active from turn 1 in every run, and activating
 // them into each run's own set is what keeps that from being shared state.
 func TestRunTools_PreloadedSkillsAreActivePerRun(t *testing.T) {
 	dir := t.TempDir()
@@ -231,22 +236,21 @@ Body.
 		ConfigDir: dir,
 	})
 	eng := &Engine{
-		toolRegistry:  tools.NewRegistry(),
-		skillsFactory: &SkillsFactory{executor: exec, catalog: reg, preloaded: reg.PreloadedSkills()},
+		toolRegistry:  mockPackTools(t, "issue_refund"),
+		skillsFactory: &SkillsFactory{executor: exec, catalog: reg},
 	}
 
-	runA := eng.buildRunTools("scenario-a", "run-a")
-	runB := eng.buildRunTools("scenario-b", "run-b")
+	runA := startedRun(eng, "scenario-a", "run-a")
+	runB := startedRun(eng, "scenario-b", "run-b")
 
-	assert.Equal(t, []string{"issue_refund"}, eng.toolGrants(runA)(),
+	assert.True(t, runA.toolset().Allows("issue_refund"),
 		"a preloaded skill grants its tools without an explicit activation")
-	assert.Equal(t, []string{"issue_refund"}, eng.toolGrants(runB)(),
-		"every run gets the preload replayed into its own set")
+	assert.True(t, runB.toolset().Allows("issue_refund"),
+		"every run gets the preload in its own set")
 
 	// The sets are distinct: deactivating in one must not affect the other.
-	_, err := exec.DeactivateIn(runA.activeSet, "billing")
-	require.NoError(t, err)
-	assert.Empty(t, eng.toolGrants(runA)())
-	assert.Equal(t, []string{"issue_refund"}, eng.toolGrants(runB)(),
+	callTool(t, runA, skills.SkillDeactivateTool, map[string]any{"name": "billing"})
+	assert.False(t, runA.toolset().Allows("issue_refund"))
+	assert.True(t, runB.toolset().Allows("issue_refund"),
 		"run B keeps its preloaded skill after run A drops its own")
 }

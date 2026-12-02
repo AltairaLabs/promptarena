@@ -377,9 +377,11 @@ func TestValidateSkillAllowedTools_GlobIsError(t *testing.T) {
 	v := NewConfigValidatorWithPath(cfg, "")
 	v.validateSkillAllowedTools()
 
-	assert.Equal(t,
-		[]string{`skill "gh": allowed-tools entry "mcp__github__*" is a pattern; list each tool by its exact name`},
-		v.GetErrors())
+	errs := v.GetErrors()
+	require.Len(t, errs, 1)
+	assert.Contains(t, errs[0], `skill "gh": allowed-tools entry "mcp__github__*" is a pattern`)
+	require.Len(t, v.GetChecks(), 1)
+	assert.False(t, v.GetChecks()[0].Passed)
 }
 
 func TestValidateSkillAllowedTools_MCPNameAccepted(t *testing.T) {

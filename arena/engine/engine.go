@@ -54,6 +54,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/storage/local"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/telemetry"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
@@ -117,6 +118,10 @@ type Engine struct {
 	mcpSourceScope  *mcpSourceScope
 	mcpConfig       []config.MCPServerConfig   // Source-backed MCP entries, re-read at each scope boundary
 	mcpSkillSources []prompt.SkillSourceConfig // Skill sources to mount into source-backed MCP servers
+	// catalog is the tool catalog every run's toolset computes from, built
+	// once by toolCatalog.
+	catalogOnce sync.Once
+	catalog     *toolset.Catalog
 }
 
 // AudioMonitorHook is invoked when the engine constructs a per-run AudioRouter.

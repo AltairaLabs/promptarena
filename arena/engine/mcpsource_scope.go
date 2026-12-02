@@ -35,6 +35,8 @@ type openEntry struct {
 	deliverer mcpsource.EvalDeliverer
 	// ports maps extra published container ports to host URLs (else nil).
 	ports map[string]string
+	// tools are the tools the server listed, after its tool filter.
+	tools []*tools.ToolDescriptor
 }
 
 // mcpSourceScope manages per-scope open/close of source-backed MCP entries.
@@ -42,9 +44,13 @@ type openEntry struct {
 type mcpSourceScope struct {
 	registry mcp.Registry
 	// toolRegistry, when non-nil, receives MCP tool descriptors discovered
-	// for each server opened by this scope. Production wires this through
-	// newMCPSourceScopeWithTools; lifecycle-only unit tests pass nil.
+	// for each server opened by this scope: the engine's run-scoped sources,
+	// opened while the engine is built. Lifecycle-only unit tests pass nil.
 	toolRegistry *tools.Registry
+	// listTools discovers each opened server's tools without registering
+	// them: a run's scenario- and session-scoped sources, whose tools are
+	// inputs of that run's toolset (listedTools) and never the engine's.
+	listTools bool
 	// baseDir is the config directory that relative source_args.mounts
 	// sources resolve against. Empty means the working directory.
 	baseDir string
@@ -55,6 +61,14 @@ type mcpSourceScope struct {
 
 func newMCPSourceScope(registry mcp.Registry) *mcpSourceScope {
 	return newMCPSourceScopeWithTools(registry, nil)
+}
+
+// newSessionMCPSourceScope returns a scope for one run's own sources: it
+// discovers their tools for the run's toolset and registers nothing.
+func newSessionMCPSourceScope(registry mcp.Registry) *mcpSourceScope {
+	m := newMCPSourceScopeWithTools(registry, nil)
+	m.listTools = true
+	return m
 }
 
 func newMCPSourceScopeWithTools(registry mcp.Registry, toolReg *tools.Registry) *mcpSourceScope {
@@ -175,7 +189,8 @@ func (m *mcpSourceScope) openOne(ctx context.Context, entry *config.MCPServerCon
 		_ = closer.Close()
 		return openEntry{}, fmt.Errorf("mcp server %q: register after Open failed: %w", entry.Name, err)
 	}
-	if err := m.discoverAndRegisterServerTools(ctx, entry.Name); err != nil {
+	listed, err := m.discoverAndRegisterServerTools(ctx, entry.Name)
+	if err != nil {
 		_ = m.registry.UnregisterServer(entry.Name)
 		_ = closer.Close()
 		return openEntry{}, fmt.Errorf("mcp server %q: discover tools after Open failed: %w", entry.Name, err)
@@ -183,8 +198,21 @@ func (m *mcpSourceScope) openOne(ctx context.Context, entry *config.MCPServerCon
 	deliverer, _ := closer.(mcpsource.EvalDeliverer)
 	return openEntry{
 		serverName: entry.Name, closer: closer, containerID: conn.ContainerID, ports: conn.Ports,
-		deliverer: deliverer,
+		deliverer: deliverer, tools: listed,
 	}, nil
+}
+
+// listedTools returns the tools every server open in this scope listed.
+func (m *mcpSourceScope) listedTools() []*tools.ToolDescriptor {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	var out []*tools.ToolDescriptor
+	for _, entries := range m.opens {
+		for _, oe := range entries {
+			out = append(out, oe.tools...)
+		}
+	}
+	return out
 }
 
 // deliverEvalFiles copies every open entry's when: eval mounts into its
@@ -250,16 +278,20 @@ func (m *mcpSourceScope) ports() map[string]map[string]string {
 }
 
 // discoverAndRegisterServerTools lists tools from the just-registered MCP
-// server and adds each as a ToolDescriptor in the tools.Registry under its
-// raw MCP name (e.g. "Read"), not the "mcp__<server>__<tool>" form static
-// servers use; see the comment in the loop for why. Otherwise it mirrors the
-// construction-time discovery done by discoverAndRegisterMCPTools, but for
-// one server at a time so it can run after a source-backed open.
+// server and returns each as a ToolDescriptor under its raw MCP name (e.g.
+// "Read"), not the "mcp__<server>__<tool>" form static servers use; see the
+// comment in the loop for why. A scope with a toolRegistry also registers
+// them there. Otherwise it mirrors the construction-time discovery done by
+// discoverAndRegisterMCPTools, but for one server at a time so it can run
+// after a source-backed open.
 //
-// When the toolRegistry is nil (lifecycle-only tests) discovery is skipped.
-func (m *mcpSourceScope) discoverAndRegisterServerTools(ctx context.Context, serverName string) error {
-	if m.toolRegistry == nil {
-		return nil
+// A scope with neither a toolRegistry nor listTools (lifecycle-only tests)
+// skips discovery.
+func (m *mcpSourceScope) discoverAndRegisterServerTools(
+	ctx context.Context, serverName string,
+) ([]*tools.ToolDescriptor, error) {
+	if m.toolRegistry == nil && !m.listTools {
+		return nil, nil
 	}
 
 	// Bound the lookup so a slow server can't stall scope open.
@@ -268,12 +300,12 @@ func (m *mcpSourceScope) discoverAndRegisterServerTools(ctx context.Context, ser
 
 	client, err := m.registry.GetClient(ctx, serverName)
 	if err != nil {
-		return fmt.Errorf("get MCP client: %w", err)
+		return nil, fmt.Errorf("get MCP client: %w", err)
 	}
 
 	mcpTools, err := client.ListTools(ctx)
 	if err != nil {
-		return fmt.Errorf("list MCP tools: %w", err)
+		return nil, fmt.Errorf("list MCP tools: %w", err)
 	}
 
 	// Source-backed servers register tools under their raw MCP name
@@ -287,17 +319,22 @@ func (m *mcpSourceScope) discoverAndRegisterServerTools(ctx context.Context, ser
 	// name through mcpRawToolName (a no-op when there's no namespace) and
 	// looks up the owning server via mcp.Registry.toolIndex, which is
 	// keyed by raw tool name.
+	var listed []*tools.ToolDescriptor
 	for i := range mcpTools {
 		t := &mcpTools[i]
 		if filter, fok := m.lookupToolFilter(serverName); fok && filter != nil && !filter.Includes(t.Name) {
 			continue
 		}
-		if err := m.toolRegistry.Register(mcpToolDescriptor(t.Name, t)); err != nil {
-			return fmt.Errorf("register tool %q: %w", t.Name, err)
+		d := mcpToolDescriptor(t.Name, t)
+		if m.toolRegistry != nil {
+			if err := m.toolRegistry.Register(d); err != nil {
+				return nil, fmt.Errorf("register tool %q: %w", t.Name, err)
+			}
 		}
+		listed = append(listed, d)
 	}
-	logger.Info("Discovered MCP tools (source-backed)", "server", serverName, "tools", len(mcpTools))
-	return nil
+	logger.Info("Discovered MCP tools (source-backed)", "server", serverName, "tools", len(listed))
+	return listed, nil
 }
 
 // lookupToolFilter returns the configured tool filter for a server, if any.

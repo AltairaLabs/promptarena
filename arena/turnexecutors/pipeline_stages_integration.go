@@ -40,9 +40,8 @@ import (
 // PipelineExecutor executes conversations through the pipeline architecture.
 // It handles both non-streaming and streaming execution, including multi-round tool calls.
 type PipelineExecutor struct {
-	toolRegistry               *tools.Registry
-	mediaStorage               storage.MediaStorageService // Media storage service for externalization
-	preloadedSkillInstructions string                      // Appended to system_prompt when non-empty
+	toolRegistry *tools.Registry
+	mediaStorage storage.MediaStorageService // Media storage service for externalization
 	// providerBinding answers the LOGICAL provider names a pack's checks
 	// declare — the judge a `pii_leakage` guardrail grades with, say. It is
 	// attached to every pipeline's execution context, where handlers read it
@@ -59,30 +58,11 @@ type PipelineExecutor struct {
 
 // NewPipelineExecutor creates a new pipeline executor with the specified tool registry and media storage.
 // The mediaStorage parameter enables automatic externalization of large media content to file storage.
-// registryFor returns the registry this turn must use. A run owns a child of
-// the engine's registry — it shares the engine's tool descriptors but holds its
-// own executors, so per-run executor state (memory scope, active skills, the
-// HTTP response budget) cannot be overwritten by a concurrent run. Falls back
-// to the engine-wide registry for callers that do not set one.
-func (e *PipelineExecutor) registryFor(req *TurnRequest) *tools.Registry {
-	if req != nil && req.ToolRegistry != nil {
-		return req.ToolRegistry
-	}
-	return e.toolRegistry
-}
-
 func NewPipelineExecutor(toolRegistry *tools.Registry, mediaStorage storage.MediaStorageService) *PipelineExecutor {
 	return &PipelineExecutor{
 		toolRegistry: toolRegistry,
 		mediaStorage: mediaStorage,
 	}
-}
-
-// SetPreloadedSkillInstructions sets the preloaded-skill instructions block that
-// will be appended to the system prompt for every turn. Passing an empty string
-// disables the stage.
-func (e *PipelineExecutor) SetPreloadedSkillInstructions(instructions string) {
-	e.preloadedSkillInstructions = instructions
 }
 
 // SetProviderBinding sets the binding used to resolve the logical provider
@@ -265,11 +245,8 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 			cfg.MessageLogConvID = req.ConversationID
 		}
 	}
-	// Skill allowed-tools grants. Left nil when the run has no skills, so the
-	// provider stage skips the merge entirely.
-	if req.SkillToolGrants != nil {
-		cfg.ToolGrants = req.SkillToolGrants
-	}
+	// The run's tools: the stage offers and runs tools from its toolset alone.
+	cfg.Toolset = req.Toolset
 	return cfg
 }
 
@@ -277,6 +254,13 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 // explicit max_cost_usd is configured. 0/unset in the scenario always maps to
 // this value — Arena never allows unlimited cost runs.
 const defaultArenaMaxCostUSD = 2.00
+
+// ToolPolicyFor returns the tool policy a scenario's turns run under, before
+// the prompt's tool_policy narrows it (see buildToolPolicy). The duplex path
+// hands it to the realtime stage that runs the session's tool calls.
+func ToolPolicyFor(scenario *arenaconfig.Scenario) *pipeline.ToolPolicy {
+	return buildToolPolicy(scenario)
+}
 
 // buildToolPolicy constructs the scenario's tool policy. It is not the whole
 // policy a turn runs under: the runtime's provider stage merges it with the
@@ -471,12 +455,14 @@ func (e *PipelineExecutor) appendPromptContextStages(
 	)
 
 	// 4b. Append preloaded skill instructions to system_prompt so skills marked
-	// preload: true are active from turn 1 without requiring the model to call
-	// skill__activate.
-	if e.preloadedSkillInstructions != "" {
-		stages = append(stages,
-			arenastages.NewSkillInstructionStageWithTurnState(e.preloadedSkillInstructions, turnState),
-		)
+	// preload: true are active from the start of each state that admits them,
+	// without requiring the model to call skill__activate.
+	if req.SkillInstructions != nil {
+		if instructions := req.SkillInstructions(); instructions != "" {
+			stages = append(stages,
+				arenastages.NewSkillInstructionStageWithTurnState(instructions, turnState),
+			)
+		}
 	}
 
 	// 4a. Mock scenario context (for mock providers only)
@@ -551,13 +537,23 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	deps := stage.CompositionExecutorDeps{
 		PromptRegistry:  req.PromptRegistry,
 		Provider:        req.Provider,
-		ToolRegistry:    e.registryFor(req),
+		ToolRegistry:    e.toolRegistry,
 		Emitter:         emitter,
 		HookRegistry:    hookReg,
 		BaseVariables:   mergedVars,
 		SchemaResolver:  stage.NewFileSchemaResolver(req.BaseDir),
 		BaseMetadata:    baseMetadata,
 		ResolveProvider: e.stepProviderResolver(req),
+		// Each step is offered, and may call, only the tools the runtime
+		// computes for it from the run's catalog.
+		ToolCatalog: req.ToolCatalog,
+		ToolScope:   req.ToolScope,
+	}
+	// A step's tool calls count toward the workflow's tool-call budget, which
+	// is checked at the next transition: a composition is never stopped
+	// halfway for it.
+	if rec, ok := req.WorkflowStateResolver.(stage.ToolCallRecorder); ok {
+		deps.ToolCallRecorder = rec
 	}
 	// RFC 0010 Task 5: when a per-run recorder is wired, build the
 	// CompositionStage with it so step outputs, branch targets, and parallel
@@ -724,7 +720,7 @@ func (e *PipelineExecutor) buildProviderStage(
 	emitter := emitterFromRequest(req)
 	hookReg := buildHookRegistry(req, guardrailHooks)
 	ps := stage.NewProviderStageWithTurnState(
-		req.Provider, e.registryFor(req), toolPolicy, providerConfig, emitter, hookReg, turnState,
+		req.Provider, e.toolRegistry, toolPolicy, providerConfig, emitter, hookReg, turnState,
 	)
 	// Workflow runs only. This is what lets a workflow__transition take effect
 	// within the turn that called it — the tool loop asks the resolver between
@@ -823,7 +819,7 @@ func (e *PipelineExecutor) Execute(
 	// Inject consent overrides into context if present
 	if len(req.ConsentOverrides) > 0 {
 		ctx = consent.WithConsentOverrides(ctx, req.ConsentOverrides)
-		ctx = consent.WithToolRegistry(ctx, e.registryFor(req))
+		ctx = consent.WithToolRegistry(ctx, e.toolRegistry)
 	}
 
 	// Inject chaos config into context if present
@@ -984,7 +980,7 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
 	}
 	return append(stages, stage.NewProviderStageWithTurnState(
-		req.Provider, e.registryFor(req), buildToolPolicy(req.Scenario),
+		req.Provider, e.toolRegistry, buildToolPolicy(req.Scenario),
 		providerConfig, emitterFromRequest(req), nil, turnState,
 	)), nil
 }

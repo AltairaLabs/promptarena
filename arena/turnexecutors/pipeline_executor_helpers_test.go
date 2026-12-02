@@ -844,12 +844,3 @@ func TestEmitterFromRequest_NilBusMeansNoEmitter(t *testing.T) {
 		t.Fatal("emitter did not publish to the request's bus")
 	}
 }
-
-// TestSetPreloadedSkillInstructions_RoundTrips covers the 0% setter. The string
-// it stores is appended to the system prompt so preload: true skills are active
-// from turn 1; dropping it makes those skills silently inert.
-func TestSetPreloadedSkillInstructions_RoundTrips(t *testing.T) {
-	e := &PipelineExecutor{}
-	e.SetPreloadedSkillInstructions("always greet in French")
-	assert.Equal(t, "always greet in French", e.preloadedSkillInstructions)
-}

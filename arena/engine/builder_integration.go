@@ -17,11 +17,9 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/mcp"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/mediagen"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/persistence/memory"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/base"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/skills"
 
 	"github.com/redis/go-redis/v9"
@@ -114,10 +112,6 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	// Register HTTP executor for live HTTP tool calls (mode: "live")
 	toolRegistry.RegisterExecutor(tools.NewHTTPExecutor())
 
-	// Register mediagen image/video tools when matching providers are pooled.
-	// Arena's analog of the SDK's registerMediaGenTools.
-	registerMediaGenTools(toolRegistry, providerRegistry)
-
 	// Discover and register MCP tools (if any MCP servers configured)
 	if mcpErr := discoverAndRegisterMCPTools(mcpRegistry, toolRegistry); mcpErr != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to discover MCP tools: %w", mcpErr)
@@ -148,10 +142,9 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 		return nil, nil, nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to start A2A agents: %w", a2aErr)
 	}
 
-	// Discover and register skill tools (if pack has skills configured).
-	// preloadedSkillInstructions are appended to the system prompt by the
-	// conversation executor so preload: true skills are active from turn 1.
-	skillFactory, preloadedSkillInstructions, skillErr := discoverAndRegisterSkillTools(cfg, toolRegistry)
+	// Discover skills (if the config has skills). The runtime's skills
+	// capability offers their tools (tool_catalog.go).
+	skillFactory, skillErr := discoverSkills(cfg, toolRegistry)
 	if skillErr != nil {
 		if a2aCleanupFn != nil {
 			a2aCleanupFn()
@@ -172,7 +165,7 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	// Build conversation executor (engine-specific, stays here)
 	conversationExecutor, adapterRegistry, err := newConversationExecutor(
 		cfg, toolRegistry, promptRegistry, mediaStorage, providerRegistry, evalOrchestrator,
-		preloadedSkillInstructions, providerBinding)
+		providerBinding)
 	if err != nil {
 		if a2aCleanupFn != nil {
 			a2aCleanupFn()
@@ -239,32 +232,6 @@ func buildProviderBinding(
 		}
 	}
 	return binding.NewWithInference(providerRegistry, inferenceRegistry, aliases)
-}
-
-// registerMediaGenTools wires the built-in image__generate / video__generate
-// tools when a matching provider is pooled, mirroring the SDK's
-// registerMediaGenTools. Registration is capability-gated: a tool is registered
-// only when a provider of its type is in the pool. image/video are system
-// namespaces, so a registered tool is exposed to the agent without a per-prompt
-// tools entry. No matching provider → tool absent.
-func registerMediaGenTools(toolRegistry *tools.Registry, providerRegistry *providers.Registry) {
-	if toolRegistry == nil || providerRegistry == nil {
-		return
-	}
-	pool := providerRegistry.Base()
-	hasImage := len(pool.GetAll(base.ProviderTypeImage)) > 0
-	hasVideo := len(pool.GetAll(base.ProviderTypeVideo)) > 0
-	if !hasImage && !hasVideo {
-		return
-	}
-	toolRegistry.RegisterExecutor(mediagen.NewExecutor(pool))
-	if hasImage {
-		_ = toolRegistry.Register(mediagen.ImageGenerateDescriptor())
-	}
-	if hasVideo {
-		_ = toolRegistry.Register(mediagen.VideoGenerateDescriptor())
-	}
-	logger.Info("registered mediagen tools", "image", hasImage, "video", hasVideo)
 }
 
 // createProviderImpl converts config.Provider to providers.Provider.
@@ -673,12 +640,10 @@ func newConversationExecutor(
 	mediaStorage storage.MediaStorageService,
 	providerRegistry *providers.Registry,
 	evalOrchestrator *EvalOrchestrator,
-	preloadedSkillInstructions string,
 	providerBinding evals.ProviderBinding,
 ) (ConversationExecutor, *adapters.Registry, error) {
 	// Build turn executors (always needed, even without self-play)
 	pipelineExecutor := turnexecutors.NewPipelineExecutor(toolRegistry, mediaStorage)
-	pipelineExecutor.SetPreloadedSkillInstructions(preloadedSkillInstructions)
 	pipelineExecutor.SetProviderBinding(providerBinding)
 	if evalOrchestrator != nil {
 		pipelineExecutor.SetInferenceRegistry(evalOrchestrator.inferenceRegistry)
@@ -946,23 +911,18 @@ func buildStateStore(cfg *arenaconfig.Config) (runtimestore.Store, error) {
 	}
 }
 
-// discoverAndRegisterSkillTools discovers skills from the arena config and registers
-// skill tool descriptors and executor in the tool registry.
-//
-// Returns the executor and the preloaded-skill instructions block that should be
-// appended to the system prompt so skills marked preload: true are active from
-// turn 1 without the model having to call skill__activate.
-func discoverAndRegisterSkillTools(
-	cfg *arenaconfig.Config, toolRegistry *tools.Registry,
-) (*SkillsFactory, string, error) {
+// discoverSkills discovers the config's skills and builds the engine's skills
+// executor. The runtime's skills capability offers the skill tools and runs
+// them on it; nothing is registered on the tool registry.
+func discoverSkills(cfg *arenaconfig.Config, toolRegistry *tools.Registry) (*SkillsFactory, error) {
 	if len(cfg.LoadedSkillSources) == 0 {
-		return nil, "", nil
+		return nil, nil
 	}
 
 	// Discover skills
 	reg := skills.NewRegistry()
 	if err := reg.Discover(cfg.SkillSources()); err != nil {
-		return nil, "", fmt.Errorf("skills discovery: %w", err)
+		return nil, fmt.Errorf("skills discovery: %w", err)
 	}
 
 	// Create executor (no selector, no pack tool ceiling in arena).
@@ -983,7 +943,7 @@ func discoverAndRegisterSkillTools(
 	if abs, err := filepath.Abs(skillsConfigDir); err == nil {
 		skillsConfigDir = abs
 	}
-	packTools := skillGrantCeiling(cfg, toolRegistry)
+	packTools := packToolNames(cfg, toolRegistry)
 
 	execCfg := skills.ExecutorConfig{
 		Registry:  reg,
@@ -997,45 +957,8 @@ func discoverAndRegisterSkillTools(
 	// tools in another.
 	executor := skills.NewExecutor(execCfg)
 
-	// Register tool descriptors. The skill__activate descriptor embeds the
-	// available-skills index so the LLM can discover which skills exist and
-	// choose which to activate. The index comes from the catalog, not from
-	// active state, so it is identical for every run.
-	_ = toolRegistry.Register(skills.BuildSkillActivateDescriptorWithIndex(executor.SkillIndex("")))
-	_ = toolRegistry.Register(skills.BuildSkillDeactivateDescriptor())
-	_ = toolRegistry.Register(skills.BuildSkillReadResourceDescriptor())
-
-	// Skills marked preload: true are replayed into each run's executor rather
-	// than activated once here, because the active set is now per run. Their
-	// instructions are threaded into the system prompt via preloadedInstructions.
-	preloaded := reg.PreloadedSkills()
-	preloadedInstructions := buildPreloadedSkillInstructions(preloaded)
-
-	toolRegistry.RegisterExecutor(skills.NewToolExecutor(executor))
-
-	factory := &SkillsFactory{executor: executor, catalog: reg, preloaded: preloaded}
-
-	logger.Info("Discovered skills", "count", len(reg.List()), "preloaded", len(preloaded))
-	return factory, preloadedInstructions, nil
-}
-
-// buildPreloadedSkillInstructions formats preloaded skill instructions into a
-// single block to append to the system prompt.
-func buildPreloadedSkillInstructions(preloaded []*skills.Skill) string {
-	if len(preloaded) == 0 {
-		return ""
-	}
-	var sb strings.Builder
-	sb.WriteString("\n\n# Active Skills\n\nThe following skills are active for this conversation. ")
-	sb.WriteString("Follow their instructions.\n")
-	for _, sk := range preloaded {
-		sb.WriteString("\n## ")
-		sb.WriteString(sk.Name)
-		sb.WriteString("\n\n")
-		sb.WriteString(sk.Instructions)
-		sb.WriteString("\n")
-	}
-	return sb.String()
+	logger.Info("Discovered skills", "count", len(reg.List()), "preloaded", len(reg.PreloadedSkills()))
+	return &SkillsFactory{executor: executor, catalog: reg}, nil
 }
 
 // a2aInitTimeout is the timeout for discovering and registering A2A agent tools.

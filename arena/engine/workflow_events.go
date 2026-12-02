@@ -1,42 +1,11 @@
 package engine
 
 import (
-	"context"
-	"encoding/json"
 	"errors"
-	"fmt"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
-
-// workflowArtifactExecutor dispatches workflow__set_artifact calls to the
-// per-run state machine, keyed on the scenario ID carried in the context.
-// Mirrors workflowTransitionExecutor's per-run isolation so concurrent
-// scenarios don't stomp on each other's artifact maps.
-type workflowArtifactExecutor struct {
-	transExec *workflowTransitionExecutor
-}
-
-// Name implements tools.Executor.
-func (a *workflowArtifactExecutor) Name() string { return workflow.ArtifactExecutorMode }
-
-// Execute routes to the per-run ArtifactExecutor via the shared transition
-// executor's run map.
-func (a *workflowArtifactExecutor) Execute(
-	ctx context.Context, desc *tools.ToolDescriptor, args json.RawMessage,
-) (json.RawMessage, error) {
-	scenarioID := runIDFromContext(ctx)
-	a.transExec.mu.Lock()
-	run := a.transExec.runs[scenarioID]
-	a.transExec.mu.Unlock()
-	if run == nil {
-		return nil, fmt.Errorf("no active workflow run for scenario %q", scenarioID)
-	}
-	artExec := workflow.NewArtifactExecutor(run.transExec.StateMachine())
-	return artExec.Execute(ctx, desc, args)
-}
 
 // emitWorkflowError emits the typed workflow error event (max_visits_exceeded
 // or budget_exhausted) for a ProcessEvent / CommitPending error. No-op when

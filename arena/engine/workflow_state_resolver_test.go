@@ -12,7 +12,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/persistence/memory"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
@@ -33,6 +32,25 @@ func resolverPromptRegistry(t *testing.T, tasks map[string]string) *prompt.Regis
 			},
 		})
 	}
+	return prompt.NewRegistryWithRepository(repo)
+}
+
+// promptRegistryWithTools seeds one prompt for task whose allowed_tools is
+// allowed.
+func promptRegistryWithTools(t *testing.T, task string, allowed []string) *prompt.Registry {
+	t.Helper()
+	repo := memory.NewPromptRepository()
+	repo.RegisterPrompt(task, &prompt.Config{
+		APIVersion: "promptkit.altairalabs.ai/v1alpha1",
+		Kind:       "PromptConfig",
+		Metadata:   metav1.ObjectMeta{Name: task},
+		Spec: prompt.Spec{
+			TaskType:       task,
+			Version:        "v1.0.0",
+			SystemTemplate: "You help.",
+			AllowedTools:   allowed,
+		},
+	})
 	return prompt.NewRegistryWithRepository(repo)
 }
 
@@ -61,10 +79,8 @@ func resolverSpec() *workflow.Spec {
 func newResolverFixture(t *testing.T, startState string) (*workflowTransitionExecutor, *workflowStateResolver) {
 	t.Helper()
 	spec := resolverSpec()
-	registry := tools.NewRegistry()
-	registerTransitionToolForSpec(registry, spec)
 
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{
 		"triage":     "You are triage.",
 		"specialist": "You are the specialist. Context: {{workflow_context}}",
@@ -80,11 +96,9 @@ func newResolverFixture(t *testing.T, startState string) (*workflowTransitionExe
 // deferEvent puts a transition in the pending slot the way the tool does.
 func deferEvent(t *testing.T, exec *workflowTransitionExecutor, runID, event string) {
 	t.Helper()
-	desc := exec.registry.Get(workflow.TransitionToolName)
-	require.NotNil(t, desc)
 	_, err := exec.Execute(
 		withRunID(context.Background(), runID),
-		desc,
+		nil,
 		[]byte(`{"event":"`+event+`","context":"brief for the next state"}`),
 	)
 	require.NoError(t, err)
@@ -92,7 +106,7 @@ func deferEvent(t *testing.T, exec *workflowTransitionExecutor, runID, event str
 
 func TestResolverForRun_NilWithoutPromptRegistry(t *testing.T) {
 	spec := resolverSpec()
-	exec := newWorkflowTransitionExecutor(spec, tools.NewRegistry())
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.RegisterRunAtState("run-1", &arenaconfig.Scenario{ID: "s1"}, nil, "triage")
 
 	// Nil must be a nil INTERFACE, not a typed nil pointer: the provider stage
@@ -182,10 +196,8 @@ func TestResolveCurrentState_NoRunReturnsEmptyHandoff(t *testing.T) {
 func TestResolveCurrentState_NoPromptTaskLeavesPromptAlone(t *testing.T) {
 	spec := resolverSpec()
 	spec.States["triage"].PromptTask = ""
-	registry := tools.NewRegistry()
-	registerTransitionToolForSpec(registry, spec)
 
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{"specialist": "spec"}))
 	exec.RegisterRunAtState("run-1", &arenaconfig.Scenario{ID: "s1"}, nil, "triage")
 
@@ -199,10 +211,8 @@ func TestResolveCurrentState_NoPromptTaskLeavesPromptAlone(t *testing.T) {
 func TestResolveCurrentState_StopsOnExternalDestination(t *testing.T) {
 	spec := resolverSpec()
 	spec.States["specialist"].Orchestration = packspec.Ptr(workflow.OrchestrationExternal)
-	registry := tools.NewRegistry()
-	registerTransitionToolForSpec(registry, spec)
 
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{
 		"triage": "triage", "specialist": "spec",
 	}))
@@ -220,10 +230,8 @@ func TestResolveCurrentState_StopsOnExternalDestination(t *testing.T) {
 func TestResolveCurrentState_ExternalStateStillAnswersWithoutTransition(t *testing.T) {
 	spec := resolverSpec()
 	spec.States["specialist"].Orchestration = packspec.Ptr(workflow.OrchestrationExternal)
-	registry := tools.NewRegistry()
-	registerTransitionToolForSpec(registry, spec)
 
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{"specialist": "You are the specialist."}))
 	exec.RegisterRunAtState("run-1", &arenaconfig.Scenario{ID: "s1"}, nil, "specialist")
 
@@ -314,10 +322,8 @@ func TestResolveCurrentState_ControlDecidesWhoHoldsTheTurn(t *testing.T) {
 		t.Run(tc.name, func(t *testing.T) {
 			spec := resolverSpec()
 			spec.States["specialist"].Control = tc.control
-			registry := tools.NewRegistry()
-			registerTransitionToolForSpec(registry, spec)
 
-			exec := newWorkflowTransitionExecutor(spec, registry)
+			exec := newWorkflowTransitionExecutor(spec)
 			// A real registry either way: running on renders the destination
 			// prompt, and stopping must stop before it gets that far.
 			exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{
@@ -339,10 +345,8 @@ func TestResolveCurrentState_ControlDecidesWhoHoldsTheTurn(t *testing.T) {
 func TestResolveCurrentState_ControlUserStillAnswersWithoutTransition(t *testing.T) {
 	spec := resolverSpec()
 	spec.States["specialist"].Control = packspec.Ptr(workflow.ControlUser)
-	registry := tools.NewRegistry()
-	registerTransitionToolForSpec(registry, spec)
 
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	exec.setPromptRegistry(resolverPromptRegistry(t, map[string]string{"specialist": "You are the specialist."}))
 	exec.RegisterRunAtState("run-1", &arenaconfig.Scenario{ID: "s1"}, nil, "specialist")
 

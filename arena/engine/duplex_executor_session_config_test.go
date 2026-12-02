@@ -1,7 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,7 +9,6 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 )
 
 func newStreamingCfg() *providers.StreamingInputConfig {
@@ -54,35 +52,5 @@ func TestApplyScenarioVADConfig(t *testing.T) {
 		assert.Equal(t, 300, vc["silence_threshold_ms"])
 		assert.Equal(t, 800, vc["min_speech_ms"])
 		assert.Equal(t, 30, vc["max_turn_duration_s"])
-	})
-}
-
-func TestApplyToolsConfig(t *testing.T) {
-	t.Run("no-op with nil registry", func(t *testing.T) {
-		de := &DuplexConversationExecutor{}
-		cfg := newStreamingCfg()
-		de.applyToolsConfig(cfg)
-		assert.Nil(t, cfg.Tools)
-	})
-
-	t.Run("no-op with empty registry", func(t *testing.T) {
-		de := &DuplexConversationExecutor{toolRegistry: tools.NewRegistry()}
-		cfg := newStreamingCfg()
-		de.applyToolsConfig(cfg)
-		assert.Nil(t, cfg.Tools)
-	})
-
-	t.Run("populates tools from registry", func(t *testing.T) {
-		reg := tools.NewRegistry()
-		require.NoError(t, reg.Register(&tools.ToolDescriptor{
-			Name:        "search",
-			Description: "search things",
-			InputSchema: json.RawMessage(`{"type":"object"}`),
-		}))
-		de := &DuplexConversationExecutor{toolRegistry: reg}
-		cfg := newStreamingCfg()
-		de.applyToolsConfig(cfg)
-		require.Len(t, cfg.Tools, 1)
-		assert.Equal(t, "search", cfg.Tools[0].Name)
 	})
 }

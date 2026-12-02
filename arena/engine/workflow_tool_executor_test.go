@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"encoding/json"
-	"strings"
 	"testing"
 	"time"
 
@@ -17,19 +16,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
-
-// toolAdvertisesEvent reports whether the shared transition tool descriptor
-// currently allows `event` — the events are encoded in the descriptor's schema,
-// so a marshal + substring check is a robust proxy for the argument validation
-// the pipeline performs before executing the tool.
-func toolAdvertisesEvent(registry *tools.Registry, event string) bool {
-	d := registry.Get(workflow.TransitionToolName)
-	if d == nil {
-		return false
-	}
-	b, _ := json.Marshal(d)
-	return strings.Contains(string(b), event)
-}
 
 func testWorkflowSpec() *workflow.Spec {
 	return &workflow.Spec{
@@ -53,8 +39,7 @@ func testWorkflowSpec() *workflow.Spec {
 
 func TestWorkflowTransitionExecutor_Execute(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test", TaskType: "intake"}
 	exec.RegisterRun("test", scenario)
@@ -78,8 +63,7 @@ func TestWorkflowTransitionExecutor_Execute(t *testing.T) {
 
 func TestWorkflowTransitionExecutor_InvalidEvent(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test"}
 	exec.RegisterRun("test", scenario)
@@ -96,8 +80,7 @@ func TestWorkflowTransitionExecutor_InvalidEvent(t *testing.T) {
 
 func TestWorkflowTransitionExecutor_WorkflowMetadata(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test"}
 	exec.RegisterRun("test", scenario)
@@ -125,8 +108,7 @@ func TestWorkflowTransitionExecutor_WorkflowMetadata(t *testing.T) {
 
 func TestWorkflowTransitionExecutor_TerminalState(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test"}
 	exec.RegisterRun("test", scenario)
@@ -140,53 +122,18 @@ func TestWorkflowTransitionExecutor_TerminalState(t *testing.T) {
 	assert.Equal(t, true, meta["workflow_complete"])
 }
 
-// TestWorkflowTransitionExecutor_TerminalKeepsToolForSiblingRuns guards against
-// regression of issue #1480: the transition tool descriptor lives in a registry
-// that Arena shares across every scenario run, but per-run state machines are
-// isolated. When one run reaches a terminal state, committing that transition
-// must NOT unregister workflow__transition from the shared registry — doing so
-// strips the tool from sibling runs that still need it, so their pipelines take
-// the no-tools provider path and silently drop transition tool calls.
-func TestWorkflowTransitionExecutor_TerminalKeepsToolForSiblingRuns(t *testing.T) {
-	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
-
-	// Register the transition tool for the entry state, mirroring initWorkflow.
-	registerTransitionToolForSpec(registry, spec)
-	require.NotNil(t, registry.Get(workflow.TransitionToolName),
-		"transition tool should be registered after init")
-
-	// Run a scenario all the way to the terminal "closed" state.
-	scenario := &arenaconfig.Scenario{ID: "s1", TaskType: "intake"}
-	exec.RegisterRun("s1", scenario)
-	args, _ := json.Marshal(map[string]string{"event": "Resolve"})
-	_, err := exec.Execute(withRunID(context.Background(), "s1"), nil, args)
-	require.NoError(t, err)
-	require.NoError(t, exec.CommitPendingTransition("s1", nil))
-	require.Equal(t, true, exec.RunMetadata("s1")["workflow_complete"])
-
-	// The shared registry must still expose the transition tool so a sibling
-	// run can drive its own transitions.
-	assert.NotNil(t, registry.Get(workflow.TransitionToolName),
-		"reaching a terminal state must not unregister the shared transition tool")
-}
-
 // TestSecondRunIsUnaffectedByFirstRunsTransitions guards issue #1480: a second
 // run in the same engine used to inherit the first run's final-state transition
 // events and fail at argument validation before its own state machine ran.
 //
-// That was originally fixed by resetting the shared descriptor whenever a run
-// registered — patching the symptom of a shared registry holding per-run state.
-// The descriptor is now written once for the whole spec and never narrowed, so
-// there is nothing left to inherit. The guarantee is unchanged and the test
-// asserts it directly: run 1 advances to a state with different events, and
-// run 2 still transitions on its own entry event.
+// Each run now has its own toolset, whose workflow__transition the runtime
+// narrows to that run's state, so there is nothing shared left to inherit. The
+// guarantee is unchanged and the test asserts it directly: run 1 advances to a
+// state with different events, and run 2 still transitions on its own entry
+// event.
 func TestSecondRunIsUnaffectedByFirstRunsTransitions(t *testing.T) {
 	spec := testWorkflowSpec() // entry "intake" (Escalate, Resolve); "specialist" (Resolve)
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
-	registerTransitionToolForSpec(registry, spec)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	// Run 1 advances to "specialist", whose only event is Resolve.
 	exec.RegisterRun("run1", &arenaconfig.Scenario{ID: "run1", TaskType: "intake"})
@@ -194,10 +141,6 @@ func TestSecondRunIsUnaffectedByFirstRunsTransitions(t *testing.T) {
 	_, err := exec.Execute(withRunID(context.Background(), "run1"), nil, args)
 	require.NoError(t, err)
 	require.NoError(t, exec.CommitPendingTransition("run1", nil))
-
-	// The descriptor is unchanged by that: it describes the spec, not any run.
-	assert.True(t, toolAdvertisesEvent(registry, "Escalate"),
-		"a run advancing must not narrow the shared descriptor")
 
 	// Run 2 starts at the entry and drives the entry's own event. Under the old
 	// behaviour this failed, because the descriptor still held specialist's set.
@@ -210,8 +153,7 @@ func TestSecondRunIsUnaffectedByFirstRunsTransitions(t *testing.T) {
 
 func TestWorkflowTransitionExecutor_ConcurrentRuns(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	s1 := &arenaconfig.Scenario{ID: "s1", TaskType: "intake"}
 	s2 := &arenaconfig.Scenario{ID: "s2", TaskType: "intake"}
@@ -252,8 +194,7 @@ func TestWorkflowTransitionExecutor_MaxVisitsRedirect(t *testing.T) {
 			"done": {PromptTask: "done"},
 		},
 	}
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test", TaskType: "start"}
 	exec.RegisterRun("test", scenario)
@@ -280,36 +221,6 @@ func TestWorkflowTransitionExecutor_MaxVisitsRedirect(t *testing.T) {
 	assert.Contains(t, lastTransition["redirect_reason"].(string), "max_visits")
 }
 
-func TestRegisterTransitionToolForSpec(t *testing.T) {
-	registry := tools.NewRegistry()
-	spec := &workflow.Spec{States: map[string]*workflow.State{
-		"triage":     {OnEvent: map[string]string{"Escalate": "specialist"}},
-		"specialist": {OnEvent: map[string]string{"Resolve": "closed"}},
-		"closed":     {}, // terminal
-	}}
-
-	registerTransitionToolForSpec(registry, spec)
-
-	tool := registry.Get(workflow.TransitionToolName)
-	require.NotNil(t, tool)
-	assert.Equal(t, workflow.TransitionExecutorMode, tool.Mode)
-
-	// The enum is the union across every state, not any one state's view. A
-	// per-state enum is what made the shared registry carry per-run state.
-	assert.Contains(t, string(tool.InputSchema), "Escalate")
-	assert.Contains(t, string(tool.InputSchema), "Resolve")
-}
-
-func TestRegisterTransitionToolForSpec_NoEvents(t *testing.T) {
-	registry := tools.NewRegistry()
-	spec := &workflow.Spec{States: map[string]*workflow.State{"only": {}}}
-
-	registerTransitionToolForSpec(registry, spec)
-
-	assert.Nil(t, registry.Get(workflow.TransitionToolName),
-		"a spec with no transitions should not register the tool at all")
-}
-
 type mockSkillFilterer struct {
 	lastFilter string
 }
@@ -319,17 +230,9 @@ func (m *mockSkillFilterer) SetFilter(glob string) []string {
 	return nil
 }
 
-func TestWorkflowTransitionExecutor_Name(t *testing.T) {
-	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
-	assert.Equal(t, workflow.TransitionExecutorMode, exec.Name())
-}
-
 func TestWorkflowTransitionExecutor_StateMachine(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	// No run registered
 	assert.Nil(t, exec.StateMachine("nonexistent"))
@@ -343,8 +246,7 @@ func TestWorkflowTransitionExecutor_StateMachine(t *testing.T) {
 
 func TestWorkflowTransitionExecutor_UnregisterRun(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test"}
 	exec.RegisterRun("test", scenario)
@@ -356,8 +258,7 @@ func TestWorkflowTransitionExecutor_UnregisterRun(t *testing.T) {
 
 func TestWorkflowRunMetadataProvider(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test"}
 	exec.RegisterRun("test", scenario)
@@ -374,8 +275,7 @@ func TestWorkflowRunMetadataProvider(t *testing.T) {
 // assertion would observe pre-commit state. See #1169.
 func TestWorkflowRunMetadataProvider_CommitsPendingAtMetadataRead(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	bus := events.NewEventBus()
 	emitter := events.NewEmitter(bus, "run", "sess", "conv")
@@ -444,8 +344,7 @@ func TestEvalOrchestratorFrom_ReachesThroughComposite(t *testing.T) {
 // post-turn hook will retry the same commit and surface the error there.
 func TestWorkflowRunMetadataProvider_CommitErrorIsLoggedNotPanicked(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test", TaskType: "intake"}
 	exec.RegisterRun("test", scenario)
@@ -476,8 +375,7 @@ func TestPrepareWorkflowScenario(t *testing.T) {
 	})
 
 	t.Run("nil evalOrchestrator still registers the run but returns nil", func(t *testing.T) {
-		registry := tools.NewRegistry()
-		transExec := newWorkflowTransitionExecutor(spec, registry)
+		transExec := newWorkflowTransitionExecutor(spec)
 		eng := &Engine{
 			workflowSpec:      spec,
 			workflowTransExec: transExec,
@@ -491,8 +389,7 @@ func TestPrepareWorkflowScenario(t *testing.T) {
 	})
 
 	t.Run("with everything wired returns cloned orch with provider", func(t *testing.T) {
-		registry := tools.NewRegistry()
-		transExec := newWorkflowTransitionExecutor(spec, registry)
+		transExec := newWorkflowTransitionExecutor(spec)
 		baseOrch := &EvalOrchestrator{}
 		bus := events.NewEventBus()
 		eng := &Engine{
@@ -532,8 +429,7 @@ func TestPrepareWorkflowScenario(t *testing.T) {
 
 func TestPrepareWorkflowScenario_PinsNonEntryStage(t *testing.T) {
 	spec := testWorkflowSpec() // entry "intake"; states intake/specialist/closed
-	registry := tools.NewRegistry()
-	transExec := newWorkflowTransitionExecutor(spec, registry)
+	transExec := newWorkflowTransitionExecutor(spec)
 	eng := &Engine{workflowSpec: spec, workflowTransExec: transExec}
 
 	scenario := &arenaconfig.Scenario{ID: "r", TaskType: "specialist"}
@@ -548,8 +444,7 @@ func TestPrepareWorkflowScenario_PinsNonEntryStage(t *testing.T) {
 
 func TestPrepareWorkflowScenario_UnknownTaskTypeErrors(t *testing.T) {
 	spec := testWorkflowSpec()
-	registry := tools.NewRegistry()
-	transExec := newWorkflowTransitionExecutor(spec, registry)
+	transExec := newWorkflowTransitionExecutor(spec)
 	eng := &Engine{workflowSpec: spec, workflowTransExec: transExec}
 
 	scenario := &arenaconfig.Scenario{ID: "r", TaskType: "bogus"}
@@ -575,8 +470,7 @@ func TestCommitPendingTransition_SetsSkillFilter(t *testing.T) {
 		},
 	}
 
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	scenario := &arenaconfig.Scenario{ID: "test", TaskType: "intake"}
 	exec.RegisterRun("run1", scenario)
@@ -586,10 +480,13 @@ func TestCommitPendingTransition_SetsSkillFilter(t *testing.T) {
 	_, err := exec.Execute(withRunID(context.Background(), "run1"), nil, args)
 	require.NoError(t, err)
 
-	// Commit should store the skill filter on the per-run state
+	// The commit runs the run's state-change hook, which recomputes its tools
+	// (and applies the new state's skills filter) for the state it entered.
+	var entered []string
+	exec.SetOnStateChange("run1", func() { entered = append(entered, exec.StateMachine("run1").CurrentState()) })
 	err = exec.CommitPendingTransition("run1", nil)
 	require.NoError(t, err)
-	assert.Equal(t, "skills/billing/*", exec.SkillFilter("run1"))
+	assert.Equal(t, []string{"billing"}, entered)
 }
 
 func TestCommitPendingTransition_NilSkillFilterer(t *testing.T) {
@@ -608,8 +505,7 @@ func TestCommitPendingTransition_NilSkillFilterer(t *testing.T) {
 		},
 	}
 
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 	// No skillFilterer set — should not panic
 
 	scenario := &arenaconfig.Scenario{ID: "test", TaskType: "intake"}
@@ -622,15 +518,14 @@ func TestCommitPendingTransition_NilSkillFilterer(t *testing.T) {
 	err = exec.CommitPendingTransition("run1", nil)
 	require.NoError(t, err)
 
-	// Without a filterer the commit still moves the run and records the
-	// state's skill filter for whoever reads it next.
+	// Without a state-change hook the commit still moves the run.
 	assert.Equal(t, "billing", exec.StateMachine("run1").CurrentState())
-	assert.Equal(t, "skills/billing/*", exec.SkillFilter("run1"))
 }
 
-// TestWorkflowArtifactExecutor_DispatchesToRun verifies the per-run artifact
-// executor mutates the right state machine's artifact map.
-func TestWorkflowArtifactExecutor_DispatchesToRun(t *testing.T) {
+// TestWorkflowArtifacts_EachRunWritesItsOwn verifies that a run's
+// workflow__set_artifact, which the runtime binds to that run's own state
+// machine, mutates only that run's artifact map.
+func TestWorkflowArtifacts_EachRunWritesItsOwn(t *testing.T) {
 	spec := &workflow.Spec{
 		Version: 2,
 		Entry:   "s",
@@ -643,21 +538,17 @@ func TestWorkflowArtifactExecutor_DispatchesToRun(t *testing.T) {
 			},
 		},
 	}
-	registry := tools.NewRegistry()
-	transExec := newWorkflowTransitionExecutor(spec, registry)
+	transExec := newWorkflowTransitionExecutor(spec)
+	eng := &Engine{toolRegistry: tools.NewRegistry(), workflowSpec: spec, workflowTransExec: transExec}
 	transExec.RegisterRun("r1", &arenaconfig.Scenario{ID: "r1"})
 	transExec.RegisterRun("r2", &arenaconfig.Scenario{ID: "r2"})
+	r1 := eng.buildRunTools("s", "r1")
+	r1.startToolset("", transExec.TransitionExecutor("r1"), nil)
+	r2 := eng.buildRunTools("s", "r2")
+	r2.startToolset("", transExec.TransitionExecutor("r2"), nil)
 
-	artExec := &workflowArtifactExecutor{transExec: transExec}
-	assert.Equal(t, workflow.ArtifactExecutorMode, artExec.Name())
-
-	args, _ := json.Marshal(map[string]string{"name": "notes", "value": "first"})
-	_, err := artExec.Execute(withRunID(context.Background(), "r1"), nil, args)
-	require.NoError(t, err)
-
-	args2, _ := json.Marshal(map[string]string{"name": "notes", "value": "second"})
-	_, err = artExec.Execute(withRunID(context.Background(), "r1"), nil, args2)
-	require.NoError(t, err)
+	callTool(t, r1, workflow.ArtifactToolName, map[string]string{"name": "notes", "value": "first"})
+	callTool(t, r1, workflow.ArtifactToolName, map[string]string{"name": "notes", "value": "second"})
 
 	// r1's artifact has both appended values; r2's artifact is untouched.
 	r1Notes := transExec.runs["r1"].transExec.StateMachine().Artifacts()["notes"]
@@ -665,17 +556,12 @@ func TestWorkflowArtifactExecutor_DispatchesToRun(t *testing.T) {
 	assert.Contains(t, r1Notes, "first")
 	assert.Contains(t, r1Notes, "second")
 	assert.Empty(t, r2Notes)
-
-	// Unknown scenario errors out.
-	_, err = artExec.Execute(withRunID(context.Background(), "missing"), nil, args)
-	assert.Error(t, err)
 }
 
 // TestEmitWorkflowError_Arena verifies the arena's emitWorkflowError
 // helper fires the right typed event for each workflow error type.
 func TestEmitWorkflowError_Arena(t *testing.T) {
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(testWorkflowSpec(), registry)
+	exec := newWorkflowTransitionExecutor(testWorkflowSpec())
 	exec.RegisterRun("r", &arenaconfig.Scenario{ID: "r"})
 
 	bus := events.NewEventBus()
@@ -733,8 +619,7 @@ func TestCommitPendingTransition_EmitsRedirectedEvent(t *testing.T) {
 			"exit": {PromptTask: "exit"},
 		},
 	}
-	registry := tools.NewRegistry()
-	exec := newWorkflowTransitionExecutor(spec, registry)
+	exec := newWorkflowTransitionExecutor(spec)
 
 	bus := events.NewEventBus()
 	emitter := events.NewEmitter(bus, "run", "sess", "conv")

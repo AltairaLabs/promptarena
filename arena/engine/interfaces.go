@@ -16,7 +16,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -163,17 +163,23 @@ type ConversationRequest struct {
 	// engine to commit deferred transitions after the pipeline finishes.
 	PostTurnHook func() error
 
-	// ToolRegistry is this run's own registry: a child of the engine's, sharing
-	// its tool descriptors but owning its executors, so per-run executor state
-	// cannot be overwritten by a concurrent run. Threaded onto every
-	// TurnRequest.
-	ToolRegistry *tools.Registry
+	// Toolset is this run's session toolset: the tools the provider stage
+	// offers and runs, which the runtime recomputes as the run's workflow
+	// state and skills change. Threaded onto every TurnRequest.
+	Toolset *toolset.SessionToolset
 
-	// SkillToolGrants, when non-nil, returns the pack tools this run's active
-	// skills currently grant. Set by buildConversationRequest from the run's
-	// skills executor and threaded onto every TurnRequest, where the provider
-	// stage merges it into the tools array.
-	SkillToolGrants func() []string
+	// ToolCatalog is the engine's tool catalog, which a composition step's
+	// tools are computed from. Threaded onto every TurnRequest.
+	ToolCatalog *toolset.Catalog
+
+	// ToolScope is the run's identity scope (its memory scope). Threaded onto
+	// every TurnRequest.
+	ToolScope map[string]string
+
+	// SkillInstructions returns the preloaded skills' instructions for the
+	// system prompt, for the run's current state. Nil when the run has no
+	// skills. Threaded onto every TurnRequest.
+	SkillInstructions func() string
 
 	// ContextEnricher is called before each turn to enrich the pipeline context.
 	// Used to inject per-run state (e.g., skill filters) into context for tool execution.
