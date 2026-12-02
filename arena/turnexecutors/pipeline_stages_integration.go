@@ -1002,10 +1002,16 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 	if cfg.UseHooksProvider || len(guardrailHooks) > 0 {
 		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
 	}
-	return append(stages, stage.NewProviderStageWithTurnState(
+	ps := stage.NewProviderStageWithTurnState(
 		req.Provider, e.toolRegistry, buildToolPolicy(req.Scenario),
 		providerConfig, emitterFromRequest(req), nil, turnState,
-	)), nil
+	)
+	// Workflow runs: the same resolver the hooks path binds, so this turn's
+	// tool calls are counted and its transitions take effect in the turn.
+	if req.WorkflowStateResolver != nil {
+		ps.SetWorkflowStateResolver(resolverForTurn(req.WorkflowStateResolver, turnState))
+	}
+	return append(stages, ps), nil
 }
 
 // appendStreamingFinalizeStages adds the optional media externalization,

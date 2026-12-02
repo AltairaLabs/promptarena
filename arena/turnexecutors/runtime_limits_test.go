@@ -258,3 +258,46 @@ func TestPackRetryMaxAttempts(t *testing.T) {
 	require.Error(t, err)
 	assert.EqualValues(t, 3, calls, "use_pack_limits never widens")
 }
+
+// runLoopingAgentStep runs a one-step composition whose agent step calls a tool
+// on every round, under sc, and returns the provider's round count and the
+// run's error. retry, when non-nil, is the step's retry modifier.
+func runLoopingAgentStep(t *testing.T, sc *arenaconfig.Scenario, retry *composition.RetryModifier) (int64, error) {
+	t.Helper()
+	f := newLimitsFixture(t, 0)
+	prov := newRoundsProvider(-1)
+	comp := &composition.Composition{Version: 1, Steps: []*composition.Step{{
+		ID: "s", Kind: composition.KindAgent, PromptTask: "a", Tools: []string{"echo"},
+		Modifiers: &composition.StepModifiers{Retry: retry},
+	}}}
+	req := &TurnRequest{
+		Provider: prov, Scenario: sc, TaskType: "a", PromptRegistry: f.reg, ActiveComposition: comp,
+		ToolCatalog: f.catalog, BaseDir: t.TempDir(),
+	}
+	pl, err := f.executor.buildStagePipeline(req, map[string]string{})
+	require.NoError(t, err)
+	_, err = pl.ExecuteSync(context.Background(), stage.NewMessageElement(&types.Message{Role: "user", Content: `"go"`}))
+	return prov.rounds.Load(), err
+}
+
+// An agent step stopped by agent_step_max_rounds comes out of the pipeline as
+// an error that classifies as a stop at that limit, which is what the engine's
+// stopFor reads (errors.Is ErrBudgetExhausted, then ExhaustedLimit).
+func TestAgentStepMaxRoundsStopIsClassifiable(t *testing.T) {
+	sc := &arenaconfig.Scenario{ID: "s", TaskType: "a", Limits: &arenaconfig.RunLimits{AgentStepMaxRounds: 2}}
+	rounds, err := runLoopingAgentStep(t, sc, nil)
+	require.Error(t, err)
+	assert.True(t, errors.Is(err, limits.ErrBudgetExhausted), "got %v", err)
+	assert.Equal(t, limits.LimitAgentStepMaxRounds, limits.ExhaustedLimit(err))
+	assert.EqualValues(t, 2, rounds)
+}
+
+// A step that fails by exhausting a limit is not retried, even with a retry
+// modifier: rerunning it would only spend the same budget again.
+func TestBudgetExhaustedStepIsNotRetried(t *testing.T) {
+	sc := &arenaconfig.Scenario{ID: "s", TaskType: "a", Limits: &arenaconfig.RunLimits{AgentStepMaxRounds: 2}}
+	rounds, err := runLoopingAgentStep(t, sc, &composition.RetryModifier{})
+	require.Error(t, err)
+	assert.Equal(t, limits.LimitAgentStepMaxRounds, limits.ExhaustedLimit(err))
+	assert.EqualValues(t, 2, rounds, "one attempt of 2 rounds, not %d attempts", limits.DefaultRetryAttempts)
+}

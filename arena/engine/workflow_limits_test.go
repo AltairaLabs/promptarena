@@ -179,6 +179,26 @@ func TestScenarioWorkflowMaxToolCalls(t *testing.T) {
 	assert.Contains(t, result.Error, "max_tool_calls 3 reached limit 3")
 }
 
+// A streaming turn without guardrails counts its workflow tool calls too, so
+// workflow_max_tool_calls stops it as it stops a non-streaming turn.
+func TestScenarioWorkflowMaxToolCalls_Streaming(t *testing.T) {
+	result := runCycleKit(t, "  streaming: true\n  limits:\n    workflow_max_tool_calls: 3\n", "")
+
+	assert.Equal(t, StopReasonBudgetExhausted, result.StopReason)
+	assert.Equal(t, limits.LimitMaxToolCalls, result.StopLimit)
+	assert.Contains(t, result.Error, "max_tool_calls 3 reached limit 3")
+}
+
+// A streaming turn that keeps calling tools stops at limits.max_rounds and the
+// stored result says so.
+func TestScenarioMaxRounds_Streaming(t *testing.T) {
+	result := runCycleKit(t, "  streaming: true\n  limits:\n    max_rounds: 3\n", "")
+
+	assert.Equal(t, StopReasonBudgetExhausted, result.StopReason)
+	assert.Equal(t, limits.LimitMaxRounds, result.StopLimit)
+	assert.Contains(t, result.Error, "max rounds (3) exceeded")
+}
+
 // pendingBudgetRun registers a run whose first transition exhausts its visit
 // budget, queues that transition, and reads the workflow metadata the way the
 // assertion stage does, which commits it and logs the failure.

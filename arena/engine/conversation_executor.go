@@ -924,6 +924,8 @@ func (ce *DefaultConversationExecutor) consumeStreamAndSendChunks(
 
 // sendErrorChunk sends an error chunk to the output channel
 func (ce *DefaultConversationExecutor) sendErrorChunk(outChan chan<- ConversationStreamChunk, result *ConversationResult, err error) {
+	result.Failed = true
+	result.StopReason, result.StopLimit = stopFor(err)
 	outChan <- ConversationStreamChunk{
 		Result: result,
 		Error:  err,
@@ -932,6 +934,8 @@ func (ce *DefaultConversationExecutor) sendErrorChunk(outChan chan<- Conversatio
 
 // sendTurnErrorChunk sends a turn-specific error chunk to the output channel
 func (ce *DefaultConversationExecutor) sendTurnErrorChunk(outChan chan<- ConversationStreamChunk, turnIdx int, result *ConversationResult, err error) {
+	result.Failed = true
+	result.StopReason, result.StopLimit = stopFor(err)
 	outChan <- ConversationStreamChunk{
 		TurnIndex: turnIdx,
 		Result:    result,

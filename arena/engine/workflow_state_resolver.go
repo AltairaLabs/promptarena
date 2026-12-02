@@ -96,7 +96,7 @@ func (r *workflowStateResolver) run() *workflowRunState {
 //
 // The runtime tool loop is the only place that observes every executed call on
 // every path, so it counts and forwards the number here; the count feeds
-// engine.budget.max_tool_calls, which stays inert without it.
+// limits.workflow_max_tool_calls, which stays inert without it.
 func (r *workflowStateResolver) RecordToolCalls(n int) {
 	if n <= 0 {
 		return

@@ -220,11 +220,13 @@ func (de *DuplexConversationExecutor) executeDuplexPipeline(
 	err = de.processDuplexTurns(ctx, req, baseDir, inputChan, outputChan, emitter)
 	isExpectedErr := isExpectedDuplexError(err)
 	if err != nil && !isExpectedErr {
-		return &ConversationResult{
+		res := &ConversationResult{
 			Failed: true,
 			Error:  fmt.Sprintf("duplex conversation failed: %v", err),
 			Err:    err,
 		}
+		res.StopReason, res.StopLimit = stopFor(err)
+		return res
 	}
 
 	// Build result from state store
