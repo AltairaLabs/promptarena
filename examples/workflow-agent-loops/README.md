@@ -6,7 +6,7 @@ Demonstrates, in a single runnable example:
 
 - **Self-transitioning states** — `research` loops back to itself via `on_event: More → research`.
 - **`max_visits` with `on_max_visits` redirect** — `research` is capped at 3 visits; the `More` that would make a fourth is transparently redirected to `summarize`.
-- **Workflow-level budgets** — `engine.budget` caps total visits, tool calls, and wall time.
+- **Workflow-level limits** — each scenario's `limits:` block caps total visits, tool calls, and wall time (`workflow_max_visits`, `workflow_max_tool_calls`, `workflow_max_wall_time_sec`).
 - **Artifacts** — the `findings` artifact uses `mode: append`, so successive `workflow__set_artifact` calls accumulate notes across iterations. The summariser state reads them back via `{{artifacts.findings}}`.
 - **Observability events** — PromptKit emits `workflow.transitioned`, `workflow.max_visits_exceeded`, `workflow.budget_exhausted`, and `workflow.completed` on the event bus, so any listener can observe loop progress and termination.
 
@@ -59,11 +59,6 @@ inside it, driven by the agent's own transitions rather than by scripted turns.
 workflow:
   version: 2
   entry: research
-  engine:
-    budget:
-      max_total_visits: 10
-      max_tool_calls: 50
-      max_wall_time_sec: 60
   states:
     research:
       prompt_task: research
@@ -82,6 +77,20 @@ workflow:
     done:
       terminal: true
 ```
+
+Workflow-wide limits are set per scenario, not in the pack:
+
+```yaml
+# scenarios/loop-converges.scenario.yaml excerpt
+limits:
+  workflow_max_visits: 10          # total transitions across the whole workflow
+  workflow_max_tool_calls: 50
+  workflow_max_wall_time_sec: 60
+```
+
+A run that reaches one of these stops with `stop_reason: budget_exhausted` and a
+`stop_limit` naming the limit (here `max_total_visits`, `max_tool_calls` or
+`max_wall_time_sec`).
 
 The research prompt reads the accumulated findings via the template variable
 the runtime injects on each transition:

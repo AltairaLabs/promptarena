@@ -7,6 +7,12 @@ spec:
   task_type: intake
   description: "A well-documented application runs the full path and still ends at a human"
 
+  # Workflow-wide brakes: total visits, tool calls and wall time.
+  limits:
+    workflow_max_visits: 10
+    workflow_max_tool_calls: 20
+    workflow_max_wall_time_sec: 60
+
   # One user turn. The whole path — intake, verification, assessment, referral —
   # runs from it, driven by the assistant's own transitions.
   turns:

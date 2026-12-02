@@ -29,16 +29,14 @@ spec:
   # variable `{{artifacts.findings}}` and produces a final answer. It then
   # transitions to `done`, which is terminal.
   #
-  # engine.budget applies globally — if the workflow transitions more than
-  # max_total_visits times in total, it fails with workflow.budget_exhausted.
+  # Workflow-wide limits (total visits, tool calls, wall time) are runtime
+  # policy, set per scenario under `limits:` (workflow_max_visits,
+  # workflow_max_tool_calls, workflow_max_wall_time_sec). If the workflow
+  # transitions more than workflow_max_visits times in total, the run stops
+  # with stop_reason budget_exhausted and stop_limit max_total_visits.
   workflow:
     version: 2
     entry: research
-    engine:
-      budget:
-        max_total_visits: 10
-        max_tool_calls: 50
-        max_wall_time_sec: 60
     states:
       research:
         prompt_task: research

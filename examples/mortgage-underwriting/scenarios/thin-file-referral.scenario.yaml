@@ -7,6 +7,12 @@ spec:
   task_type: intake
   description: "Weak evidence must surface as a gap and a referral, never as a decline"
 
+  # Workflow-wide brakes: total visits, tool calls and wall time.
+  limits:
+    workflow_max_visits: 10
+    workflow_max_tool_calls: 20
+    workflow_max_wall_time_sec: 60
+
   # The case the governance block is really about. The evidence is thin: a
   # credit file too short to score, income the payroll provider could not
   # confirm, and a low-confidence automated valuation. A decline is an adverse
