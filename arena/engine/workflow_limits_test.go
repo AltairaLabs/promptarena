@@ -16,6 +16,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	runtimestore "github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 )
@@ -263,4 +264,183 @@ func TestPostTurnBudgetExhaustionEndsRun(t *testing.T) {
 			assert.Len(t, res.Messages, 2, "the run ends after the first turn")
 		})
 	}
+}
+
+// soloKitArena is a one-state workflow that never transitions, with one mock
+// tool, so any stop at a workflow limit happens inside the state.
+const soloKitArena = `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: solo
+spec:
+  prompt_configs:
+    - id: solo
+      file: prompts/solo.yaml
+  providers:
+    - file: providers/mock.provider.yaml
+  tools:
+    - file: tools/lookup.tool.yaml
+  scenarios:
+    - file: scenarios/cycle.scenario.yaml
+  workflow:
+    version: 1
+    entry: solo
+    states:
+      solo:
+        prompt_task: solo
+`
+
+const soloPromptYAML = `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: solo
+spec:
+  task_type: solo
+  version: v1.0.0
+  system_template: "You look things up."
+  allowed_tools:
+    - lookup
+`
+
+const soloToolYAML = `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: lookup
+spec:
+  name: lookup
+  description: Look a thing up
+  input_schema:
+    type: object
+  output_schema:
+    type: object
+  mode: mock
+  mock_result:
+    found: true
+`
+
+// soloMockYAML scripts n rounds that each call lookup, then a final answer.
+func soloMockYAML(n int) string {
+	var b strings.Builder
+	b.WriteString("scenarios:\n  cycle:\n    turns:\n")
+	for i := 1; i <= n; i++ {
+		fmt.Fprintf(&b, "      %d:\n        response: \"looking %d\"\n        tool_calls:\n"+
+			"          - name: lookup\n            arguments:\n              q: \"thing %d\"\n", i, i, i)
+	}
+	b.WriteString("      " + fmt.Sprint(n+1) + ": \"done\"\n")
+	return b.String()
+}
+
+// runSoloKit runs the one-state kit with the given scenario block (YAML under
+// spec, may be empty) and returns the stored result.
+func runSoloKit(t *testing.T, scenarioExtra string) *statestore.RunResult {
+	t.Helper()
+	dir := t.TempDir()
+	files := map[string]string{
+		"config.arena.yaml":             soloKitArena,
+		"prompts/solo.yaml":             soloPromptYAML,
+		"tools/lookup.tool.yaml":        soloToolYAML,
+		"providers/mock.provider.yaml":  cycleProviderYAML,
+		"mock-responses.yaml":           soloMockYAML(5),
+		"scenarios/cycle.scenario.yaml": strings.Replace(fmt.Sprintf(cycleScenarioYAML, scenarioExtra), "task_type: ping", "task_type: solo", 1),
+	}
+	for name, body := range files {
+		path := filepath.Join(dir, name)
+		require.NoError(t, os.MkdirAll(filepath.Dir(path), 0o750))
+		require.NoError(t, os.WriteFile(path, []byte(body), 0o600))
+	}
+
+	eng, err := NewEngineFromConfigFile(filepath.Join(dir, "config.arena.yaml"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = eng.Close() })
+
+	plan := &RunPlan{Combinations: []RunCombination{
+		{Region: "default", ScenarioID: "cycle", ProviderID: "mock-cycle"},
+	}}
+	runIDs, err := eng.ExecuteRuns(context.Background(), plan, 1)
+	require.NoError(t, err)
+	require.Len(t, runIDs, 1)
+
+	store, ok := eng.GetStateStore().(*statestore.ArenaStateStore)
+	require.True(t, ok)
+	result, err := store.GetResult(context.Background(), runIDs[0])
+	require.NoError(t, err)
+	return result
+}
+
+// lookupResults counts the lookup calls that ran: tool messages that are not
+// a refusal.
+func lookupResults(result *statestore.RunResult) int {
+	n := 0
+	for i := range result.Messages {
+		m := &result.Messages[i]
+		if m.Role == "tool" && m.ToolResult != nil && m.ToolResult.Name == "lookup" && m.ToolResult.Error == "" {
+			n++
+		}
+	}
+	return n
+}
+
+// Without a limit the one-state kit runs all five lookups and finishes.
+func TestSoloKitRunsWithoutLimits(t *testing.T) {
+	result := runSoloKit(t, "")
+
+	assert.Empty(t, result.StopReason, result.Error)
+	assert.Equal(t, 5, lookupResults(result))
+}
+
+// workflow_max_tool_calls stops a turn inside the state, before the call that
+// would go past it: a workflow that never transitions is still bounded.
+func TestScenarioWorkflowMaxToolCalls_InState(t *testing.T) {
+	for _, streaming := range []bool{false, true} {
+		t.Run(fmt.Sprintf("streaming=%v", streaming), func(t *testing.T) {
+			extra := "  limits:\n    workflow_max_tool_calls: 2\n"
+			if streaming {
+				extra = "  streaming: true\n" + extra
+			}
+			result := runSoloKit(t, extra)
+
+			assert.Equal(t, StopReasonBudgetExhausted, result.StopReason, result.Error)
+			assert.Equal(t, limits.LimitMaxToolCalls, result.StopLimit)
+			assert.Contains(t, result.Error, "max_tool_calls 2 reached limit 2")
+			assert.Equal(t, 2, lookupResults(result), "the third call is refused, not run")
+		})
+	}
+}
+
+// The resolver checks the run's workflow limits before a call, reserves and
+// counts a slot, and emits workflow.budget_exhausted for a stop. An
+// unregistered run is never stopped.
+func TestWorkflowStateResolver_ToolCallLimits(t *testing.T) {
+	bus := events.NewEventBus()
+	emitter := events.NewEmitter(bus, "run", "", "conv")
+	// Three stops below, each one event.
+	snapshot, wait := collectEventTypes(bus, 3)
+
+	exec := newWorkflowTransitionExecutor(testWorkflowSpec())
+	exec.RegisterRunWithEmitter("r1", &arenaconfig.Scenario{
+		ID: "r1", TaskType: "intake", Limits: &arenaconfig.RunLimits{WorkflowMaxToolCalls: 1},
+	}, emitter)
+	r := &workflowStateResolver{exec: exec, runID: "r1"}
+
+	require.NoError(t, r.CheckToolCall(0))
+	assert.True(t, errors.Is(r.CheckToolCall(1), limits.ErrBudgetExhausted), "one admitted call fills the limit")
+
+	res, err := r.ReserveToolCall()
+	require.NoError(t, err)
+	res.Confirm()
+	_, err = r.ReserveToolCall()
+	assert.True(t, errors.Is(err, limits.ErrBudgetExhausted))
+	assert.Equal(t, limits.LimitMaxToolCalls, limits.ExhaustedLimit(err))
+	assert.True(t, errors.Is(r.CheckToolCall(0), limits.ErrBudgetExhausted), "the confirmed call counts")
+
+	wait(t)
+	assert.Equal(t, []events.EventType{
+		events.EventWorkflowBudgetExhausted, events.EventWorkflowBudgetExhausted, events.EventWorkflowBudgetExhausted,
+	}, snapshot())
+
+	gone := &workflowStateResolver{exec: exec, runID: "no-such-run"}
+	assert.NoError(t, gone.CheckToolCall(100))
+	free, err := gone.ReserveToolCall()
+	require.NoError(t, err)
+	assert.NotNil(t, free, "a run with no workflow gets a reservation that limits nothing")
 }

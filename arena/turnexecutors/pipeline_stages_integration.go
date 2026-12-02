@@ -589,9 +589,10 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		ToolPolicy: rawToolPolicy(req.Scenario),
 		Limits:     scenarioLimits(req.Scenario),
 	}
-	// A step's tool calls count toward the workflow's tool-call budget, which
-	// is checked at the next transition: a composition is never stopped
-	// halfway for it.
+	// A step's tool calls count toward the workflow's tool-call limit, and the
+	// workflow's tool-call and wall-time limits stop a step before the call
+	// that would go past them: the resolver is also the composition's
+	// ToolCallLimiter and ToolCallReserver.
 	if rec, ok := req.WorkflowStateResolver.(stage.ToolCallRecorder); ok {
 		deps.ToolCallRecorder = rec
 	}

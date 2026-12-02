@@ -110,6 +110,55 @@ func (r *workflowStateResolver) RecordToolCalls(n int) {
 	}
 }
 
+// CheckToolCall implements stage.ToolCallLimiter: the run's workflow tool-call
+// and wall-time limits stop a turn inside the state, before the call that
+// would go past them (workflow.StateMachine.CheckToolCall), rather than at the
+// next transition. A stop emits workflow.budget_exhausted, as one at a
+// transition does.
+func (r *workflowStateResolver) CheckToolCall(admitted int) error {
+	run, machine := r.runMachine()
+	if machine == nil {
+		return nil
+	}
+	return r.reportStop(run, machine.CheckToolCall(admitted))
+}
+
+// ReserveToolCall implements stage.ToolCallReserver: the check and a slot for
+// the call in one step (workflow.StateMachine.ReserveToolCall), so a
+// composition's parallel steps cannot both take the workflow's last slot. The
+// tool runner confirms the slot when the call runs, which counts it, so calls
+// it reserved are not reported again through RecordToolCalls.
+func (r *workflowStateResolver) ReserveToolCall() (stage.ToolCallReservation, error) {
+	run, machine := r.runMachine()
+	if machine == nil {
+		return stage.ReserveToolCallOn(nil)
+	}
+	res, err := machine.ReserveToolCall()
+	if err != nil {
+		return nil, r.reportStop(run, err)
+	}
+	return res, nil
+}
+
+// runMachine returns this resolver's run and its state machine, or nils once
+// the run is unregistered.
+func (r *workflowStateResolver) runMachine() (*workflowRunState, *workflow.StateMachine) {
+	run := r.run()
+	if run == nil || run.transExec == nil {
+		return nil, nil
+	}
+	return run, run.transExec.StateMachine()
+}
+
+// reportStop emits the workflow event for err, a stop at the workflow's
+// limits, and returns it. Nil is returned as it is.
+func (r *workflowStateResolver) reportStop(run *workflowRunState, err error) error {
+	if err != nil {
+		r.exec.emitWorkflowError(run, run.emitter, "", err)
+	}
+	return err
+}
+
 // ResolveCurrentState implements stage.WorkflowStateResolver.
 //
 // It commits whatever transition the workflow__transition tool left pending and
@@ -439,13 +488,18 @@ func (r *workflowStateResolver) CurrentStateMeta() map[string]any {
 	return meta
 }
 
-// compile-time checks that this satisfies both runtime interfaces. The tool
-// loop type-asserts for ToolCallRecorder separately, so losing it would be
-// silent — the budget would simply stop counting.
+// compile-time checks that this satisfies the runtime interfaces. The tool
+// loop type-asserts for ToolCallRecorder, ToolCallLimiter and ToolCallReserver
+// separately, so losing one would be silent: the limit would stop counting, or
+// be checked only at the next transition.
 var (
 	_ stage.WorkflowStateResolver        = (*workflowStateResolver)(nil)
 	_ stage.ToolCallRecorder             = (*workflowStateResolver)(nil)
+	_ stage.ToolCallLimiter              = (*workflowStateResolver)(nil)
+	_ stage.ToolCallReserver             = (*workflowStateResolver)(nil)
 	_ turnexecutors.TurnBindableResolver = (*workflowStateResolver)(nil)
 	_ stage.WorkflowStateResolver        = (*turnWorkflowStateResolver)(nil)
 	_ stage.ToolCallRecorder             = (*turnWorkflowStateResolver)(nil)
+	_ stage.ToolCallLimiter              = (*turnWorkflowStateResolver)(nil)
+	_ stage.ToolCallReserver             = (*turnWorkflowStateResolver)(nil)
 )
