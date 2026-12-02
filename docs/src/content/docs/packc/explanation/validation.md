@@ -100,7 +100,7 @@ These are warnings:
 - a terminal state that still has `on_event` transitions;
 - an `on_max_visits` target that has its own `max_visits`;
 - in a version 2 workflow, a non-terminal state with no transitions and no `max_visits`;
-- a cycle of `control: agent` states that never yields to the user and has no budget, terminal state or visit cap.
+- a cycle of `control: agent` states that never yields to the user and has no terminal state or `max_visits`. The runtime's visit limit would end it with `budget_exhausted`.
 
 Real messages name the state and field:
 

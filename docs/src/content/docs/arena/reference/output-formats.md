@@ -244,6 +244,19 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
 
+### Stop limits
+
+`StopLimit` (CSV `stop_limit`) names the limit by the runtime's own label, which is not always the config key that sets it:
+
+| `StopLimit` | Set by |
+|---|---|
+| `max_rounds` | `limits.max_rounds`, or the scenario's `tool_policy.max_rounds` (the lower applies) |
+| `agent_step_max_rounds` | `limits.agent_step_max_rounds` |
+| `max_total_visits` | `limits.workflow_max_visits` |
+| `max_tool_calls` | `limits.workflow_max_tool_calls` |
+| `max_wall_time_sec` | `limits.workflow_max_wall_time_sec` |
+| `max_cost_usd` | the scenario's `tool_policy.max_cost_usd` |
+
 ## Interactive Web UI
 
 `promptarena serve` starts a local web server that loads the per-run JSON files from the output directory and can start new runs. See [Use the Web UI](/arena/how-to/interfaces/use-the-web-ui/).

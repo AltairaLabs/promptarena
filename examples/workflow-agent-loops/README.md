@@ -88,9 +88,11 @@ limits:
   workflow_max_wall_time_sec: 60
 ```
 
-A run that reaches one of these stops with `stop_reason: budget_exhausted` and a
-`stop_limit` naming the limit (here `max_total_visits`, `max_tool_calls` or
-`max_wall_time_sec`).
+A run that reaches one of these stops with `StopReason` (CSV `stop_reason`) set to
+`budget_exhausted` and a `StopLimit` (CSV `stop_limit`) naming the limit (here
+`max_total_visits`, `max_tool_calls` or `max_wall_time_sec`). The tool-call and
+wall-time limits are checked when the workflow next transitions, so a state that
+never transitions can pass them.
 
 The research prompt reads the accumulated findings via the template variable
 the runtime injects on each transition:
