@@ -1040,3 +1040,53 @@ spec:
 		`workflow.engine.budget is deprecated (RFC 0020): limits are runtime policy`,
 	}, got)
 }
+
+func TestCheck_NoDeprecatedFieldsNoDeprecatedWarnings(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "prompts/greeting.yaml", minimalPromptYAML)
+	configFile := writeFixture(t, dir, "config.arena.yaml", minimalArenaConfig("prompts/greeting.yaml"))
+
+	r := Check(configFile, WithPackID("clean-pack"), WithSkipSchemaValidation())
+	require.Empty(t, r.Errors)
+	for _, w := range r.Warnings {
+		assert.NotEqual(t, StageDeprecated, w.Stage, "unexpected: %s", w)
+	}
+}
+
+func TestCheck_DeprecatedCompositionStepLimit(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "prompts/greeting.yaml", minimalPromptYAML)
+	configFile := writeFixture(t, dir, "config.arena.yaml", `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: test
+spec:
+  prompt_configs:
+    - id: prompt0
+      file: prompts/greeting.yaml
+  providers: []
+  compositions:
+    flow:
+      version: 1
+      steps:
+        - id: a
+          kind: prompt
+          prompt_task: greeting
+          modifiers:
+            retry:
+              max_attempts: 2
+  defaults:
+    temperature: 0.7
+    max_tokens: 100
+`)
+
+	r := Check(configFile, WithPackID("comp-pack"), WithSkipSchemaValidation())
+	require.Empty(t, r.Errors)
+	var paths []string
+	for _, w := range r.Warnings {
+		if w.Stage == StageDeprecated {
+			paths = append(paths, w.Path)
+		}
+	}
+	assert.Equal(t, []string{`compositions["flow"].steps["a"].modifiers.retry.max_attempts`}, paths)
+}

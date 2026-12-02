@@ -186,7 +186,7 @@ func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string)
 	// pack, so the workflow budget is included, and reported once here.
 	deprecated := pack.DeprecatedFields()
 	for _, d := range deprecated {
-		r.add(false, Problem{Stage: StageDeprecated, Source: configFile, Message: d.Message})
+		r.add(false, Problem{Stage: StageDeprecated, Source: configFile, Path: d.Path, Message: d.Message})
 	}
 
 	structural := structuralFindings(pack, gov, deprecated)
