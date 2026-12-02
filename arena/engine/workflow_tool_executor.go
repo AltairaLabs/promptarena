@@ -91,6 +91,12 @@ func (e *workflowTransitionExecutor) RegisterRunAtState(
 	e.mu.Lock()
 	defer e.mu.Unlock()
 	sm := workflow.NewStateMachineFromContext(e.wfSpec, workflow.NewContext(startState, time.Now()))
+	// The run's scenario limits bound its workflow. Without them the machine
+	// keeps the runtime defaults, and the pack's engine.budget stays off until
+	// the scenario sets use_pack_limits.
+	if scenario != nil {
+		sm.SetLimits(scenario.Limits.RuntimeLimits())
+	}
 	transExec := workflow.NewTransitionExecutor(sm, e.wfSpec)
 	run := &workflowRunState{
 		transExec: transExec,

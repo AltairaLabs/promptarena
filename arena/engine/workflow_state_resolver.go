@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/template"
@@ -217,15 +219,22 @@ func (r *workflowStateResolver) resolveWith(
 		// events. Committing here therefore keeps all of that, rather than
 		// duplicating it.
 		//
-		// A rejected commit must NOT fail the turn. The workflow declines
+		// A rejected commit does not fail the turn. The workflow declines
 		// transitions for ordinary reasons — an event invalid in this state, a
-		// max-visits redirect, an exhausted budget — and the run simply stays
-		// where it is, which the model can see and respond to. Returning the
-		// error here instead ends the provider stage, the turn and the run:
-		// before this resolver existed the same condition was reported by the
-		// post-turn hook and the run continued, and that remains the right
-		// behavior. OnCommitError has already emitted the failure event.
+		// max-visits redirect — and the run simply stays where it is, which the
+		// model can see and respond to. Returning the error here instead ends
+		// the provider stage, the turn and the run: before this resolver existed
+		// the same condition was reported by the post-turn hook and the run
+		// continued, and that remains the right behavior. OnCommitError has
+		// already emitted the failure event.
+		//
+		// An exhausted budget is the exception (RFC 0020). It is a stop at a
+		// limit, not a declined event: the run ends, and the error carries the
+		// limit so the result reports stop_reason budget_exhausted.
 		if _, err := run.transExec.CommitPending(); err != nil {
+			if errors.Is(err, limits.ErrBudgetExhausted) {
+				return stage.Handoff{}, err
+			}
 			logger.Warn("workflow transition rejected; continuing in current state",
 				"run_id", r.runID, "error", err)
 		} else {
