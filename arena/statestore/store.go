@@ -73,9 +73,11 @@ type RunMetadata struct {
 	Error      string                 `json:"error,omitempty"`
 	Skipped    bool                   `json:"skipped,omitempty"`
 	SkipReason string                 `json:"skip_reason,omitempty"`
-	// StopReason classifies why a failed run stopped when it hit a cap
-	// (e.g. "max_rounds"); empty otherwise.
+	// StopReason classifies why a failed run stopped when it hit a runtime
+	// limit ("budget_exhausted"); empty otherwise.
 	StopReason string `json:"stop_reason,omitempty"`
+	// StopLimit names the limit behind StopReason (e.g. "max_rounds").
+	StopLimit string `json:"stop_limit,omitempty"`
 
 	// Self-play metadata
 	SelfPlay      bool              `json:"self_play,omitempty"`
@@ -921,6 +923,7 @@ func (s *ArenaStateStore) deepCloneRunMetadata(m *RunMetadata) *RunMetadata {
 		Skipped:       m.Skipped,
 		SkipReason:    m.SkipReason,
 		StopReason:    m.StopReason,
+		StopLimit:     m.StopLimit,
 		SelfPlay:      m.SelfPlay,
 		PersonaID:     m.PersonaID,
 		RecordingPath: m.RecordingPath,
@@ -1125,8 +1128,10 @@ type RunResult struct {
 	// Session recording path (if recording is enabled)
 	RecordingPath string `json:"RecordingPath,omitempty"`
 
-	// Cap the run stopped on, if any; mirrors engine.RunResult.StopReason.
+	// Limit the run stopped at, if any; mirrors engine.RunResult.StopReason
+	// and StopLimit.
 	StopReason string `json:"StopReason,omitempty"`
+	StopLimit  string `json:"StopLimit,omitempty"`
 
 	// Conversation-level assertions evaluated after the conversation completes (summary format)
 	ConversationAssertions AssertionsSummary `json:"conversation_assertions,omitempty"`

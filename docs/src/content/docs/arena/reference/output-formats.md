@@ -239,7 +239,8 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `Duration` | number | Nanoseconds. |
 | `Error` | string | Error message. Empty string when none. |
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
-| `StopReason` | string | Reason a run stopped at a cap, such as `max_rounds`. |
+| `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit; empty otherwise. |
+| `StopLimit` | string | The limit behind `StopReason`, such as `max_rounds`. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
 
@@ -365,8 +366,8 @@ Persona: attacker
 `csv` writes `results.csv` into the output directory: one row per run, for charting in a spreadsheet, notebook or plotting library.
 
 ```csv
-run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
-2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,2,189,113,0,0,189,0.00302,0,true
+run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,stop_limit,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
+2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,,2,189,113,0,0,189,0.00302,0,true
 ```
 
 ### Columns
@@ -378,7 +379,8 @@ Every row starts with the same fixed columns:
 | `run_id`, `scenario_id`, `provider_id`, `region` | Which run this is |
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run was skipped (e.g. a transient provider error) rather than failed |
-| `stop_reason` | Why a failed run stopped when it hit a cap, e.g. `max_rounds`; empty otherwise |
+| `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
+| `stop_limit` | The limit the run stopped at, e.g. `max_rounds`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |
 | `input_tokens` | Uncached input tokens |

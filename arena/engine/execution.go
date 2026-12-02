@@ -1044,6 +1044,7 @@ func (e *Engine) saveRunMetadata(
 		Skipped:                      result.Skipped,
 		SkipReason:                   result.SkipReason,
 		StopReason:                   result.StopReason,
+		StopLimit:                    result.StopLimit,
 		SelfPlay:                     result.SelfPlay,
 		PersonaID:                    result.PersonaID,
 		RecordingPath:                e.GetRecordingPath(runID),

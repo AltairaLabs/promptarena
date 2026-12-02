@@ -3,19 +3,20 @@ package engine
 import (
 	"errors"
 
-	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 )
 
-// StopReasonMaxRounds marks a run whose tool loop hit tool_policy.max_rounds:
-// the model was still calling tools when the round limit ended the turn.
-const StopReasonMaxRounds = "max_rounds"
+// StopReasonBudgetExhausted marks a run that stopped at a runtime limit (RFC
+// 0020): the tool loop's round limit, a workflow's visit, tool-call or
+// wall-time budget, or the cost cap. RunResult.StopLimit names which one.
+const StopReasonBudgetExhausted = limits.KindBudgetExhausted
 
-// stopReasonFor classifies a turn error into a machine-readable stop reason,
-// so results can separate a run cut off by a cap from one that broke. Empty
-// when the error is not a recognized cap.
-func stopReasonFor(err error) string {
-	if errors.Is(err, stage.ErrMaxRoundsExceeded) {
-		return StopReasonMaxRounds
+// stopFor classifies a turn error into a machine-readable stop reason and the
+// limit it stopped at, so results can separate a run cut off by a limit from
+// one that broke. Both are empty when the error is not a stop at a limit.
+func stopFor(err error) (reason, limit string) {
+	if errors.Is(err, limits.ErrBudgetExhausted) {
+		return StopReasonBudgetExhausted, limits.ExhaustedLimit(err)
 	}
-	return ""
+	return "", ""
 }

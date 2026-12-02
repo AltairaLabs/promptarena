@@ -92,6 +92,7 @@ func (s *ArenaStateStore) GetResult(ctx context.Context, runID string) (*RunResu
 		Skipped:    arenaState.RunMetadata.Skipped,
 		SkipReason: arenaState.RunMetadata.SkipReason,
 		StopReason: arenaState.RunMetadata.StopReason,
+		StopLimit:  arenaState.RunMetadata.StopLimit,
 		SelfPlay:   arenaState.RunMetadata.SelfPlay,
 		PersonaID:  arenaState.RunMetadata.PersonaID,
 

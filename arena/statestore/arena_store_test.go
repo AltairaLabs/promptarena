@@ -448,12 +448,14 @@ func TestArenaStateStore_SaveMetadata_StopReasonRoundTrip(t *testing.T) {
 	require.NoError(t, store.SaveMetadata(ctx, "run-capped", &RunMetadata{
 		RunID:      "run-capped",
 		Error:      "provider stage: max rounds (2) exceeded",
-		StopReason: "max_rounds",
+		StopReason: "budget_exhausted",
+		StopLimit:  "max_rounds",
 	}))
 
 	result, err := store.GetResult(ctx, "run-capped")
 	require.NoError(t, err)
-	assert.Equal(t, "max_rounds", result.StopReason)
+	assert.Equal(t, "budget_exhausted", result.StopReason)
+	assert.Equal(t, "max_rounds", result.StopLimit)
 }
 
 // TestArenaStateStore_SaveMetadata_SkippedRoundTrip guards the deep clone:

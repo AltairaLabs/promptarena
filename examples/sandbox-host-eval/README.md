@@ -23,7 +23,8 @@ over HTTP and also reach into its container (`docker exec`, `get_archive`,
      an HTTP GET to the mapped host port answers
 - Both scenarios are scored. `finishes` ends normally. `hits-max-rounds` is cut
   off by `tool_policy.max_rounds: 1`, so its result has
-  `StopReason: max_rounds`, and the eval still runs.
+  `StopReason: budget_exhausted` with `StopLimit: max_rounds`, and the eval
+  still runs.
 
 ## Run it
 

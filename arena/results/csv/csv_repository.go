@@ -43,6 +43,7 @@ var fixedColumns = []fixedColumn{
 	{"passed", func(r *engine.RunResult) string { return strconv.FormatBool(!r.Skipped && results.RunPassed(r)) }},
 	{"skipped", func(r *engine.RunResult) string { return strconv.FormatBool(r.Skipped) }},
 	{"stop_reason", func(r *engine.RunResult) string { return r.StopReason }},
+	{"stop_limit", func(r *engine.RunResult) string { return r.StopLimit }},
 	{"error", func(r *engine.RunResult) string { return r.Error }},
 	{"duration_ms", func(r *engine.RunResult) string { return strconv.FormatInt(r.Duration.Milliseconds(), 10) }},
 	{"input_tokens", func(r *engine.RunResult) string { return strconv.Itoa(r.Cost.InputTokens) }},
