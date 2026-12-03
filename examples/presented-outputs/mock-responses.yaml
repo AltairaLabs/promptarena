@@ -1,0 +1,13 @@
+# Canned replies for mock-analyst, keyed by the scenario's metadata.name.
+scenarios:
+  q1-sales-chart:
+    turns:
+      1:
+        tool_calls:
+          - name: plot_chart
+            arguments:
+              title: Q1 sales
+              labels: [January, February, March]
+              values: [120, 135, 160]
+        content: ""
+      2: "Sales rose every month of Q1, from 120 in January to 160 in March."

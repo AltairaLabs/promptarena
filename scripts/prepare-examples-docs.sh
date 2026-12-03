@@ -39,7 +39,7 @@ category_for() {
             echo "Workflows and multi-agent" ;;
         context-management|memory-agent)
             echo "Context and memory" ;;
-        multimodal-basics|multimodal-tool-results|arena-media-test)
+        multimodal-basics|multimodal-tool-results|presented-outputs|arena-media-test)
             echo "Multimodal" ;;
         duplex-streaming|voice-console-vad|voice-console-asm|voice-refund-demo|voice-ivr|voice-guardrails|voice-bake-off|voice-latency-budget)
             echo "Voice and duplex" ;;

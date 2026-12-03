@@ -91,6 +91,7 @@ run capability-matrix --config config.arena.yaml --ci --mock-provider --formats 
 # scenario (its simulated user is an OpenAI model).
 run customer-support-integrated --config config.arena.yaml --ci --provider mock-tool-simulation \
   --scenario account-info,billing-question,order-inquiry,security-test,tool-test --formats json
+run presented-outputs --config config.arena.yaml --ci --provider mock-analyst --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-noisy-line --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-voice-best-of-n --formats json
 # Self-play and tool calls, keyless: the selfplay-user role and persona voices
