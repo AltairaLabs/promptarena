@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"maps"
 	"reflect"
+	"slices"
 	"sync"
 	"time"
 
@@ -605,6 +606,7 @@ func (s *ArenaStateStore) cloneMessageToolResult(cloned, msg *types.Message) {
 			Parts:     partsCopy,
 			Error:     msg.ToolResult.Error,
 			LatencyMs: msg.ToolResult.LatencyMs,
+			Outputs:   slices.Clone(msg.ToolResult.Outputs),
 		}
 	}
 }

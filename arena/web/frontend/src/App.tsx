@@ -17,7 +17,7 @@ import { useTheme } from "@/hooks/useTheme";
 import { AudioPlayer } from "@/audio/player";
 import { buildMatrix, currentWorkflowStateAt, estimateFieldRun, orderLedgerRows, overlayWorkflowCurrentState, overlayWorkflowRun, runScored } from "@/lib/arenaView";
 import { MAX_SLICE_PROVIDERS, MAX_SLICE_SCENARIOS, refsInSlice, seedSlice } from "@/lib/fieldSlice";
-import { adaptAnyRun, adaptWorkflow, isRunResult, stageTraceEvents } from "@/lib/atlasAdapter";
+import { adaptAnyRun, adaptWorkflow, isRunResult, resolveStorage, stageTraceEvents } from "@/lib/atlasAdapter";
 import { arenaInspectorTabs } from "@/lib/arenaInspectorTabs";
 import type { RunResult, ActiveRun, ProviderInfo, ScenarioInfo, WorkflowGraph } from "@/types";
 
@@ -535,6 +535,7 @@ export default function App() {
                             events={stageEvents}
                             checks={a.checks}
                             recording={a.recording}
+                            resolveStorage={resolveStorage}
                             inspectorTabs={arenaInspectorTabs}
                             tabs={
                               hasWorkflow

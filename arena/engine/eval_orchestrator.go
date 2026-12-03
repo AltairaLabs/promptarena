@@ -9,6 +9,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/storage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -49,6 +50,10 @@ type EvalOrchestrator struct {
 	// pipeline. Nil is fine — the runtime reports "no binding configured",
 	// which is a different fix from "you named something unbound".
 	providerBinding evals.ProviderBinding
+	// mediaStorage, when non-nil, is the run's media storage, handed to every
+	// EvalContext so a check that reads stored media (audio_emotion,
+	// image_moderation) can resolve a part's storage reference.
+	mediaStorage storage.MediaStorageService
 }
 
 // NewEvalOrchestrator creates a hook for executing pack evals during Arena runs.
@@ -143,6 +148,15 @@ func (h *EvalOrchestrator) SetInferenceRegistry(r *inference.Registry) {
 		return
 	}
 	h.inferenceRegistry = r
+}
+
+// SetMediaStorage sets the media storage every check's EvalContext reads
+// stored media through. Safe to call with nil.
+func (h *EvalOrchestrator) SetMediaStorage(s storage.MediaStorageService) {
+	if h == nil {
+		return
+	}
+	h.mediaStorage = s
 }
 
 // SetProviderBinding sets the binding that resolves the logical provider names
@@ -411,7 +425,9 @@ func (h *EvalOrchestrator) buildEvalContext(
 	if h.eventBus != nil || h.workflowMetaProvider != nil || h.compositionMetaProvider != nil || haveLatency {
 		metadata = h.mergeEvalMetadata(sessionID, latencyMs, haveLatency)
 	}
-	return evals.BuildEvalContext(messages, turnIndex, sessionID, h.taskType, metadata)
+	evalCtx := evals.BuildEvalContext(messages, turnIndex, sessionID, h.taskType, metadata)
+	evalCtx.MediaStorage = h.mediaStorage
+	return evalCtx
 }
 
 // mergeEvalMetadata builds a per-invocation copy of the orchestrator metadata,

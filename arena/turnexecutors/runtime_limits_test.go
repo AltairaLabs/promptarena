@@ -301,3 +301,16 @@ func TestBudgetExhaustedStepIsNotRetried(t *testing.T) {
 	assert.Equal(t, limits.LimitAgentStepMaxRounds, limits.ExhaustedLimit(err))
 	assert.EqualValues(t, 2, rounds, "one attempt of 2 rounds, not %d attempts", limits.DefaultRetryAttempts)
 }
+
+// A turn's tool calls carry the run they belong to. With no run ID of its own,
+// the conversation's ID stands in, as it does for the media externalizer.
+func TestCallOriginFor(t *testing.T) {
+	assert.Equal(t, tools.CallOrigin{RunID: "run-1", SessionID: "run-1", ConversationID: "conv-1"},
+		CallOriginFor("run-1", "conv-1"))
+	assert.Equal(t, tools.CallOrigin{RunID: "conv-1", SessionID: "conv-1", ConversationID: "conv-1"},
+		CallOriginFor("", "conv-1"))
+
+	cfg := buildProviderConfig(&TurnRequest{RunID: "run-1", ConversationID: "conv-1"})
+	assert.Equal(t, "run-1", cfg.CallOrigin.RunID)
+	assert.Equal(t, "conv-1", cfg.CallOrigin.ConversationID)
+}

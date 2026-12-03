@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=../../schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: presented-outputs
+spec:
+  prompt_configs:
+    - id: analyst
+      file: prompts/analyst.yaml
+
+  # mock-analyst runs without an API key; the others are real models.
+  providers:
+    - file: providers/mock-analyst.provider.yaml
+    - file: providers/openai-mini.provider.yaml
+    - file: providers/claude-haiku.provider.yaml
+    - file: providers/gemini-flash-lite.provider.yaml
+
+  tools:
+    - file: tools/plot-chart.tool.yaml
+
+  scenarios:
+    - file: scenarios/q1-sales-chart.scenario.yaml
+
+  defaults:
+    temperature: 0.0
+    max_tokens: 400
+    concurrency: 2
+    run_timeout: 60s
+    output:
+      dir: out
+      formats: ["json", "markdown"]

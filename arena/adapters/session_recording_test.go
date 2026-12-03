@@ -116,6 +116,9 @@ func TestSessionRecordingAdapter_Load_ToolCallsAndParts(t *testing.T) {
 				ToolResult: &events.MessageToolResult{
 					ID: "call-1", Name: "lookup",
 					Parts: []types.ContentPart{types.NewTextPart("Eiffel Tower")},
+					Outputs: []types.PresentedOutput{
+						{ID: "runs/r1/abc.png", Filename: "tower.png", MIMEType: "image/png", SizeBytes: 1204},
+					},
 				},
 			}),
 		},
@@ -138,6 +141,9 @@ func TestSessionRecordingAdapter_Load_ToolCallsAndParts(t *testing.T) {
 	require.NotNil(t, msgs[2].ToolResult)
 	assert.Equal(t, "call-1", msgs[2].ToolResult.ID)
 	assert.Equal(t, "Eiffel Tower", msgs[2].GetContent())
+	assert.Equal(t, []types.PresentedOutput{
+		{ID: "runs/r1/abc.png", Filename: "tower.png", MIMEType: "image/png", SizeBytes: 1204},
+	}, msgs[2].ToolResult.Outputs, "a replay keeps the files the tool presented")
 
 	assert.Equal(t, "sess-1", meta.SessionID)
 	assert.Equal(t, []string{"regression", "tools"}, meta.Tags)

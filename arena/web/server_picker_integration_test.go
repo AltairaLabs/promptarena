@@ -220,3 +220,37 @@ func TestLoadOneResult_KeepsLabels(t *testing.T) {
 		t.Errorf("labels = %v, want data_row=fr", res.Labels)
 	}
 }
+
+// A media store reference is relative to out/media ("runs/<run>/<sha>.png");
+// a legacy storage_reference names the file from the working directory
+// ("out/media/runs/..."). Both serve the same file.
+func TestHandleMedia_StoreRelativeReference(t *testing.T) {
+	out := t.TempDir()
+	file := filepath.Join(out, "media", "runs", "r1", "abc.png")
+	if err := os.MkdirAll(filepath.Dir(file), 0o750); err != nil {
+		t.Fatal(err)
+	}
+	if err := os.WriteFile(file, []byte("png-bytes"), 0o600); err != nil {
+		t.Fatal(err)
+	}
+	srv := &Server{outputDir: out}
+	for _, ref := range []string{"runs/r1/abc.png", "out/media/runs/r1/abc.png", "media/runs/r1/abc.png"} {
+		req := httptest.NewRequest(http.MethodGet, "/api/media/x", nil)
+		req.SetPathValue("path", ref)
+		rec := httptest.NewRecorder()
+
+		srv.handleMedia(rec, req)
+
+		if rec.Code != http.StatusOK || rec.Body.String() != "png-bytes" {
+			t.Errorf("%s: status %d body %q, want 200 png-bytes", ref, rec.Code, rec.Body.String())
+		}
+	}
+
+	req := httptest.NewRequest(http.MethodGet, "/api/media/x", nil)
+	req.SetPathValue("path", "runs/r1/missing.png")
+	rec := httptest.NewRecorder()
+	srv.handleMedia(rec, req)
+	if rec.Code != http.StatusNotFound {
+		t.Errorf("missing file: status %d, want 404", rec.Code)
+	}
+}

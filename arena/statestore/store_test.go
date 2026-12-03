@@ -458,3 +458,30 @@ func TestScenarioDisplayName(t *testing.T) {
 		t.Errorf("plain run: got %q", got)
 	}
 }
+
+// The store's field-by-field clone must keep the files a tool presented, or
+// they never reach the saved results, reports or the web UI.
+func TestDeepCloneMessage_PreservesPresentedOutputs(t *testing.T) {
+	s := NewArenaStateStore()
+	msg := &types.Message{
+		Role: "tool",
+		ToolResult: &types.MessageToolResult{
+			ID: "call-1", Name: "plot_chart",
+			Parts: []types.ContentPart{types.NewTextPart(`{"status":"plotted"}`)},
+			Outputs: []types.PresentedOutput{
+				{ID: "runs/r1/abc.png", Filename: "chart.png", MIMEType: "image/png", SizeBytes: 1204},
+			},
+		},
+	}
+	cloned := s.deepCloneMessage(msg)
+	if cloned.ToolResult == nil || len(cloned.ToolResult.Outputs) != 1 {
+		t.Fatalf("clone dropped ToolResult.Outputs: %+v", cloned.ToolResult)
+	}
+	if got := cloned.ToolResult.Outputs[0]; got != msg.ToolResult.Outputs[0] {
+		t.Fatalf("output = %+v, want %+v", got, msg.ToolResult.Outputs[0])
+	}
+	cloned.ToolResult.Outputs[0].Filename = "changed.png"
+	if msg.ToolResult.Outputs[0].Filename != "chart.png" {
+		t.Fatal("clone shares Outputs backing array with the original")
+	}
+}

@@ -2,6 +2,7 @@ package web
 
 import (
 	"net/http"
+	"os"
 	"path/filepath"
 	"strings"
 
@@ -56,12 +57,34 @@ func (s *Server) handleMedia(w http.ResponseWriter, r *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	target := filepath.Clean(filepath.Join(absOut, rel))
-	if target != absOut && !strings.HasPrefix(target, absOut+string(filepath.Separator)) {
+	target, ok := underDir(absOut, rel)
+	if !ok {
 		http.Error(w, "forbidden", http.StatusForbidden)
 		return
+	}
+	// A media storage reference (a part's storage_reference, a presented
+	// output's ID) is relative to the media store's base, out/media
+	// ("runs/<run>/<sha>.png"), not to the output directory.
+	if _, statErr := os.Stat(target); statErr != nil {
+		mediaDir := filepath.Join(absOut, mediaSubdir)
+		if inMedia, inOK := underDir(mediaDir, rel); inOK {
+			target = inMedia
+		}
 	}
 	// Permissive cache: saved files are content-addressed (sha256 in path).
 	w.Header().Set("Cache-Control", "public, max-age=86400, immutable")
 	http.ServeFile(w, r, target)
+}
+
+// mediaSubdir is the media store's directory under the output directory
+// (engine.buildMediaStorage).
+const mediaSubdir = "media"
+
+// underDir joins rel onto dir and reports whether the result stays inside dir.
+func underDir(dir, rel string) (string, bool) {
+	target := filepath.Clean(filepath.Join(dir, rel))
+	if target != dir && !strings.HasPrefix(target, dir+string(filepath.Separator)) {
+		return "", false
+	}
+	return target, true
 }

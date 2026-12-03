@@ -3,7 +3,7 @@ import { ArrowLeft, RotateCcw } from "lucide-react";
 import { LiveConsole, Button, Card, Select, Checkbox, Input, Alert } from "@altairalabs/atlas";
 import { useInteractiveChat } from "@/hooks/useInteractiveChat";
 import { useVoiceCall } from "@/hooks/useVoiceCall";
-import { adaptLiveMessages } from "@/lib/atlasAdapter";
+import { adaptLiveMessages, resolveStorage } from "@/lib/atlasAdapter";
 import { arenaInspectorTabs } from "@/lib/arenaInspectorTabs";
 import type { ArenaState } from "@/types";
 
@@ -376,6 +376,7 @@ export function InteractiveChat({ state, registerInteractiveRun, onBack }: Inter
     <div style={{ display: "flex", flexDirection: "column", height: "calc(100vh - 220px)", minHeight: 500 }}>
       <LiveConsole
         messages={liveMessages}
+        resolveStorage={resolveStorage}
         inspectorTabs={arenaInspectorTabs}
         onSend={handleSend}
         call={voiceEnabled ? voiceCall : undefined}

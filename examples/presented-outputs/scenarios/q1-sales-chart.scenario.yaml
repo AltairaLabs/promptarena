@@ -1,0 +1,35 @@
+# yaml-language-server: $schema=../../../schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: q1-sales-chart
+spec:
+  id: q1-sales-chart
+  task_type: analyst
+  description: The analyst charts Q1 sales, and the chart is presented to the user as a stored image.
+  limits:
+    max_rounds: 3
+  turns:
+    - role: user
+      content: "Chart our Q1 sales: January 120, February 135, March 160."
+      assertions:
+        - type: tools_called
+          message: "The analyst plots the chart"
+          params:
+            tools: [plot_chart]
+        - type: tool_result_has_media
+          message: "plot_chart presents an image"
+          params:
+            tool: plot_chart
+            media_type: image
+            min_count: 1
+        - type: tool_result_media_type
+          message: "The presented image is q1-sales.png"
+          params:
+            tool: plot_chart
+            mime_type: image/png
+            filename_pattern: '^q1-sales\.png$'
+        - type: content_excludes
+          message: "The reply does not invent a link or path to the chart"
+          params:
+            patterns: ["sandbox:", "http://", "https://", "file://", "]("]

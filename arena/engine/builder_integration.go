@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools/mockmedia"
+
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/a2a"
 	a2amock "github.com/AltairaLabs/PromptKit/runtime/v2/a2a/mock"
@@ -135,6 +137,14 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	if storageErr != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, storageErr
 	}
+	// A mock tool's mock_outputs files are stored here when it runs, and the
+	// output's ID is this store's reference, which reports and the web UI
+	// resolve to show the file.
+	mockmedia.Install(toolRegistry, mediaStorage)
+	// Checks that read stored media (audio_emotion, image_moderation) resolve
+	// a part's storage reference through the same store.
+	evalOrchestrator.SetMediaStorage(mediaStorage)
+	setReplayMediaStorage(providerRegistry, cfg, mediaStorage)
 
 	// Discover and register A2A agent tools (if any A2A agents configured)
 	a2aCleanupFn, a2aErr := startAndRegisterA2AAgents(cfg, toolRegistry)
@@ -606,7 +616,11 @@ func resolveMockFilePaths(tool *tools.ToolDescriptor, configDir string) {
 	if configDir == "" {
 		return
 	}
-	for _, p := range []*string{&tool.MockResultFile, &tool.MockTemplateFile} {
+	paths := []*string{&tool.MockResultFile, &tool.MockTemplateFile}
+	for i := range tool.MockOutputs {
+		paths = append(paths, &tool.MockOutputs[i].File)
+	}
+	for _, p := range paths {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(configDir, *p)
 		}
@@ -1245,6 +1259,32 @@ func populateConfigCard(agentCfg *arenaconfig.A2AAgentConfig, card *a2a.AgentCar
 				Description: skill.Description,
 				Tags:        skill.Tags,
 			}
+		}
+	}
+}
+
+// setReplayMediaStorage hands the run's media storage to each replay provider,
+// so the storage references in the arena output it replays (stored audio)
+// resolve through the same store that wrote them. Other providers are left
+// without one: Arena externalizes media for its own results, and a provider
+// that resolved those references would send the model a local file location.
+func setReplayMediaStorage(
+	registry *providers.Registry, cfg *arenaconfig.Config, store storage.MediaStorageService,
+) {
+	if registry == nil || store == nil {
+		return
+	}
+	for _, id := range registry.List() {
+		pc := cfg.LoadedProviders[id]
+		if pc == nil || pc.Type != "replay" {
+			continue
+		}
+		p, ok := registry.Get(id)
+		if !ok {
+			continue
+		}
+		if c, ok := p.(providers.MediaStorageConfigurable); ok {
+			c.SetMediaStorageService(store)
 		}
 	}
 }

@@ -310,6 +310,16 @@ export interface MessageToolResult {
   error_type?: string;
   parts: ContentPart[];
   latency_ms: number;
+  // Files the tool presented to the person: references into media storage,
+  // never bytes, and never part of what the model was given.
+  outputs?: PresentedOutput[];
+}
+
+export interface PresentedOutput {
+  id: string;
+  filename?: string;
+  mime_type?: string;
+  size_bytes?: number;
 }
 
 export interface CostInfo {

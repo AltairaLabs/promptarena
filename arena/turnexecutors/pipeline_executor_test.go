@@ -1,10 +1,17 @@
 package turnexecutors
 
 import (
+	"context"
 	"testing"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/storage"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/storage/local"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
 // stubPromptRepository serves one Config for any task type, so a test can hand
@@ -58,7 +65,7 @@ func TestLoadGuardrailHooks_UnknownTypeIsFatal(t *testing.T) {
 		TaskType: "chat",
 	}
 
-	hooks, err := loadGuardrailHooks(req, nil)
+	hooks, err := loadGuardrailHooks(req, nil, nil)
 	if err == nil {
 		t.Fatal("expected an error for an unregistered validator type, got nil")
 	}
@@ -81,7 +88,7 @@ func TestLoadGuardrailHooks_KnownTypesCompile(t *testing.T) {
 		TaskType: "chat",
 	}
 
-	hooks, err := loadGuardrailHooks(req, nil)
+	hooks, err := loadGuardrailHooks(req, nil, nil)
 	if err != nil {
 		t.Fatalf("expected valid validators to compile, got %v", err)
 	}
@@ -100,7 +107,7 @@ func TestLoadGuardrailHooks_EmptyTaskType(t *testing.T) {
 		PromptRegistry: prompt.NewRegistryWithRepository(nil),
 		TaskType:       "",
 	}
-	got, err := loadGuardrailHooks(req, nil)
+	got, err := loadGuardrailHooks(req, nil, nil)
 	if err != nil {
 		t.Fatalf("an empty task type is a quiet no-op, not an error: %v", err)
 	}
@@ -111,7 +118,7 @@ func TestLoadGuardrailHooks_EmptyTaskType(t *testing.T) {
 
 // TestLoadGuardrailHooks_NoRegistry covers the other quiet no-op path.
 func TestLoadGuardrailHooks_NoRegistry(t *testing.T) {
-	got, err := loadGuardrailHooks(&TurnRequest{TaskType: "chat"}, nil)
+	got, err := loadGuardrailHooks(&TurnRequest{TaskType: "chat"}, nil, nil)
 	if err != nil {
 		t.Fatalf("a missing registry is a quiet no-op, not an error: %v", err)
 	}
@@ -317,5 +324,52 @@ func TestPipelineExecutor_BuildBaseVariables(t *testing.T) {
 				}
 			}
 		})
+	}
+}
+
+// mediaProbe is a guardrail handler that records the media storage its
+// EvalContext carried.
+type mediaProbe struct {
+	got chan storage.MediaStorageService
+}
+
+func (p *mediaProbe) Type() string { return "arena_test_media_probe" }
+
+func (p *mediaProbe) Eval(_ context.Context, ec *evals.EvalContext, _ map[string]any) (*evals.EvalResult, error) {
+	one := 1.0
+	p.got <- ec.MediaStorage
+	return &evals.EvalResult{Type: p.Type(), Score: &one}, nil
+}
+
+// A guardrail that reads stored media (image_moderation, audio_emotion)
+// resolves a part's storage reference through the run's media storage, so
+// every pack guardrail is compiled with it.
+func TestLoadGuardrailHooks_CarryMediaStorage(t *testing.T) {
+	probe := &mediaProbe{got: make(chan storage.MediaStorageService, 1)}
+	evals.RegisterDefault(probe)
+	store, err := local.NewFileStore(local.FileStoreConfig{BaseDir: t.TempDir()})
+	if err != nil {
+		t.Fatal(err)
+	}
+	req := &TurnRequest{
+		PromptRegistry: registryWithValidators([]prompt.ValidatorConfig{{Type: probe.Type()}}),
+		TaskType:       "chat",
+	}
+
+	got, err := loadGuardrailHooks(req, nil, store)
+	if err != nil || len(got) != 1 {
+		t.Fatalf("want one hook, got %d (err %v)", len(got), err)
+	}
+	got[0].AfterCall(context.Background(), &hooks.ProviderRequest{}, &hooks.ProviderResponse{
+		Message: types.Message{Role: "assistant", Content: "a chart"},
+	})
+
+	select {
+	case seen := <-probe.got:
+		if seen != store {
+			t.Fatalf("the guardrail evaluated with media storage %v, want the run's store", seen)
+		}
+	default:
+		t.Fatal("the guardrail never evaluated")
 	}
 }

@@ -428,7 +428,10 @@ func (de *DuplexConversationExecutor) interactiveProviderStage(
 ) stage.Stage {
 	return stage.NewProviderStageWithTurnState(
 		req.Provider, de.toolRegistry, turnexecutors.ToolPolicyFor(req.Scenario),
-		&stage.ProviderConfig{Streaming: true, Toolset: req.Toolset}, emitter, nil, turnState,
+		&stage.ProviderConfig{
+			Streaming: true, Toolset: req.Toolset,
+			CallOrigin: turnexecutors.CallOriginFor(req.RunID, req.ConversationID),
+		}, emitter, nil, turnState,
 	)
 }
 
