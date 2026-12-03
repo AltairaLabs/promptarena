@@ -214,6 +214,9 @@ function metricsOf(m: Message): AtlasMessage["metrics"] {
   return {
     latencyMs: latencyMs != null ? Math.round(latencyMs) : undefined,
     inputTokens: m.cost_info ? promptTokens(m.cost_info) : undefined,
+    // Of that input, what the provider read from and wrote to its prompt cache.
+    cacheReadTokens: m.cost_info?.cached_tokens || undefined,
+    cacheWriteTokens: m.cost_info?.quantities?.cache_write_token || undefined,
     outputTokens: m.cost_info?.output_tokens,
     costUsd: m.cost_info?.total_cost_usd,
   };

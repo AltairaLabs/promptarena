@@ -9,8 +9,8 @@ importers:
   .:
     dependencies:
       '@altairalabs/atlas':
-        specifier: ^0.32.0
-        version: 0.32.0(@dagrejs/dagre@3.1.4)(@types/react@19.2.14)(@xyflow/react@12.12.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(three@0.186.1)
+        specifier: ^0.34.0
+        version: 0.34.0(@dagrejs/dagre@3.1.4)(@types/react@19.2.14)(@xyflow/react@12.12.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(three@0.186.1)
       '@altairalabs/atlas-tokens':
         specifier: ^0.7.0
         version: 0.7.0
@@ -99,8 +99,8 @@ packages:
   '@altairalabs/atlas-tokens@0.7.0':
     resolution: {integrity: sha512-VL1+nwZbOiI3OeX2QXEF7nkk4gBqSmUK42y3pt4/f+PynM3TlexIWJLr2C8dXENXDd8DLStLYelQ+AED70zn3Q==, tarball: https://npm.pkg.github.com/download/@altairalabs/atlas-tokens/0.7.0/d7f1088fdf4a2857d3208df8943b9f9f8ce684a5}
 
-  '@altairalabs/atlas@0.32.0':
-    resolution: {integrity: sha512-IHyNLmEZ20rXfTN851gbvzoSQbgYM+QAdvl+Yjp/hVQyd87L1Xri7cRU2nLqUC0+nw0a08t2+73rR89g3n9G6A==, tarball: https://npm.pkg.github.com/download/@altairalabs/atlas/0.32.0/e6f626cd416f89d8adb03a2aa0139bf22010bf8b}
+  '@altairalabs/atlas@0.34.0':
+    resolution: {integrity: sha512-29aJDghPEHaURr3z3ldPLI7pdBWuF/yoAooho1s0WgAUvcXEhCdsffEayS7yD9jOg2cfxKMsAklcACX/w1gsTQ==, tarball: https://npm.pkg.github.com/download/@altairalabs/atlas/0.34.0/30894098214ce48df1d0e28e6cd11d17f58e7b3c}
     peerDependencies:
       '@dagrejs/dagre': ^3.0.0
       '@xyflow/react': ^12.0.0
@@ -2842,7 +2842,7 @@ snapshots:
 
   '@altairalabs/atlas-tokens@0.7.0': {}
 
-  '@altairalabs/atlas@0.32.0(@dagrejs/dagre@3.1.4)(@types/react@19.2.14)(@xyflow/react@12.12.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(three@0.186.1)':
+  '@altairalabs/atlas@0.34.0(@dagrejs/dagre@3.1.4)(@types/react@19.2.14)(@xyflow/react@12.12.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(supports-color@7.2.0)(three@0.186.1)':
     dependencies:
       '@dagrejs/dagre': 3.1.4
       '@xyflow/react': 12.12.1(@types/react-dom@19.2.3(@types/react@19.2.14))(@types/react@19.2.14)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
