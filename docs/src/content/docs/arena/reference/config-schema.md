@@ -1526,6 +1526,11 @@ spec:
     conditions: "Sunny"
     humidity: 45
 
+  # For mock mode: files the tool presents to the user with its result,
+  # stored in the run's media storage. Not shown to the model.
+  # mock_outputs:
+  #   - file: assets/chart.png      # or id: <reference>, with filename, mime_type, size_bytes
+
   # For mock mode: Template response. An alternative to mock_result: a tool
   # that sets both fails to load.
   # mock_template: |

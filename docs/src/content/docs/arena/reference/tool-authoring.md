@@ -114,6 +114,25 @@ The `{{- … -}}` form trims surrounding whitespace so that the rendered output 
 
 `mock_parts` returns image, audio, video or document content alongside the JSON result. It works with both `mock_result` and `mock_template`. A part's `file_path` resolves against the config directory. The structure is defined by `MockPartSpec` and `MockMediaSpec` in `schemas/v1alpha1/tool.json`.
 
+### Presented files: `mock_outputs`
+
+`mock_outputs` lists files the mock tool presents to the user, such as a chart it drew. The model receives only the `mock_result` or `mock_template` output; the files are metadata on the tool result, and the result text does not mention them.
+
+```yaml
+mode: mock
+mock_result:
+  status: plotted
+mock_outputs:
+  - file: assets/q1-sales.png
+```
+
+Each entry sets exactly one of:
+
+- **`file`:** a path relative to the config directory. Each run stores the file in the run's media storage, under `out/media/runs/<run>/`, and presents it by the store's reference. The filename defaults to the file's base name, the MIME type comes from the extension (or the content when the extension doesn't say), and the size is the stored byte count.
+- **`id`:** a reference the host already holds, presented as written. Give `filename`, `mime_type` and `size_bytes` with it.
+
+Each presented file appears in the run's JSON result under the tool result's `outputs` (`id`, `filename`, `mime_type`, `size_bytes`), and the web UI shows it under the tool call: an image inline, audio and video playable, anything else as a file row. `tool_result_has_media` counts presented files by media type, and `tool_result_media_type` matches their MIME type and filename (`filename_pattern`). The [presented-outputs example](https://github.com/AltairaLabs/promptarena/tree/main/examples/presented-outputs) runs this end to end.
+
 ## Live: HTTP (`mode: live`)
 
 Calls a real HTTP endpoint. Args are sent as JSON. A JSON response body is returned as is, a non-JSON body is wrapped in an object under `result`, and a non-2xx status is an error.
