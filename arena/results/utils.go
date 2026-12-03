@@ -4,6 +4,8 @@ import (
 	"fmt"
 	"time"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 
@@ -55,22 +57,24 @@ func (b *SummaryBuilder) BuildSummary(results []engine.RunResult) *ResultSummary
 	regions := ExtractUniqueValues(results, func(r engine.RunResult) string { return r.Region })
 
 	return &ResultSummary{
-		TotalTests:    totalTests,
-		Passed:        passed,
-		Failed:        failed,
-		Errors:        0, // Arena doesn't distinguish between failures and errors currently
-		Skipped:       skipped,
-		TotalDuration: totalDuration,
-		AverageCost:   averageCost,
-		TotalCost:     totalCost,
-		TotalTokens:   totalTokens,
-		Timestamp:     b.timestamp,
-		ConfigFile:    b.configFile,
-		RunIDs:        runIDs,
-		PromptPacks:   promptPacks,
-		Scenarios:     scenarios,
-		Providers:     providers,
-		Regions:       regions,
+		TotalTests:       totalTests,
+		Passed:           passed,
+		Failed:           failed,
+		Errors:           0, // Arena doesn't distinguish between failures and errors currently
+		Skipped:          skipped,
+		TotalDuration:    totalDuration,
+		AverageCost:      averageCost,
+		TotalCost:        totalCost,
+		TotalTokens:      totalTokens,
+		CacheReadTokens:  sumResults(results, func(r *engine.RunResult) int { return r.Cost.CachedTokens }),
+		CacheWriteTokens: sumResults(results, func(r *engine.RunResult) int { return r.Cost.CacheWriteTokens() }),
+		Timestamp:        b.timestamp,
+		ConfigFile:       b.configFile,
+		RunIDs:           runIDs,
+		PromptPacks:      promptPacks,
+		Scenarios:        scenarios,
+		Providers:        providers,
+		Regions:          regions,
 	}
 }
 
@@ -191,14 +195,25 @@ func HasAssertions(result *engine.RunResult) bool {
 	return false
 }
 
-// CalculatePerformanceMetrics calculates cost, token, and duration totals
+// CalculatePerformanceMetrics calculates cost, token, and duration totals.
+// Tokens count the whole prompt, cached or not (costs.PromptTokens), and the
+// output.
 func CalculatePerformanceMetrics(results []engine.RunResult) (totalCost float64, totalTokens int, totalDuration time.Duration) {
 	for _, result := range results {
 		totalCost += result.Cost.TotalCost
-		totalTokens += result.Cost.InputTokens + result.Cost.OutputTokens
+		totalTokens += costs.PromptTokens(&result.Cost) + result.Cost.OutputTokens
 		totalDuration += result.Duration
 	}
 	return totalCost, totalTokens, totalDuration
+}
+
+// sumResults adds up f over every result.
+func sumResults(results []engine.RunResult, f func(*engine.RunResult) int) int {
+	n := 0
+	for i := range results {
+		n += f(&results[i])
+	}
+	return n
 }
 
 // ExtractRunIDs extracts all run IDs from results

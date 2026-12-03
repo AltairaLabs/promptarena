@@ -165,3 +165,32 @@ func TestComputeTotalCost_IncludesSearchCost(t *testing.T) {
 	require.NotEmpty(t, total.Breakdown)
 	assert.Equal(t, "search", total.Breakdown[len(total.Breakdown)-1].Capability)
 }
+
+// A run's total keeps what the headlines leave out: the input each call wrote
+// to the provider's cache. And each call's breakdown is kept as the provider
+// priced it, rather than its total shared out across units by count (a cache
+// write and a cache read are priced differently).
+func TestComputeTotalCost_KeepsCacheWritesAndPricedBreakdown(t *testing.T) {
+	first := &types.CostInfo{
+		InputTokens: 4, OutputTokens: 90, TotalCost: 0.0001138,
+		Quantities: map[string]float64{"input_token": 4, "output_token": 90, "cache_write_token": 547},
+		Breakdown: []types.CostLineItem{
+			{Unit: "cache_write_token", Quantity: 547, USD: 0.000097},
+			{Unit: "input_token", Quantity: 4, USD: 0.0000007},
+			{Unit: "output_token", Quantity: 90, USD: 0.0000161},
+		},
+	}
+	second := &types.CostInfo{
+		InputTokens: 2, CachedTokens: 547, OutputTokens: 53, TotalCost: 0.0000467,
+		Quantities: map[string]float64{"input_token": 2, "cache_read_token": 547, "cache_write_token": 116, "output_token": 53},
+	}
+	state := &ArenaConversationState{}
+	state.Messages = []types.Message{{Role: "assistant", CostInfo: first}, {Role: "assistant", CostInfo: second}}
+
+	total := NewArenaStateStore().computeTotalCost(state)
+
+	assert.Equal(t, 663, total.CacheWriteTokens())
+	assert.Equal(t, 547, total.CachedTokens)
+	assert.Equal(t, first.Breakdown, total.Breakdown[:3], "a priced call's breakdown is kept as priced")
+	assert.Len(t, total.Breakdown, 7, "the unpriced call's four quantities follow")
+}

@@ -10,22 +10,26 @@ import (
 
 // SummaryData contains the raw summary statistics
 type SummaryData struct {
-	TotalRuns       int
-	CompletedRuns   int
-	FailedRuns      int
-	TotalTokens     int64
-	TotalCost       float64
-	TotalDuration   time.Duration
-	AvgDuration     time.Duration
-	ProviderStats   map[string]ProviderStat
-	ProviderCosts   map[string]float64
-	FailuresByError map[string]int
-	ScenarioCount   int
-	Regions         []string
-	Errors          []ErrorInfo
-	OutputDir       string
-	AssertionTotal  int
-	AssertionFailed int
+	TotalRuns     int
+	CompletedRuns int
+	FailedRuns    int
+	TotalTokens   int64
+	// Of TotalTokens' input, how much was read from and written to the
+	// providers' prompt caches.
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+	TotalCost        float64
+	TotalDuration    time.Duration
+	AvgDuration      time.Duration
+	ProviderStats    map[string]ProviderStat
+	ProviderCosts    map[string]float64
+	FailuresByError  map[string]int
+	ScenarioCount    int
+	Regions          []string
+	Errors           []ErrorInfo
+	OutputDir        string
+	AssertionTotal   int
+	AssertionFailed  int
 }
 
 // ErrorInfo represents a failed run with details
@@ -53,9 +57,22 @@ func NewSummaryViewModel(data *SummaryData) *SummaryViewModel {
 	return &SummaryViewModel{data: *data}
 }
 
-// GetFormattedTotalTokens returns formatted total tokens
+// GetFormattedTotalTokens returns formatted total tokens, followed by how
+// many went through the providers' prompt caches when any did:
+// "1,359 (547 cache read, 663 cache write)".
 func (vm *SummaryViewModel) GetFormattedTotalTokens() string {
-	return theme.FormatNumber(vm.data.TotalTokens)
+	total := theme.FormatNumber(vm.data.TotalTokens)
+	var parts []string
+	if vm.data.CacheReadTokens > 0 {
+		parts = append(parts, theme.FormatNumber(vm.data.CacheReadTokens)+" cache read")
+	}
+	if vm.data.CacheWriteTokens > 0 {
+		parts = append(parts, theme.FormatNumber(vm.data.CacheWriteTokens)+" cache write")
+	}
+	if len(parts) == 0 {
+		return total
+	}
+	return total + " (" + strings.Join(parts, ", ") + ")"
 }
 
 // GetFormattedTotalDuration returns formatted total duration
@@ -227,7 +244,6 @@ func (vm *SummaryViewModel) GetFormattedErrors() []string {
 func (vm *SummaryViewModel) GetOutputDir() string {
 	return vm.data.OutputDir
 }
-
 
 // compactString removes excess whitespace and newlines from a string
 func compactString(s string) string {

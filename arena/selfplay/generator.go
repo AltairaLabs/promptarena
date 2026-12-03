@@ -410,6 +410,12 @@ func addCostInfo(into, from *types.CostInfo) {
 	into.OutputCostUSD += from.OutputCostUSD
 	into.CachedCostUSD += from.CachedCostUSD
 	into.TotalCost += from.TotalCost
+	for unit, qty := range from.Quantities {
+		if into.Quantities == nil {
+			into.Quantities = make(map[string]float64, len(from.Quantities))
+		}
+		into.Quantities[unit] += qty
+	}
 }
 
 // Token caps for generated user turns when the persona sets no max_tokens.

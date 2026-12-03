@@ -1,6 +1,10 @@
 package engine
 
-import "github.com/AltairaLabs/PromptKit/runtime/v2/types"
+import (
+	"maps"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
+)
 
 // selfPlayCostMetaKey is the Meta key under which duplex's
 // streamSelfPlayUserAudio records the persona LLM call's CostInfo.
@@ -22,6 +26,7 @@ const (
 	metaOutputCostUSD = "output_cost_usd"
 	metaCachedCostUSD = "cached_cost_usd"
 	metaTotalCostUSD  = "total_cost_usd"
+	metaQuantities    = "quantities"
 )
 
 // ancillaryCostMetaKeys lists every Message.Meta key that holds an
@@ -61,7 +66,7 @@ func addCostFromMetaKey(total *types.CostInfo, meta map[string]interface{}, key 
 
 // costFromMeta reads a cost map stored in Meta.
 func costFromMeta(m map[string]interface{}) types.CostInfo {
-	return types.CostInfo{
+	c := types.CostInfo{
 		InputTokens:   metaInt(m[metaInputTokens]),
 		OutputTokens:  metaInt(m[metaOutputTokens]),
 		CachedTokens:  metaInt(m[metaCachedTokens]),
@@ -70,6 +75,16 @@ func costFromMeta(m map[string]interface{}) types.CostInfo {
 		CachedCostUSD: metaFloat(m[metaCachedCostUSD]),
 		TotalCost:     metaFloat(m[metaTotalCostUSD]),
 	}
+	switch q := m[metaQuantities].(type) {
+	case map[string]float64:
+		c.Quantities = maps.Clone(q)
+	case map[string]interface{}:
+		c.Quantities = make(map[string]float64, len(q))
+		for unit, v := range q {
+			c.Quantities[unit] = metaFloat(v)
+		}
+	}
+	return c
 }
 
 // addSelfPlayCostFromMeta is a back-compat alias for addAncillaryCostFromMeta.
@@ -122,6 +137,14 @@ func addCost(total, c *types.CostInfo) {
 	total.OutputCostUSD += c.OutputCostUSD
 	total.CachedCostUSD += c.CachedCostUSD
 	total.TotalCost += c.TotalCost
+	// Quantities carry what the headlines leave out, cache writes above all
+	// (CostInfo.CacheWriteTokens).
+	for unit, qty := range c.Quantities {
+		if total.Quantities == nil {
+			total.Quantities = make(map[string]float64, len(c.Quantities))
+		}
+		total.Quantities[unit] += qty
+	}
 }
 
 // msgCost adds what msg cost, including ancillary costs in its Meta, to total.
@@ -145,14 +168,14 @@ const searchCostMetaKey = "search_cost"
 const searchCapability = "search"
 
 // addCostToMeta returns existing (a cost map, or nil) with c added to it,
-// labeled with capability.
+// labeled with capability when one is given.
 func addCostToMeta(existing interface{}, c *types.CostInfo, capability string) map[string]interface{} {
 	var sum types.CostInfo
 	if m, ok := existing.(map[string]interface{}); ok {
 		sum = costFromMeta(m)
 	}
 	addCost(&sum, c)
-	return map[string]interface{}{
+	out := map[string]interface{}{
 		metaInputTokens:   sum.InputTokens,
 		metaOutputTokens:  sum.OutputTokens,
 		metaCachedTokens:  sum.CachedTokens,
@@ -160,6 +183,12 @@ func addCostToMeta(existing interface{}, c *types.CostInfo, capability string) m
 		metaOutputCostUSD: sum.OutputCostUSD,
 		metaCachedCostUSD: sum.CachedCostUSD,
 		metaTotalCostUSD:  sum.TotalCost,
-		"capability":      capability,
 	}
+	if capability != "" {
+		out["capability"] = capability
+	}
+	if len(sum.Quantities) > 0 {
+		out[metaQuantities] = sum.Quantities
+	}
+	return out
 }

@@ -366,14 +366,7 @@ func (s *InteractiveSession) Cost(ctx context.Context) (types.CostInfo, error) {
 		if msgs[i].CostInfo == nil {
 			continue
 		}
-		c := msgs[i].CostInfo
-		total.InputTokens += c.InputTokens
-		total.OutputTokens += c.OutputTokens
-		total.CachedTokens += c.CachedTokens
-		total.InputCostUSD += c.InputCostUSD
-		total.OutputCostUSD += c.OutputCostUSD
-		total.CachedCostUSD += c.CachedCostUSD
-		total.TotalCost += c.TotalCost
+		addCost(&total, msgs[i].CostInfo)
 	}
 	return total, nil
 }

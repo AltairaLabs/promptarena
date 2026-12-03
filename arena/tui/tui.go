@@ -13,6 +13,8 @@ import (
 	"sync"
 	"time"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	tea "github.com/charmbracelet/bubbletea"
 	"golang.org/x/term"
 
@@ -798,7 +800,7 @@ func (m *Model) buildSummaryFromStateStore(outputDir string) *Summary {
 func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []string, outputDir string) *Summary {
 	success, failed := 0, 0
 	var totalCost float64
-	var totalTokens int64
+	var totalTokens, cacheRead, cacheWrite int64
 	var totalDuration time.Duration
 	providerCounts := make(map[string]int)
 	scenarioSet := make(map[string]bool)
@@ -818,7 +820,9 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 		scenarioSet[res.ScenarioID] = true
 		regionSet[res.Region] = true
 		totalCost += res.Cost.TotalCost
-		totalTokens += int64(res.Cost.InputTokens + res.Cost.OutputTokens + res.Cost.CachedTokens)
+		totalTokens += int64(costs.PromptTokens(&res.Cost) + res.Cost.OutputTokens)
+		cacheRead += int64(res.Cost.CachedTokens)
+		cacheWrite += int64(res.Cost.CacheWriteTokens())
 		totalDuration += res.Duration
 
 		// A run passes only if it completed without a provider error AND its
@@ -869,20 +873,22 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 	}
 
 	return &Summary{
-		TotalRuns:       len(runIDs),
-		SuccessCount:    success,
-		FailedCount:     failed,
-		TotalCost:       totalCost,
-		TotalTokens:     totalTokens,
-		TotalDuration:   totalDuration,
-		AvgDuration:     avgDuration,
-		ProviderCounts:  providerCounts,
-		ScenarioCount:   len(scenarioSet),
-		Regions:         regions,
-		Errors:          errors,
-		OutputDir:       outputDir,
-		AssertionTotal:  assertTotal,
-		AssertionFailed: assertFailed,
+		TotalRuns:        len(runIDs),
+		SuccessCount:     success,
+		FailedCount:      failed,
+		TotalCost:        totalCost,
+		TotalTokens:      totalTokens,
+		CacheReadTokens:  cacheRead,
+		CacheWriteTokens: cacheWrite,
+		TotalDuration:    totalDuration,
+		AvgDuration:      avgDuration,
+		ProviderCounts:   providerCounts,
+		ScenarioCount:    len(scenarioSet),
+		Regions:          regions,
+		Errors:           errors,
+		OutputDir:        outputDir,
+		AssertionTotal:   assertTotal,
+		AssertionFailed:  assertFailed,
 	}
 }
 
@@ -992,18 +998,22 @@ func Run(ctx context.Context, model *Model) error {
 
 // Summary represents the final execution summary displayed after all runs complete
 type Summary struct {
-	TotalRuns      int
-	SuccessCount   int
-	FailedCount    int
-	TotalCost      float64
-	TotalTokens    int64
-	TotalDuration  time.Duration
-	AvgDuration    time.Duration
-	ProviderCounts map[string]int
-	ScenarioCount  int
-	Regions        []string
-	Errors         []ErrorInfo
-	OutputDir      string
+	TotalRuns    int
+	SuccessCount int
+	FailedCount  int
+	TotalCost    float64
+	TotalTokens  int64
+	// Of TotalTokens' input, how much was read from and written to the
+	// providers' prompt caches.
+	CacheReadTokens  int64
+	CacheWriteTokens int64
+	TotalDuration    time.Duration
+	AvgDuration      time.Duration
+	ProviderCounts   map[string]int
+	ScenarioCount    int
+	Regions          []string
+	Errors           []ErrorInfo
+	OutputDir        string
 
 	AssertionTotal  int
 	AssertionFailed int
@@ -1082,21 +1092,23 @@ func convertSummaryToData(summary *Summary) *viewmodels.SummaryData {
 	}
 
 	return &viewmodels.SummaryData{
-		TotalRuns:       summary.TotalRuns,
-		CompletedRuns:   summary.SuccessCount,
-		FailedRuns:      summary.FailedCount,
-		TotalTokens:     summary.TotalTokens,
-		TotalCost:       summary.TotalCost,
-		TotalDuration:   summary.TotalDuration,
-		AvgDuration:     summary.AvgDuration,
-		ProviderStats:   providerStats,
-		ProviderCosts:   make(map[string]float64), // Not available in old Summary
-		FailuresByError: make(map[string]int),     // Not available in old Summary
-		ScenarioCount:   summary.ScenarioCount,
-		Regions:         summary.Regions,
-		Errors:          errors,
-		OutputDir:       summary.OutputDir,
-		AssertionTotal:  summary.AssertionTotal,
-		AssertionFailed: summary.AssertionFailed,
+		TotalRuns:        summary.TotalRuns,
+		CompletedRuns:    summary.SuccessCount,
+		FailedRuns:       summary.FailedCount,
+		TotalTokens:      summary.TotalTokens,
+		CacheReadTokens:  summary.CacheReadTokens,
+		CacheWriteTokens: summary.CacheWriteTokens,
+		TotalCost:        summary.TotalCost,
+		TotalDuration:    summary.TotalDuration,
+		AvgDuration:      summary.AvgDuration,
+		ProviderStats:    providerStats,
+		ProviderCosts:    make(map[string]float64), // Not available in old Summary
+		FailuresByError:  make(map[string]int),     // Not available in old Summary
+		ScenarioCount:    summary.ScenarioCount,
+		Regions:          summary.Regions,
+		Errors:           errors,
+		OutputDir:        summary.OutputDir,
+		AssertionTotal:   summary.AssertionTotal,
+		AssertionFailed:  summary.AssertionFailed,
 	}
 }

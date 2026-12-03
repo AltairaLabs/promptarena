@@ -497,3 +497,18 @@ func TestCountResultsByStatus_ViolationsWithPassingEvalResults(t *testing.T) {
 	assert.Equal(t, 1, passed)
 	assert.Equal(t, 0, failed)
 }
+
+// The summary's tokens count each run's whole prompt, and say how many went
+// through the providers' prompt caches.
+func TestBuildSummary_CountsCachedPrompt(t *testing.T) {
+	runs := []engine.RunResult{
+		{RunID: "claude", Cost: types.CostInfo{InputTokens: 6, CachedTokens: 547, OutputTokens: 143,
+			Quantities: map[string]float64{"cache_write_token": 663}}},
+		{RunID: "openai", Cost: types.CostInfo{InputTokens: 347, OutputTokens: 67}},
+	}
+	summary := results.NewSummaryBuilder("c.yaml").BuildSummary(runs)
+
+	assert.Equal(t, (6+547+663+143)+(347+67), summary.TotalTokens)
+	assert.Equal(t, 547, summary.CacheReadTokens)
+	assert.Equal(t, 663, summary.CacheWriteTokens)
+}

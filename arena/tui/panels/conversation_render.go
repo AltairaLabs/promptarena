@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	"github.com/charmbracelet/glamour"
 	"github.com/charmbracelet/lipgloss"
 
@@ -407,9 +409,8 @@ func (c *ConversationPanel) renderDetailHeader(res *statestore.RunResult, idx in
 
 	// Add per-message metrics if available
 	if msg.CostInfo != nil {
-		totalTokens := msg.CostInfo.InputTokens + msg.CostInfo.OutputTokens
 		parts = append(parts,
-			fmt.Sprintf("Tokens: %d→%d (%d total)", msg.CostInfo.InputTokens, msg.CostInfo.OutputTokens, totalTokens),
+			messageTokens(msg.CostInfo),
 			fmt.Sprintf("Cost: $%.4f", msg.CostInfo.TotalCost))
 	}
 
@@ -425,4 +426,16 @@ func (c *ConversationPanel) renderDetailHeader(res *statestore.RunResult, idx in
 		Foreground(theme.Colors().TextHeading).
 		Bold(true).
 		Render(header)
+}
+
+// messageTokens renders a message's tokens as "Tokens: 551→90 (641 total)",
+// counting the whole prompt (costs.PromptTokens), with how much of it went
+// through the provider's prompt cache when any did.
+func messageTokens(c *types.CostInfo) string {
+	in := costs.PromptTokens(c)
+	s := fmt.Sprintf("Tokens: %d→%d (%d total)", in, c.OutputTokens, in+c.OutputTokens)
+	if note := costs.CacheTokensNote(c.CachedTokens, c.CacheWriteTokens()); note != "" {
+		s += "; " + note
+	}
+	return s
 }

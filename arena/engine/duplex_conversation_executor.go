@@ -151,13 +151,7 @@ func (de *DuplexConversationExecutor) calculateTotalCost(messages []types.Messag
 	var total types.CostInfo
 	for i := range messages {
 		if messages[i].CostInfo != nil {
-			total.InputTokens += messages[i].CostInfo.InputTokens
-			total.OutputTokens += messages[i].CostInfo.OutputTokens
-			total.CachedTokens += messages[i].CostInfo.CachedTokens
-			total.InputCostUSD += messages[i].CostInfo.InputCostUSD
-			total.OutputCostUSD += messages[i].CostInfo.OutputCostUSD
-			total.CachedCostUSD += messages[i].CostInfo.CachedCostUSD
-			total.TotalCost += messages[i].CostInfo.TotalCost
+			addCost(&total, messages[i].CostInfo)
 		}
 		addSelfPlayCostFromMeta(&total, messages[i].Meta)
 	}

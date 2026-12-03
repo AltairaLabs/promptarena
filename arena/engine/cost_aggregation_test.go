@@ -3,6 +3,8 @@ package engine
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -92,4 +94,31 @@ func TestAddSelfPlayCostFromMeta_IntShape(t *testing.T) {
 	if total.TotalCost < 0.0001 || total.TotalCost > 0.0003 {
 		t.Errorf("TotalCost = %v, want ~0.0002", total.TotalCost)
 	}
+}
+
+// A conversation's total keeps the input its calls wrote to a prompt cache,
+// including calls whose cost reached it through a Meta cost map (self-play,
+// rewound exchanges): the map carries the quantities across the JSON round trip.
+func TestAddCost_KeepsCacheWrites(t *testing.T) {
+	call := &types.CostInfo{InputTokens: 4, Quantities: map[string]float64{"cache_write_token": 547}}
+	persona := &types.CostInfo{InputTokens: 3, Quantities: map[string]float64{"cache_write_token": 100}}
+
+	var total types.CostInfo
+	msgCost(&total, &types.Message{
+		CostInfo: call,
+		Meta:     map[string]interface{}{selfPlayCostMetaKey: addCostToMeta(nil, persona, "")},
+	})
+	assert.Equal(t, 647, total.CacheWriteTokens())
+	assert.Equal(t, 7, total.InputTokens)
+
+	stored := addCostToMeta(nil, persona, "")
+	_, labeled := stored["capability"]
+	assert.False(t, labeled, "no capability given, none recorded")
+	assert.Equal(t, "rewound", addCostToMeta(nil, persona, rewoundCapability)["capability"])
+
+	// After a JSON round trip the quantities are map[string]any.
+	roundTripped := costFromMeta(map[string]interface{}{
+		"input_tokens": float64(3), "quantities": map[string]interface{}{"cache_write_token": float64(100)},
+	})
+	assert.Equal(t, 100, roundTripped.CacheWriteTokens())
 }

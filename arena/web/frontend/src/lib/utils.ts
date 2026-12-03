@@ -1,5 +1,6 @@
 import { type ClassValue, clsx } from "clsx";
 import { twMerge } from "tailwind-merge";
+import type { CostInfo } from "@/types";
 
 export function cn(...inputs: ClassValue[]) {
   return twMerge(clsx(inputs));
@@ -39,4 +40,14 @@ export function toDisplayString(value: unknown, fallback: string): string {
     }
   }
   return fallback;
+}
+
+// promptTokens is every input token a cost covers: the uncached input
+// (input_tokens), the input read from the provider's prompt cache
+// (cached_tokens) and the input written to it (quantities.cache_write_token).
+// input_tokens alone makes a provider that caches the system prompt and tools
+// (Claude does it unasked) look as if it was sent almost nothing.
+export function promptTokens(cost: CostInfo | undefined): number {
+  if (!cost) return 0;
+  return (cost.input_tokens ?? 0) + (cost.cached_tokens ?? 0) + (cost.quantities?.cache_write_token ?? 0);
 }

@@ -239,3 +239,21 @@ func TestSaveResults_EvalMetricsBecomeColumns(t *testing.T) {
 	assert.Equal(t, "2", row["eval.baxbench.cwe_count"])
 	assert.Equal(t, "true", row["eval.baxbench.app_started"])
 }
+
+// input_tokens stays the uncached input; cache_write_tokens and
+// prompt_tokens complete the picture for a provider that caches the prompt.
+func TestSaveResults_PromptAndCacheWriteTokens(t *testing.T) {
+	dir := t.TempDir()
+	run := armRun()
+	run.Cost = types.CostInfo{
+		InputTokens: 6, CachedTokens: 547, OutputTokens: 143,
+		Quantities: map[string]float64{"cache_write_token": 663},
+	}
+	require.NoError(t, NewRepository(dir).SaveResults([]engine.RunResult{run}))
+
+	_, rows := readCSV(t, dir)
+	assert.Equal(t, "6", rows[0]["input_tokens"])
+	assert.Equal(t, "547", rows[0]["cached_tokens"])
+	assert.Equal(t, "663", rows[0]["cache_write_tokens"])
+	assert.Equal(t, "1216", rows[0]["prompt_tokens"])
+}

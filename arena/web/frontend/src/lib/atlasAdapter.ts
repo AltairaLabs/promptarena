@@ -6,6 +6,7 @@
 import { assignTimelineOrdinal } from "@altairalabs/atlas";
 import type { AtlasEvent, AtlasMessage, AtlasReasoning, AtlasCheck, AtlasContentPart, AtlasToolCall, AtlasCheckViolation, ConstellationNode, ConstellationEdge, RawEvent } from "@altairalabs/atlas";
 import type { ActiveRun, Message, RunResult, ContentPart, EvalResult, ValidationResult, WorkflowGraph, StageEventEntry } from "@/types";
+import { promptTokens } from "./utils";
 
 const ROLES = new Set(["user", "assistant", "system", "tool"]);
 const toRole = (r: string): AtlasMessage["role"] => (ROLES.has(r) ? r : "assistant") as AtlasMessage["role"];
@@ -179,7 +180,7 @@ function metricsOf(m: Message): AtlasMessage["metrics"] {
   if (latencyMs == null && !m.cost_info) return undefined;
   return {
     latencyMs: latencyMs != null ? Math.round(latencyMs) : undefined,
-    inputTokens: m.cost_info?.input_tokens,
+    inputTokens: m.cost_info ? promptTokens(m.cost_info) : undefined,
     outputTokens: m.cost_info?.output_tokens,
     costUsd: m.cost_info?.total_cost_usd,
   };

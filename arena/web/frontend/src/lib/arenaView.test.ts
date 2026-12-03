@@ -514,3 +514,17 @@ describe("overlayWorkflowCurrentState", () => {
     expect(out.edges.every((e) => e.dim !== true)).toBe(true);
   });
 });
+
+describe("buildMetrics tokens", () => {
+  it("counts each run's whole prompt, cached or not", () => {
+    const cost = (input_tokens: number, output_tokens: number, cached_tokens = 0, write = 0) =>
+      ({ input_tokens, output_tokens, cached_tokens, input_cost_usd: 0, output_cost_usd: 0, total_cost_usd: 0,
+         quantities: write ? { cache_write_token: write } : undefined });
+    const runs = [
+      { RunID: "claude", Cost: cost(6, 143, 547, 663) },
+      { RunID: "openai", Cost: cost(347, 67) },
+    ] as unknown as RunResult[];
+    const tokens = buildMetrics(runs, {} as never).find((m) => m.label === "TOKENS");
+    expect(tokens?.value).toBe(((6 + 547 + 663 + 143 + 347 + 67) / 1000).toFixed(1));
+  });
+});

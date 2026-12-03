@@ -12,6 +12,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/results"
@@ -345,7 +347,11 @@ func (r *JUnitResultRepository) buildMetadata(result *engine.RunResult) string {
 	// Add cost and token information if available and enabled
 	if r.options.IncludeMetrics && result.Cost.TotalCost > 0 {
 		metadata.WriteString(fmt.Sprintf("Cost: $%.6f\n", result.Cost.TotalCost))
-		metadata.WriteString(fmt.Sprintf("Input Tokens: %d\n", result.Cost.InputTokens))
+		fmt.Fprintf(&metadata, "Input Tokens: %d", costs.PromptTokens(&result.Cost))
+		if note := costs.CacheTokensNote(result.Cost.CachedTokens, result.Cost.CacheWriteTokens()); note != "" {
+			metadata.WriteString(" (" + note + ")")
+		}
+		metadata.WriteString("\n")
 		metadata.WriteString(fmt.Sprintf("Output Tokens: %d\n", result.Cost.OutputTokens))
 	}
 

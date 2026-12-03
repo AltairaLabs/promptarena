@@ -284,3 +284,18 @@ describe("stageTraceEvents", () => {
     expect(rows.map((r) => r.ordinal)).toEqual([0, 1, 2]);
   });
 });
+
+// A provider that caches the prompt reports only the uncached part as
+// input_tokens. The message's input is the whole prompt it was sent.
+describe("token counts", () => {
+  it("counts cache reads and writes as input", () => {
+    const m = msg({
+      cost_info: {
+        input_tokens: 2, output_tokens: 53, cached_tokens: 547,
+        input_cost_usd: 0, output_cost_usd: 0, total_cost_usd: 0,
+        quantities: { cache_write_token: 116 },
+      },
+    });
+    expect(adaptMessage(m, 0, run(), 0).metrics?.inputTokens).toBe(665);
+  });
+});
