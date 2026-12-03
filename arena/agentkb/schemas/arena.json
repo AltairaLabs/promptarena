@@ -2126,6 +2126,27 @@
         "mime_type"
       ]
     },
+    "MockOutput": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
     "MockPartSpec": {
       "properties": {
         "type": {
@@ -3984,6 +4005,16 @@
           "type": "string",
           "title": "Selector",
           "description": "Name of a selector declared under spec.selectors"
+        },
+        "deactivate": {
+          "type": "string",
+          "enum": [
+            "revoke",
+            "noop",
+            "revoke_and_forget"
+          ],
+          "title": "Deactivate",
+          "description": "What skill__deactivate does"
         }
       },
       "additionalProperties": false,
@@ -4175,7 +4206,7 @@
         },
         "termination": {
           "$ref": "#/$defs/TerminationPredicate",
-          "description": "REQUIRED. The condition under which the bounded loop exits. Without an explicit termination predicate, an agent step is invalid."
+          "description": "Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020)."
         },
         "then": {
           "type": "string",
@@ -4225,7 +4256,7 @@
         },
         "retry": {
           "$ref": "#/$defs/StepModifiersRetry",
-          "description": "Re-runs the step on error, up to max_attempts."
+          "description": "Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020)."
         }
       },
       "additionalProperties": false,
@@ -4236,12 +4267,12 @@
       "properties": {
         "max_attempts": {
           "type": "integer",
-          "description": "Maximum number of attempts, including the first, before the step's error is returned."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
         }
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "Re-runs the step on error, up to max_attempts."
+      "description": "Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020)."
     },
     "StreamRetryBudgetConfig": {
       "properties": {
@@ -4339,7 +4370,7 @@
       "properties": {
         "max_steps": {
           "type": "integer",
-          "description": "Maximum number of LLM rounds the agent step's tool loop may run before it exits."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
         },
         "tool_called": {
           "type": "string",
@@ -4348,7 +4379,7 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "Termination condition for an agent step's bounded loop (RFC 0010)."
+      "description": "Termination condition for an agent step's loop (RFC 0010). '{}' is the same as no termination (RFC 0020)."
     },
     "TestedModel": {
       "properties": {
@@ -4536,6 +4567,13 @@
             "$ref": "#/$defs/MockPartSpec"
           },
           "type": "array"
+        },
+        "mock_outputs": {
+          "items": {
+            "$ref": "#/$defs/MockOutput"
+          },
+          "type": "array",
+          "description": "Files a mock run of the tool presents to the person"
         },
         "http": {
           "$ref": "#/$defs/HTTPConfig"
@@ -5077,13 +5115,13 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "Resource budget for workflow execution. Provides a safety net to prevent unbounded loops. When any budget limit is reached, the workflow terminates with a budget-exhausted status. All fields are optional — omitting a field means no limit for that resource."
+      "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: resource budget for workflow execution."
     },
     "WorkflowConfig": {
       "properties": {
         "engine": {
           "$ref": "#/$defs/WorkflowConfigEngine",
-          "description": "Optional runtime engine configuration for workflow execution. Hosts standardized fields like 'budget' for resource limits, alongside runtime-specific hints (timeout, concurrency, etc.)."
+          "description": "Optional runtime engine configuration for workflow execution: runtime-specific hints (timeout, concurrency, etc.). The 'budget' field is deprecated (RFC 0020)."
         },
         "entry": {
           "type": "string",
@@ -5114,12 +5152,12 @@
       "properties": {
         "budget": {
           "$ref": "#/$defs/WorkflowBudget",
-          "description": "Resource budget for workflow execution. Provides safety limits to prevent unbounded loops."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
         }
       },
       "additionalProperties": true,
       "type": "object",
-      "description": "Optional runtime engine configuration for workflow execution. Hosts standardized fields like 'budget' for resource limits, alongside runtime-specific hints (timeout, concurrency, etc.)."
+      "description": "Optional runtime engine configuration for workflow execution: runtime-specific hints (timeout, concurrency, etc.). The 'budget' field is deprecated (RFC 0020)."
     },
     "WorkflowState": {
       "properties": {

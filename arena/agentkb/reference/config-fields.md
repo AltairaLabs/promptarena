@@ -47,7 +47,7 @@ Fields under `spec`:
 
 | field | type | required | description |
 |-------|------|----------|-------------|
-| `engine` | object |  | Optional runtime engine configuration for workflow execution. Hosts standardized fields like 'budget' for resource limits, alongside runtime-specific hints (timeout, concurrency, etc.). |
+| `engine` | object |  | Optional runtime engine configuration for workflow execution: runtime-specific hints (timeout, concurrency, etc.). The 'budget' field is deprecated (RFC 0020). |
 | `entry` | string | ✓ | Name of the initial state. Must match a key in the states object. |
 | `states` | object | ✓ | Map of state name to state definition. Each state references a prompt and declares transitions. |
 | `version` | integer | ✓ | Workflow schema version. Use 1 for the current stable format. |
@@ -117,7 +117,7 @@ Fields under `spec`:
 | `prompt_task` | string |  | Reference to a prompt key defined in the pack's prompts object. |
 | `provider` | string |  | Key of the provider requirement that runs this step, overriding the provider of the step's prompt_task. Absent means the prompt's provider (RFC 0017). |
 | `reduce` | object |  | Parallel steps only: how the branch outputs are merged. |
-| `termination` | object |  | REQUIRED. The condition under which the bounded loop exits. Without an explicit termination predicate, an agent step is invalid. |
+| `termination` | object |  | Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020). |
 | `then` | string |  | Step ID to execute when the predicate evaluates true. |
 | `tool` | string |  | Reference to a tool key defined in the pack's tools object. |
 | `tools` | array |  | Subset of the pack's tools available to this agent step. Acts as a per-step scoped tool registry. |
@@ -126,7 +126,7 @@ Fields under `spec`:
 
 | field | type | required | description |
 |-------|------|----------|-------------|
-| `max_steps` | integer |  | Maximum number of LLM rounds the agent step's tool loop may run before it exits. |
+| `max_steps` | integer |  | DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. |
 | `tool_called` | string |  | Tool name; agent terminates when the LLM successfully invokes this tool. |
 
 ### `steps[].predicate`
@@ -153,7 +153,7 @@ Fields under `spec`:
 | field | type | required | description |
 |-------|------|----------|-------------|
 | `eval` | array |  | References to eval keys defined in the pack's evals object (RFC 0006). Runtimes may execute these inline or post-Send. |
-| `retry` | object |  | Re-runs the step on error, up to max_attempts. |
+| `retry` | object |  | Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020). |
 
 ## eval
 
@@ -333,6 +333,7 @@ Fields under `spec`:
 | `extensions` | object |  | — |
 | `http` | object |  | — |
 | `input_schema` | — | ✓ | — |
+| `mock_outputs` | array |  | Files a mock run of the tool presents to the person |
 | `mock_parts` | array |  | — |
 | `mock_result` | — |  | Static mock response returned regardless of tool-call args. Use when the response does not depend on inputs. Mutually exclusive with mock_template. |
 | `mock_result_file` | string |  | Path to a JSON file holding the static mock result, relative to the arena config directory. Mutually exclusive with mock_template and mock_template_file. |
