@@ -562,7 +562,7 @@ func (e *PipelineExecutor) stepProviderResolver(req *TurnRequest) func(*composit
 func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	stages []stage.Stage, req *TurnRequest, mergedVars map[string]string, turnState *stage.TurnState,
 ) ([]stage.Stage, error) {
-	guardrailHooks, err := loadGuardrailHooks(req, mergedVars)
+	guardrailHooks, err := loadGuardrailHooks(req, mergedVars, e.mediaStorage)
 	if err != nil {
 		return nil, err
 	}
@@ -823,8 +823,10 @@ func resolverForTurn(resolver stage.WorkflowStateResolver, turnState *stage.Turn
 // Unusable *params* remain lenient inside CompileValidators: a pack authored
 // against a newer runtime can legitimately carry params this build does not
 // understand, and refusing to load would make packs forward-incompatible.
-func loadGuardrailHooks(req *TurnRequest, vars map[string]string) ([]hooks.ProviderHook, error) {
-	return LoadTaskGuardrails(req.PromptRegistry, req.TaskType, vars)
+func loadGuardrailHooks(
+	req *TurnRequest, vars map[string]string, store storage.MediaStorageService,
+) ([]hooks.ProviderHook, error) {
+	return LoadTaskGuardrails(req.PromptRegistry, req.TaskType, vars, store)
 }
 
 // LoadTaskGuardrails compiles the validators the prompt for taskType declares
@@ -832,8 +834,12 @@ func loadGuardrailHooks(req *TurnRequest, vars map[string]string) ([]hooks.Provi
 // template that fails to load, or no validators all mean no hooks, and only an
 // unregistered validator type is an error. The duplex voice path calls it too,
 // so both paths enforce the same set.
+//
+// store is the run's media storage: a guardrail that reads stored media
+// (image_moderation, audio_emotion) resolves a part's storage reference
+// through it. Nil leaves such a guardrail with only inline media.
 func LoadTaskGuardrails(
-	registry *prompt.Registry, taskType string, vars map[string]string,
+	registry *prompt.Registry, taskType string, vars map[string]string, store storage.MediaStorageService,
 ) ([]hooks.ProviderHook, error) {
 	if registry == nil {
 		return nil, nil
@@ -853,7 +859,11 @@ func LoadTaskGuardrails(
 	if tmpl == nil || len(tmpl.Validators) == 0 {
 		return nil, nil
 	}
-	compiled, err := guardrails.CompileValidators(tmpl.Validators)
+	var opts []guardrails.GuardrailOption
+	if store != nil {
+		opts = append(opts, guardrails.WithMediaStorage(store))
+	}
+	compiled, err := guardrails.CompileValidatorsWithOptions(tmpl.Validators, nil, opts...)
 	if err != nil {
 		return nil, fmt.Errorf("task %q: %w", taskType, err)
 	}
@@ -1026,7 +1036,7 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 	mergedVars map[string]string, turnState *stage.TurnState,
 ) ([]stage.Stage, error) {
 	providerConfig := buildProviderConfig(req)
-	guardrailHooks, err := loadGuardrailHooks(req, mergedVars)
+	guardrailHooks, err := loadGuardrailHooks(req, mergedVars, e.mediaStorage)
 	if err != nil {
 		return nil, err
 	}

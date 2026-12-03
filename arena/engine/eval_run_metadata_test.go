@@ -191,3 +191,21 @@ func TestResolveEvalCommand(t *testing.T) {
 	assert.Equal(t, "/abs/score.py", resolveEvalCommand("/kit", "/abs/score.py"))
 	assert.Equal(t, "evals/score.py", resolveEvalCommand("", "evals/score.py"))
 }
+
+// A tool_exec eval stamps the context's run and conversation on the call it
+// makes, so a file that tool presents is filed under the same run as the
+// conversation's own tool calls. Without a run on ctx, the conversation
+// stands in for it, as it does for turn tool calls.
+func TestWithArenaEvalMetadata_SetsRunAndConversation(t *testing.T) {
+	ctx := withEvalRunInfo(context.Background(), &evalRunInfo{RunID: "run-7"})
+	got := withArenaEvalMetadata(ctx, &evals.EvalContext{SessionID: "conv-3"})
+	assert.Equal(t, "run-7", got.RunID)
+	assert.Equal(t, "conv-3", got.ConversationID)
+
+	bare := withArenaEvalMetadata(context.Background(), &evals.EvalContext{SessionID: "conv-3"})
+	assert.Equal(t, "conv-3", bare.RunID)
+	assert.Equal(t, "conv-3", bare.ConversationID)
+	assert.Nil(t, bare.Metadata, "no run info and no sandboxes: no arena metadata")
+
+	assert.Nil(t, withArenaEvalMetadata(ctx, nil))
+}

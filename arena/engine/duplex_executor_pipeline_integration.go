@@ -357,7 +357,7 @@ func (de *DuplexConversationExecutor) buildDuplexGuardrailRegistry(
 	if req.Scenario != nil {
 		taskType = req.Scenario.TaskType
 	}
-	compiled, err := turnexecutors.LoadTaskGuardrails(de.promptRegistry, taskType, vars)
+	compiled, err := turnexecutors.LoadTaskGuardrails(de.promptRegistry, taskType, vars, de.mediaStorage)
 	if err != nil {
 		return nil, fmt.Errorf("pack guardrails: %w", err)
 	}
