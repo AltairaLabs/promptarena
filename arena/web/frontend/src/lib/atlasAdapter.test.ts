@@ -1,5 +1,5 @@
 import { describe, it, expect } from "vitest";
-import { adaptMessage, adaptRun, adaptLiveMessages, conversationChecks, adaptWorkflow, stageTraceEvents } from "./atlasAdapter";
+import { adaptMessage, adaptRun, adaptLiveMessages, conversationChecks, adaptWorkflow, resolveStorage, stageTraceEvents } from "./atlasAdapter";
 import type { LiveMessage, Message, RunResult, StageEventEntry, WorkflowGraph } from "@/types";
 
 const run = (over: Partial<RunResult> = {}): RunResult =>
@@ -111,6 +111,53 @@ describe("adaptMessage", () => {
     const a = adaptMessage(toolMsg, 3, run(), 0);
     expect(a.role).toBe("tool");
     expect(a.parts).toEqual([{ type: "text", text: '{"event":"More"}' }]);
+  });
+
+  // A presented file is a storage reference with its name, type and size.
+  // Atlas draws it from a media part by kind, resolving the reference through
+  // the host's resolver; the tool's own result text is left as it was.
+  it("shows the files a tool presented as media parts after its result", () => {
+    const toolMsg = msg({
+      role: "tool",
+      content: "",
+      tool_result: {
+        id: "t1",
+        name: "plot_chart",
+        parts: [{ type: "text", text: '{"status":"plotted"}' }],
+        latency_ms: 0,
+        outputs: [
+          { id: "runs/r1/abc.png", filename: "q1-sales.png", mime_type: "image/png", size_bytes: 1204 },
+          { id: "runs/r1/def.pdf", filename: "report.pdf", mime_type: "application/pdf", size_bytes: 9000 },
+        ],
+      },
+    });
+    const a = adaptMessage(toolMsg, 3, run(), 0);
+    expect(a.parts).toEqual([
+      { type: "text", text: '{"status":"plotted"}' },
+      { type: "image", media: { storageRef: "runs/r1/abc.png", mimeType: "image/png", fileName: "q1-sales.png", sizeBytes: 1204 } },
+      { type: "document", media: { storageRef: "runs/r1/def.pdf", mimeType: "application/pdf", fileName: "report.pdf", sizeBytes: 9000 } },
+    ]);
+  });
+
+  it("puts a call's presented files on its tool call result", () => {
+    const m = msg({
+      tool_calls: [{ id: "c1", name: "plot_chart", args: {} }],
+      tool_result: {
+        id: "c1", name: "plot_chart", parts: [], latency_ms: 0,
+        outputs: [{ id: "runs/r1/abc.png", filename: "q1-sales.png", mime_type: "image/png" }],
+      },
+    });
+    const call = adaptMessage(m, 0, run(), 0).toolCalls![0];
+    expect(call.result).toEqual([
+      { type: "image", media: { storageRef: "runs/r1/abc.png", mimeType: "image/png", fileName: "q1-sales.png" } },
+    ]);
+  });
+});
+
+describe("resolveStorage", () => {
+  it("serves a storage reference from the media route, each segment escaped", () => {
+    expect(resolveStorage("runs/r1/abc.png")).toBe("/api/media/runs/r1/abc.png");
+    expect(resolveStorage("runs/2026 run#1/a b.png")).toBe("/api/media/runs/2026%20run%231/a%20b.png");
   });
 });
 

@@ -5,7 +5,7 @@
 // SSE camelCase bridge and derived trace events land in later WUs.
 import { assignTimelineOrdinal } from "@altairalabs/atlas";
 import type { AtlasEvent, AtlasMessage, AtlasReasoning, AtlasCheck, AtlasContentPart, AtlasToolCall, AtlasCheckViolation, ConstellationNode, ConstellationEdge, RawEvent } from "@altairalabs/atlas";
-import type { ActiveRun, Message, RunResult, ContentPart, EvalResult, ValidationResult, WorkflowGraph, StageEventEntry } from "@/types";
+import type { ActiveRun, Message, RunResult, ContentPart, EvalResult, ValidationResult, WorkflowGraph, StageEventEntry, PresentedOutput } from "@/types";
 import { promptTokens } from "./utils";
 
 const ROLES = new Set(["user", "assistant", "system", "tool"]);
@@ -33,6 +33,31 @@ function partOf(p: ContentPart): AtlasContentPart | null {
   return p.text ? { type: "text", text: p.text } : null;
 }
 
+// resolveStorage turns a media storage reference (a part's storage_reference,
+// a presented output's ID) into a URL the browser can load. The server's
+// /api/media route resolves it under the run's output directory.
+export function resolveStorage(ref: string): string {
+  return `/api/media/${ref.split("/").map(encodeURIComponent).join("/")}`;
+}
+
+// A presented output is a file the tool showed the person: a storage
+// reference with its name, type and size. Atlas draws a media part by its
+// kind (image inline, audio and video playable, anything else as a file row),
+// resolving the reference through resolveStorage.
+function outputPart(o: PresentedOutput): AtlasContentPart {
+  const mimeType = o.mime_type ?? "application/octet-stream";
+  const major = mimeType.split("/")[0];
+  const type = (["image", "audio", "video"].includes(major) ? major : "document") as "image" | "audio" | "video" | "document";
+  return {
+    type,
+    media: { storageRef: o.id, mimeType, fileName: o.filename, sizeBytes: o.size_bytes },
+  };
+}
+
+function outputParts(outputs: PresentedOutput[] | undefined): AtlasContentPart[] {
+  return (outputs ?? []).filter((o) => o.id).map(outputPart);
+}
+
 function partsOf(m: Message): AtlasContentPart[] {
   if (m.parts?.length) return m.parts.map(partOf).filter(Boolean) as AtlasContentPart[];
   if (m.content) return [{ type: "text", text: m.content }];
@@ -40,8 +65,11 @@ function partsOf(m: Message): AtlasContentPart[] {
   // content — without this it renders as an empty "tool" bubble. Surface the
   // result (e.g. a workflow__transition's {event, target_state}) so the turn
   // shows what the tool actually returned.
-  if (m.role === "tool" && m.tool_result?.parts?.length) {
-    return m.tool_result.parts.map(partOf).filter(Boolean) as AtlasContentPart[];
+  if (m.role === "tool" && (m.tool_result?.parts?.length || m.tool_result?.outputs?.length)) {
+    return [
+      ...((m.tool_result.parts ?? []).map(partOf).filter(Boolean) as AtlasContentPart[]),
+      ...outputParts(m.tool_result.outputs),
+    ];
   }
   return [];
 }
@@ -57,10 +85,15 @@ function toolCallsOf(m: Message): AtlasToolCall[] | undefined {
       args: c.args,
       status: res ? (res.error ? "error" : "success") : "success",
       error: res?.error,
-      result: res?.parts?.map(partOf).filter(Boolean) as AtlasContentPart[] | undefined,
+      result: res ? resultParts(res.parts, res.outputs) : undefined,
       durationMs: res?.latency_ms,
     };
   });
+}
+
+// resultParts is what a tool call returned followed by the files it presented.
+function resultParts(parts: ContentPart[] | undefined, outputs: PresentedOutput[] | undefined): AtlasContentPart[] {
+  return [...((parts ?? []).map(partOf).filter(Boolean) as AtlasContentPart[]), ...outputParts(outputs)];
 }
 
 // ---- checks ----
