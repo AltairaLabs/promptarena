@@ -53,10 +53,16 @@ func TestResolveMockPartsPaths(t *testing.T) {
 
 func TestResolveMockFilePaths(t *testing.T) {
 	abs := filepath.Join("/already", "result.json")
-	tool := &tools.ToolDescriptor{MockResultFile: abs, MockTemplateFile: "mocks/t.tmpl"}
+	tool := &tools.ToolDescriptor{
+		MockResultFile: abs, MockTemplateFile: "mocks/t.tmpl",
+		MockOutputs: []tools.MockOutput{{File: "assets/chart.png"}, {File: abs}, {ID: "ext-1"}},
+	}
 	resolveMockFilePaths(tool, "/base")
 	assert.Equal(t, abs, tool.MockResultFile)
 	assert.Equal(t, filepath.Join("/base", "mocks/t.tmpl"), tool.MockTemplateFile)
+	assert.Equal(t, filepath.Join("/base", "assets/chart.png"), tool.MockOutputs[0].File)
+	assert.Equal(t, abs, tool.MockOutputs[1].File, "an absolute file is left as it is")
+	assert.Empty(t, tool.MockOutputs[2].File, "an id output names no file")
 
 	unset := &tools.ToolDescriptor{MockTemplateFile: "rel.tmpl"}
 	resolveMockFilePaths(unset, "")

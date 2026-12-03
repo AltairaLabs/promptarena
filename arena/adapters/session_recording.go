@@ -106,6 +106,7 @@ func messageFromEvent(ev *recording.RecordedEvent) (types.Message, error) {
 			Parts:     data.ToolResult.Parts,
 			Error:     data.ToolResult.Error,
 			LatencyMs: data.ToolResult.LatencyMs,
+			Outputs:   data.ToolResult.Outputs,
 		}
 		// A tool message's text lives in the result parts; surface it as the
 		// message content too so GetContent and text-only assertions see it.

@@ -135,6 +135,10 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	if storageErr != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, storageErr
 	}
+	// A mock tool's mock_outputs files are stored here when it runs, and the
+	// output's ID is this store's reference, which reports and the web UI
+	// resolve to show the file.
+	toolRegistry.SetMediaStorage(mediaStorage)
 
 	// Discover and register A2A agent tools (if any A2A agents configured)
 	a2aCleanupFn, a2aErr := startAndRegisterA2AAgents(cfg, toolRegistry)
@@ -606,7 +610,11 @@ func resolveMockFilePaths(tool *tools.ToolDescriptor, configDir string) {
 	if configDir == "" {
 		return
 	}
-	for _, p := range []*string{&tool.MockResultFile, &tool.MockTemplateFile} {
+	paths := []*string{&tool.MockResultFile, &tool.MockTemplateFile}
+	for i := range tool.MockOutputs {
+		paths = append(paths, &tool.MockOutputs[i].File)
+	}
+	for _, p := range paths {
 		if *p != "" && !filepath.IsAbs(*p) {
 			*p = filepath.Join(configDir, *p)
 		}
