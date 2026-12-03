@@ -320,6 +320,9 @@ export interface CostInfo {
   output_cost_usd: number;
   cached_cost_usd?: number;
   total_cost_usd: number;
+  // Billable quantities by unit. cache_write_token is the input written to
+  // the provider's prompt cache, which no headline field counts.
+  quantities?: Record<string, number>;
 }
 
 export interface ToolStats {

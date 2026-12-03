@@ -103,14 +103,16 @@ func (r *JSONResultRepository) convertSummaryToLegacyFormat(summary *results.Res
 		"config_file": summary.ConfigFile,
 		"run_ids":     summary.RunIDs,
 		// Extended fields for richer metadata
-		"total_cost":     summary.TotalCost,
-		"average_cost":   summary.AverageCost,
-		"total_tokens":   summary.TotalTokens,
-		"total_duration": summary.TotalDuration.String(),
-		"scenarios":      summary.Scenarios,
-		"providers":      summary.Providers,
-		"regions":        summary.Regions,
-		"prompt_packs":   summary.PromptPacks,
+		"total_cost":         summary.TotalCost,
+		"average_cost":       summary.AverageCost,
+		"total_tokens":       summary.TotalTokens,
+		"cache_read_tokens":  summary.CacheReadTokens,
+		"cache_write_tokens": summary.CacheWriteTokens,
+		"total_duration":     summary.TotalDuration.String(),
+		"scenarios":          summary.Scenarios,
+		"providers":          summary.Providers,
+		"regions":            summary.Regions,
+		"prompt_packs":       summary.PromptPacks,
 	}
 }
 

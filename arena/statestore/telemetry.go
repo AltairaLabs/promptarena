@@ -2,6 +2,7 @@ package statestore
 
 import (
 	"fmt"
+	"slices"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -64,14 +65,7 @@ func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.
 	for i := range state.Messages {
 		msg := &state.Messages[i]
 		if msg.CostInfo != nil {
-			totalCost.InputTokens += msg.CostInfo.InputTokens
-			totalCost.OutputTokens += msg.CostInfo.OutputTokens
-			totalCost.CachedTokens += msg.CostInfo.CachedTokens
-			totalCost.InputCostUSD += msg.CostInfo.InputCostUSD
-			totalCost.OutputCostUSD += msg.CostInfo.OutputCostUSD
-			totalCost.CachedCostUSD += msg.CostInfo.CachedCostUSD
-			totalCost.TotalCost += msg.CostInfo.TotalCost
-			totalCost.Breakdown = append(totalCost.Breakdown, breakdownItemsForMessage(msg.CostInfo)...)
+			addCostInfo(&totalCost, msg.CostInfo)
 		}
 		foldAncillaryMetaCosts(&totalCost, msg.Meta)
 	}
@@ -112,6 +106,14 @@ func foldAncillaryMetaCosts(total *types.CostInfo, meta map[string]any) {
 // emits its Breakdown line items.
 func foldMetaCost(total *types.CostInfo, entry map[string]any) {
 	c := costInfoFromMeta(entry)
+	addCostInfo(total, &c)
+}
+
+// addCostInfo adds c to total: its headline counts and costs, its billable
+// quantities by unit, and its breakdown line items. The quantities carry what
+// the headlines leave out, cache writes above all (CostInfo.CacheWriteTokens),
+// so a run's total still knows how much of its prompt it wrote to a cache.
+func addCostInfo(total, c *types.CostInfo) {
 	total.InputTokens += c.InputTokens
 	total.OutputTokens += c.OutputTokens
 	total.CachedTokens += c.CachedTokens
@@ -119,7 +121,13 @@ func foldMetaCost(total *types.CostInfo, entry map[string]any) {
 	total.OutputCostUSD += c.OutputCostUSD
 	total.CachedCostUSD += c.CachedCostUSD
 	total.TotalCost += c.TotalCost
-	total.Breakdown = append(total.Breakdown, breakdownItemsForMessage(&c)...)
+	for unit, qty := range c.Quantities {
+		if total.Quantities == nil {
+			total.Quantities = make(map[string]float64, len(c.Quantities))
+		}
+		total.Quantities[unit] += qty
+	}
+	total.Breakdown = append(total.Breakdown, breakdownItemsForMessage(c)...)
 }
 
 // costInfoFromMeta reconstructs a CostInfo from the map[string]any shape
@@ -184,11 +192,15 @@ func metaFloat(v any) float64 {
 }
 
 // breakdownItemsForMessage converts a single message's CostInfo into the line
-// items it represents. Prefers Quantities (the unified path) when populated;
-// otherwise falls back to deriving items from the legacy token fields.
+// items it represents. A priced provider call carries its own Breakdown, each
+// unit at its own price, and that is used as it is. Otherwise Quantities are
+// used when populated, and failing that the legacy token fields.
 func breakdownItemsForMessage(c *types.CostInfo) []types.CostLineItem {
 	if c == nil {
 		return nil
+	}
+	if len(c.Breakdown) > 0 {
+		return slices.Clone(c.Breakdown)
 	}
 	provider := c.ProviderName
 	capability := c.Capability

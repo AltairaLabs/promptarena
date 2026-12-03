@@ -48,6 +48,10 @@ type ResultSummary struct {
 	AverageCost   float64       `json:"average_cost"`
 	TotalCost     float64       `json:"total_cost"`
 	TotalTokens   int           `json:"total_tokens"`
+	// How many of TotalTokens' input tokens were read from, and written to,
+	// the providers' prompt caches.
+	CacheReadTokens  int `json:"cache_read_tokens,omitempty"`
+	CacheWriteTokens int `json:"cache_write_tokens,omitempty"`
 
 	// Execution metadata
 	Timestamp  time.Time `json:"timestamp"`

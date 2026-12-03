@@ -806,14 +806,7 @@ func (de *DuplexConversationExecutor) buildSelfplayTurnMeta(
 	// Capture the persona LLM call's cost+tokens; without this the report hides
 	// ~50% of a selfplay run's spend (the synthetic user side).
 	if cost := textResult.CostInfo; cost.InputTokens > 0 || cost.OutputTokens > 0 || cost.TotalCost > 0 {
-		turnMeta["self_play_cost"] = map[string]any{
-			"input_tokens":    cost.InputTokens,
-			"output_tokens":   cost.OutputTokens,
-			"cached_tokens":   cost.CachedTokens,
-			"input_cost_usd":  cost.InputCostUSD,
-			"output_cost_usd": cost.OutputCostUSD,
-			"total_cost_usd":  cost.TotalCost,
-		}
+		turnMeta[selfPlayCostMetaKey] = addCostToMeta(nil, &cost, "")
 	}
 	return turnMeta
 }

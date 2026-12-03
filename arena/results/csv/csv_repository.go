@@ -13,6 +13,8 @@ import (
 	"strconv"
 	"strings"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/results"
 
@@ -46,6 +48,10 @@ var fixedColumns = []fixedColumn{
 	{"input_tokens", func(r *engine.RunResult) string { return strconv.Itoa(r.Cost.InputTokens) }},
 	{"output_tokens", func(r *engine.RunResult) string { return strconv.Itoa(r.Cost.OutputTokens) }},
 	{"cached_tokens", func(r *engine.RunResult) string { return strconv.Itoa(r.Cost.CachedTokens) }},
+	// input_tokens is the uncached input only. These two complete the prompt:
+	// what was written to the provider's cache, and the whole prompt.
+	{"cache_write_tokens", func(r *engine.RunResult) string { return strconv.Itoa(r.Cost.CacheWriteTokens()) }},
+	{"prompt_tokens", func(r *engine.RunResult) string { return strconv.Itoa(costs.PromptTokens(&r.Cost)) }},
 	{"total_cost_usd", func(r *engine.RunResult) string { return formatFloat(r.Cost.TotalCost) }},
 	{"tool_calls_total", func(r *engine.RunResult) string {
 		if r.ToolStats == nil {

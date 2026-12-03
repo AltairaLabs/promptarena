@@ -1214,3 +1214,14 @@ func TestConversationPanel_LiveReasoning_NilRes(t *testing.T) {
 	panel.ClearLiveReasoning()
 	assert.Equal(t, "No conversation available.", panel.View(), "falls back to placeholder once cleared")
 }
+
+// A message's tokens count the whole prompt it was sent, with the share that
+// went through the provider's prompt cache.
+func TestMessageTokens_CountsCachedPrompt(t *testing.T) {
+	cached := &types.CostInfo{InputTokens: 2, CachedTokens: 547, OutputTokens: 53,
+		Quantities: map[string]float64{"cache_write_token": 116}}
+	assert.Equal(t, "Tokens: 665→53 (718 total); 547 cache read, 116 cache write", messageTokens(cached))
+
+	plain := &types.CostInfo{InputTokens: 144, OutputTokens: 34}
+	assert.Equal(t, "Tokens: 144→34 (178 total)", messageTokens(plain))
+}

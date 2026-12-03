@@ -143,6 +143,8 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 ```json
 {
   "average_cost": 0.01281,
+  "cache_read_tokens": 0,
+  "cache_write_tokens": 0,
   "config_file": "config.arena.yaml",
   "errors": 0,
   "prompt_packs": null,
@@ -171,7 +173,8 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `config_file` | string | Config file of the run. |
 | `run_ids` | array of strings | IDs of the per-run files, each stored as `<run-id>.json`. |
 | `total_cost`, `average_cost` | number | Cost in USD. |
-| `total_tokens` | number | Token total. |
+| `total_tokens` | number | Input plus output tokens. Input counts the whole prompt: uncached input, input read from a provider's prompt cache, and input written to it. |
+| `cache_read_tokens`, `cache_write_tokens` | number | Of that input, the tokens read from and written to providers' prompt caches. |
 | `total_duration` | string | Go duration string. |
 | `scenarios`, `providers`, `regions`, `prompt_packs` | array | Distinct values across the runs. |
 
@@ -230,7 +233,7 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `Labels` | object | Scenario labels. Omitted when empty. |
 | `Params` | object | Run parameters. |
 | `Messages` | array | The conversation. Each entry has `role` (`system`, `user`, `assistant` or `tool`), `content` and `timestamp`. Turn-level assertion results are in `meta.assertions`: an object with `failed`, `passed`, `results[]` and `total`. |
-| `Cost` | object | `input_tokens`, `output_tokens`, `input_cost_usd`, `output_cost_usd`, `total_cost_usd`, `breakdown`. |
+| `Cost` | object | `input_tokens`, `output_tokens`, `cached_tokens`, `input_cost_usd`, `output_cost_usd`, `total_cost_usd`, `quantities`, `breakdown`. `input_tokens` is uncached input only; `cached_tokens` is input read from the provider's prompt cache, and `quantities.cache_write_token` is input written to it. |
 | `ToolStats`, `Violations` | object, array | Tool-call statistics and guardrail violations. |
 | `StartTime`, `EndTime` | string | Run timestamps. |
 | `Duration` | number | Nanoseconds. |
@@ -362,8 +365,8 @@ Persona: attacker
 `csv` writes `results.csv` into the output directory: one row per run, for charting in a spreadsheet, notebook or plotting library.
 
 ```csv
-run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,error,duration_ms,input_tokens,output_tokens,cached_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
-2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,2,189,113,0,0.00302,0,true
+run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
+2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,2,189,113,0,0,189,0.00302,0,true
 ```
 
 ### Columns
@@ -378,7 +381,10 @@ Every row starts with the same fixed columns:
 | `stop_reason` | Why a failed run stopped when it hit a cap, e.g. `max_rounds`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |
-| `input_tokens`, `output_tokens`, `cached_tokens`, `total_cost_usd` | Token and cost totals |
+| `input_tokens` | Uncached input tokens |
+| `cached_tokens`, `cache_write_tokens` | Input tokens read from, and written to, the provider's prompt cache |
+| `prompt_tokens` | The whole prompt: `input_tokens` + `cached_tokens` + `cache_write_tokens` |
+| `output_tokens`, `total_cost_usd` | Output tokens and cost |
 | `tool_calls_total` | Tool calls in the run |
 
 Then dynamic columns, grouped in this order:

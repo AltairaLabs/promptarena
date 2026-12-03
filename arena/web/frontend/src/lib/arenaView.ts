@@ -16,7 +16,7 @@ import type {
   WorkflowGraph,
 } from "@/types";
 import type { MetricSpec } from "@altairalabs/atlas";
-import { formatDuration } from "./utils";
+import { formatDuration, promptTokens } from "./utils";
 
 function endTimeMs(r: RunResult): number {
   const t = Date.parse(r.EndTime);
@@ -345,7 +345,7 @@ function p50(values: number[]): number {
 export function buildMetrics(results: RunResult[], _matrix: TrialMatrix): MetricSpec[] {
   const totalCost = results.reduce((sum, r) => sum + (r.Cost?.total_cost_usd ?? 0), 0);
   const totalTokens = results.reduce(
-    (sum, r) => sum + (r.Cost?.input_tokens ?? 0) + (r.Cost?.output_tokens ?? 0),
+    (sum, r) => sum + promptTokens(r.Cost) + (r.Cost?.output_tokens ?? 0),
     0,
   );
   // RunResult.Duration is nanoseconds on the wire; convert to milliseconds

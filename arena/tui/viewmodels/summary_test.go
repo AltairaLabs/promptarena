@@ -425,3 +425,13 @@ func TestCompactString(t *testing.T) {
 		})
 	}
 }
+
+// The total counts the whole prompt; how much went through the providers'
+// prompt caches follows it, leaving out a zero count.
+func TestGetFormattedTotalTokens_WithCache(t *testing.T) {
+	vm := NewSummaryViewModel(&SummaryData{TotalTokens: 1359, CacheReadTokens: 547, CacheWriteTokens: 663})
+	assert.Equal(t, "1,359 (547 cache read, 663 cache write)", vm.GetFormattedTotalTokens())
+
+	vm = NewSummaryViewModel(&SummaryData{TotalTokens: 641, CacheWriteTokens: 547})
+	assert.Equal(t, "641 (547 cache write)", vm.GetFormattedTotalTokens())
+}

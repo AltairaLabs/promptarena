@@ -11,6 +11,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/costs"
+
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
@@ -240,7 +242,7 @@ func (r *MarkdownResultRepository) calculateSummary(runResults []engine.RunResul
 
 		// Accumulate costs and tokens
 		summary.TotalCost += result.Cost.TotalCost
-		summary.TotalTokens += result.Cost.InputTokens + result.Cost.OutputTokens
+		summary.TotalTokens += costs.PromptTokens(&result.Cost) + result.Cost.OutputTokens
 		summary.Duration += result.Duration
 
 		// Calculate media statistics
