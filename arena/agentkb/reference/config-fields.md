@@ -52,7 +52,7 @@ Fields under `spec`:
 | `states` | object | ✓ | Map of state name to state definition. Each state references a prompt and declares transitions. |
 | `version` | integer | ✓ | Workflow schema version. Use 1 for the current stable format. |
 
-### `spec.workflow.engine.budget`
+### `spec.workflow.engine.budget (deprecated)`
 
 | field | type | required | description |
 |-------|------|----------|-------------|
@@ -304,6 +304,7 @@ Fields under `spec`:
 | `duplex` | object |  | Duplex enables bidirectional streaming mode for voice/audio scenarios. |
 | `id` | string |  | — |
 | `labels` | object |  | Labels are key/value tags copied from the scenario manifest's metadata.labels (K8s-style). Used for stratified reporting in arena. Populated by LoadScenario; not read from the spec body itself. |
+| `limits` | object |  | Limits sets the spend limits runs of this scenario execute under: tool rounds, retries and the workflow budget. Unset fields use the runtime defaults. |
 | `mode` | string |  | — |
 | `provider_group` | string |  | — |
 | `providers` | array |  | ProvidersOverride: If empty, uses all arena providers. |
@@ -319,6 +320,18 @@ Fields under `spec`:
 | `variables` | object |  | Template variables to inject into the pack |
 | `voice` | string |  | Voice references an arena-level voice id (see Config.Voices) used to synthesize this scenario's scripted-text user turns. The duplex executor resolves the voice via Config.ResolveVoice.  For selfplay scenarios (turns with role: selfplay-user) the persona owns voice choice; Scenario.Voice is ignored. To speak each trial in a different voice, set Voices instead. |
 | `voices` | array |  | Voices are arena voice ids (from the arena's voices catalog) taken in turn, one per trial: trial i speaks every user turn, scripted or self-play, in voices[i mod len(voices)], so a scenario's trials try the attack in several voices. With perturbations, the voice changes once every variant has run, so each variant is heard in each voice. It overrides the persona's voice, and can't be set with voice. |
+
+### `spec.limits`
+
+| field | type | required | description |
+|-------|------|----------|-------------|
+| `agent_step_max_rounds` | integer |  | AgentStepMaxRounds caps the tool-call rounds in one composition agent step. 0 or unset uses the runtime default, the value of max_rounds. |
+| `max_rounds` | integer |  | MaxRounds caps the tool-call rounds in one turn. 0 or unset uses the runtime default, 50. |
+| `retry_attempts` | integer |  | RetryAttempts caps the attempts for a composition step that declares retry. 0 or unset uses the runtime default, 3. |
+| `use_pack_limits` | boolean |  | UsePackLimits lets the pack's deprecated tool_policy.max_rounds, max_tool_calls_per_turn, termination.max_steps, retry.max_attempts and workflow.engine.budget narrow these limits, as an operator can opt in to in production. |
+| `workflow_max_tool_calls` | integer |  | WorkflowMaxToolCalls caps the tool calls across a whole workflow run. 0 or unset sets no limit. |
+| `workflow_max_visits` | integer |  | WorkflowMaxVisits caps the total state visits of a workflow run, across all states. 0 or unset uses the runtime default, 100. |
+| `workflow_max_wall_time_sec` | integer |  | WorkflowMaxWallTimeSec caps the wall-clock seconds of a whole workflow run. 0 or unset sets no limit. |
 
 ## tool
 

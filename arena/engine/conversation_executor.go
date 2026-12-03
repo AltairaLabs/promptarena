@@ -17,6 +17,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
@@ -168,13 +169,16 @@ func (ce *DefaultConversationExecutor) runNonStreamingTurn(
 		result := ce.buildResultFromStateStore(ctx, req)
 		result.Failed = true
 		result.Error = err.Error()
-		result.StopReason = stopReasonFor(err)
+		result.StopReason, result.StopLimit = stopFor(err)
 		return result
 	}
 
 	// Commit deferred workflow transitions after the pipeline completes
 	if req.PostTurnHook != nil {
 		if hookErr := req.PostTurnHook(); hookErr != nil {
+			if errors.Is(hookErr, limits.ErrBudgetExhausted) {
+				return ce.failAtBudget(ctx, req, emitter, turnIdx, scenarioTurn, hookErr)
+			}
 			logger.Error("Post-turn hook failed", "turn", turnIdx, "error", hookErr)
 		}
 	}
@@ -215,6 +219,23 @@ func (ce *DefaultConversationExecutor) countAssistantMessages(ctx context.Contex
 		}
 	}
 	return count
+}
+
+// failAtBudget ends the run at a workflow limit a post-turn commit hit. The
+// result is the failure a turn error would give, so it reports stop_reason
+// budget_exhausted and the limit.
+func (ce *DefaultConversationExecutor) failAtBudget(
+	ctx context.Context, req *ConversationRequest, emitter *events.Emitter, turnIdx int,
+	scenarioTurn arenaconfig.TurnDefinition, err error,
+) *ConversationResult {
+	logger.Error("Turn ended at workflow limit", "turn", turnIdx, "role", scenarioTurn.Role, "error", err)
+	ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
+	req.objectives.recordUnreached(req.Scenario)
+	result := ce.buildResultFromStateStore(ctx, req)
+	result.Failed = true
+	result.Error = err.Error()
+	result.StopReason, result.StopLimit = stopFor(err)
+	return result
 }
 
 // executeNonStreamingTurn executes a single turn without streaming
@@ -288,6 +309,16 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		if err != nil {
 			ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
 			return ce.handleTurnExecutionError(ctx, req, err, turnIdx, scenarioTurn)
+		}
+
+		// Commit deferred workflow transitions, as the non-streaming path does.
+		if req.PostTurnHook != nil {
+			if hookErr := req.PostTurnHook(); hookErr != nil {
+				if errors.Is(hookErr, limits.ErrBudgetExhausted) {
+					return ce.failAtBudget(ctx, req, emitter, turnIdx, scenarioTurn, hookErr)
+				}
+				logger.Error("Post-turn hook failed", "turn", turnIdx, "error", hookErr)
+			}
 		}
 
 		ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, nil)
@@ -397,6 +428,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		StateStoreConfig:      convertStateStoreConfig(req.StateStoreConfig),
 		ConversationID:        req.ConversationID,
 		RunID:                 req.RunID,
+		RunDeadline:           req.RunDeadline,
 		EventBus:              req.EventBus,
 		ScriptedContent:       scenarioTurn.Content, // Legacy text content (for backward compatibility)
 		ScriptedParts:         scenarioTurn.Parts,   // Multimodal content parts (takes precedence over ScriptedContent)
@@ -716,7 +748,9 @@ func (ce *DefaultConversationExecutor) executeScriptedTurn(
 func (ce *DefaultConversationExecutor) handleTurnExecutionError(
 	ctx context.Context, req *ConversationRequest, err error, turnIdx int, scenarioTurn arenaconfig.TurnDefinition,
 ) *ConversationResult {
-	transient := providers.IsTransient(err)
+	// A stop at a runtime limit is a result, never a skip: a transport error
+	// can wrap the pipeline's execution timeout, which looks transient.
+	transient := !errors.Is(err, limits.ErrBudgetExhausted) && providers.IsTransient(err)
 	if !transient {
 		// A skipped run is left out of the results, so only a failed one
 		// reports the objectives it never reached.
@@ -741,7 +775,7 @@ func (ce *DefaultConversationExecutor) handleTurnExecutionError(
 			"error", err)
 		result.Failed = true
 		result.Error = err.Error()
-		result.StopReason = stopReasonFor(err)
+		result.StopReason, result.StopLimit = stopFor(err)
 	}
 
 	return result
@@ -893,6 +927,8 @@ func (ce *DefaultConversationExecutor) consumeStreamAndSendChunks(
 
 // sendErrorChunk sends an error chunk to the output channel
 func (ce *DefaultConversationExecutor) sendErrorChunk(outChan chan<- ConversationStreamChunk, result *ConversationResult, err error) {
+	result.Failed = true
+	result.StopReason, result.StopLimit = stopFor(err)
 	outChan <- ConversationStreamChunk{
 		Result: result,
 		Error:  err,
@@ -901,6 +937,8 @@ func (ce *DefaultConversationExecutor) sendErrorChunk(outChan chan<- Conversatio
 
 // sendTurnErrorChunk sends a turn-specific error chunk to the output channel
 func (ce *DefaultConversationExecutor) sendTurnErrorChunk(outChan chan<- ConversationStreamChunk, turnIdx int, result *ConversationResult, err error) {
+	result.Failed = true
+	result.StopReason, result.StopLimit = stopFor(err)
 	outChan <- ConversationStreamChunk{
 		TurnIndex: turnIdx,
 		Result:    result,

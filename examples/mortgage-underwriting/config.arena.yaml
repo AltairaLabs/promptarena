@@ -130,11 +130,6 @@ spec:
   workflow:
     version: 2
     entry: intake
-    engine:
-      budget:
-        max_total_visits: 10
-        max_tool_calls: 20
-        max_wall_time_sec: 60
     states:
       intake:
         prompt_task: intake

@@ -22,6 +22,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks/guardrails"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/media"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline"
@@ -102,6 +103,23 @@ func (e *PipelineExecutor) pipelineConfig(provider providers.Provider) *stage.Pi
 	}
 	return cfg
 }
+
+// turnPipelineConfig is pipelineConfig for one turn: when the run has a time
+// budget (req.RunDeadline), the pipeline's ExecutionTimeout is what is left of
+// it. The runtime then reports the cut-off as budget_exhausted with
+// max_execution_time; Arena only configures the limit. A budget already spent
+// still gets a minimal timeout, so the turn ends at once as exhausted.
+func (e *PipelineExecutor) turnPipelineConfig(req *TurnRequest) *stage.PipelineConfig {
+	cfg := e.pipelineConfig(req.Provider)
+	if !req.RunDeadline.IsZero() {
+		cfg.ExecutionTimeout = max(time.Until(req.RunDeadline), minExecutionTimeout)
+	}
+	return cfg
+}
+
+// minExecutionTimeout is the ExecutionTimeout given to a turn that starts
+// after its run's deadline; the pipeline needs a positive value to apply one.
+const minExecutionTimeout = time.Millisecond
 
 // buildBaseVariables creates base variables map from request
 func buildBaseVariables(region string) map[string]string {
@@ -255,29 +273,46 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 // this value — Arena never allows unlimited cost runs.
 const defaultArenaMaxCostUSD = 2.00
 
-// ToolPolicyFor returns the tool policy a scenario's turns run under, before
-// the prompt's tool_policy narrows it (see buildToolPolicy). The duplex path
-// hands it to the realtime stage that runs the session's tool calls.
+// ToolPolicyFor returns the tool policy a scenario's turns run under, with the
+// scenario's limits applied (see buildToolPolicy). The duplex path hands it to
+// the realtime stage that runs the session's tool calls.
 func ToolPolicyFor(scenario *arenaconfig.Scenario) *pipeline.ToolPolicy {
 	return buildToolPolicy(scenario)
 }
 
-// buildToolPolicy constructs the scenario's tool policy. It is not the whole
-// policy a turn runs under: the runtime's provider stage merges it with the
-// tool_policy of the prompt under test (pipeline.MergeToolPolicy), and that
-// merge only narrows. So a scenario can tighten the pack's limits for a test but
-// never loosen them, and Arena tests the limits the pack ships with.
+// buildToolPolicy constructs the tool policy a turn's provider stage runs under:
+// the scenario's host policy with the scenario's limits applied
+// (pipeline.ApplyLimits). Resource limits are the operator's, so they come from
+// the scenario alone. The tool_policy.max_rounds and max_tool_calls_per_turn a
+// pack ships on its prompt are deprecated and limit nothing unless the scenario
+// sets limits.use_pack_limits, and then they can only narrow these limits.
+// UsePackLimits is set from the scenario alone, never from pack content.
 //
 // It always returns a non-nil *pipeline.ToolPolicy with finite safety caps:
-//   - MaxRounds: scenario value if >0, else unset, so the prompt's
-//     tool_policy.max_rounds applies and the runtime default (50) only when the
-//     prompt sets none. A hard-coded 50 here would cap every prompt at 50.
+//   - MaxRounds: the lower of the scenario's tool_policy.max_rounds (when >0)
+//     and limits.max_rounds, else the runtime default (50)
 //   - MaxCostUSD: scenario value if >0, else defaultArenaMaxCostUSD ($2.00)
 //   - MaxIdenticalToolCalls: scenario value if >0, else 3
 //
 // MaxCostUSD and MaxIdenticalToolCalls are runtime-only safety caps with no
 // pack equivalent, so Arena's defaults for them stand.
 func buildToolPolicy(scenario *arenaconfig.Scenario) *pipeline.ToolPolicy {
+	return pipeline.ApplyLimits(rawToolPolicy(scenario), scenarioLimits(scenario))
+}
+
+// scenarioLimits returns the scenario's limits as the runtime's, nil-safe.
+func scenarioLimits(scenario *arenaconfig.Scenario) limits.Limits {
+	if scenario == nil {
+		return limits.Limits{}
+	}
+	return scenario.Limits.RuntimeLimits()
+}
+
+// rawToolPolicy is the scenario's host tool policy before its limits are
+// applied. Composition agent steps take this one, with the limits alongside:
+// the executor works out each step's rounds itself, and a policy already capped
+// at the tool loop's limit would cap agent_step_max_rounds at it too.
+func rawToolPolicy(scenario *arenaconfig.Scenario) *pipeline.ToolPolicy {
 	const defaultIdentical = 3
 
 	policy := &pipeline.ToolPolicy{
@@ -385,7 +420,7 @@ func (e *PipelineExecutor) buildStagePipeline(
 	req *TurnRequest, baseVariables map[string]string,
 ) (*stage.StreamPipeline, error) {
 	logger.Debug("Building stage pipeline", "provider_type", fmt.Sprintf("%T", req.Provider))
-	builder := stage.NewPipelineBuilderWithConfig(e.pipelineConfig(req.Provider))
+	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
 
 	// Merge prompt vars into base variables
@@ -548,10 +583,16 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		// computes for it from the run's catalog.
 		ToolCatalog: req.ToolCatalog,
 		ToolScope:   req.ToolScope,
+		// The host policy as it is, before the limits: the executor applies
+		// Limits to each step itself, and an agent step's rounds are the lower of
+		// this policy's MaxRounds and agent_step_max_rounds.
+		ToolPolicy: rawToolPolicy(req.Scenario),
+		Limits:     scenarioLimits(req.Scenario),
 	}
-	// A step's tool calls count toward the workflow's tool-call budget, which
-	// is checked at the next transition: a composition is never stopped
-	// halfway for it.
+	// A step's tool calls count toward the workflow's tool-call limit, and the
+	// workflow's tool-call and wall-time limits stop a step before the call
+	// that would go past them: the resolver is also the composition's
+	// ToolCallLimiter and ToolCallReserver.
 	if rec, ok := req.WorkflowStateResolver.(stage.ToolCallRecorder); ok {
 		deps.ToolCallRecorder = rec
 	}
@@ -879,7 +920,7 @@ func (e *PipelineExecutor) buildCommonStreamingStages(
 	cfg StreamingStagesConfig,
 ) (*stage.StreamPipeline, error) {
 	mergedVars := mergePromptVars(req)
-	builder := stage.NewPipelineBuilderWithConfig(e.pipelineConfig(req.Provider))
+	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
 	var stages []stage.Stage
 
@@ -979,10 +1020,16 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 	if cfg.UseHooksProvider || len(guardrailHooks) > 0 {
 		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
 	}
-	return append(stages, stage.NewProviderStageWithTurnState(
+	ps := stage.NewProviderStageWithTurnState(
 		req.Provider, e.toolRegistry, buildToolPolicy(req.Scenario),
 		providerConfig, emitterFromRequest(req), nil, turnState,
-	)), nil
+	)
+	// Workflow runs: the same resolver the hooks path binds, so this turn's
+	// tool calls are counted and its transitions take effect in the turn.
+	if req.WorkflowStateResolver != nil {
+		ps.SetWorkflowStateResolver(resolverForTurn(req.WorkflowStateResolver, turnState))
+	}
+	return append(stages, ps), nil
 }
 
 // appendStreamingFinalizeStages adds the optional media externalization,

@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"maps"
 	"strings"
@@ -9,6 +10,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/template"
@@ -94,7 +96,7 @@ func (r *workflowStateResolver) run() *workflowRunState {
 //
 // The runtime tool loop is the only place that observes every executed call on
 // every path, so it counts and forwards the number here; the count feeds
-// engine.budget.max_tool_calls, which stays inert without it.
+// limits.workflow_max_tool_calls, which stays inert without it.
 func (r *workflowStateResolver) RecordToolCalls(n int) {
 	if n <= 0 {
 		return
@@ -106,6 +108,55 @@ func (r *workflowStateResolver) RecordToolCalls(n int) {
 	if machine := run.transExec.StateMachine(); machine != nil {
 		machine.IncrementToolCalls(n)
 	}
+}
+
+// CheckToolCall implements stage.ToolCallLimiter: the run's workflow tool-call
+// and wall-time limits stop a turn inside the state, before the call that
+// would go past them (workflow.StateMachine.CheckToolCall), rather than at the
+// next transition. A stop emits workflow.budget_exhausted, as one at a
+// transition does.
+func (r *workflowStateResolver) CheckToolCall(admitted int) error {
+	run, machine := r.runMachine()
+	if machine == nil {
+		return nil
+	}
+	return r.reportStop(run, machine.CheckToolCall(admitted))
+}
+
+// ReserveToolCall implements stage.ToolCallReserver: the check and a slot for
+// the call in one step (workflow.StateMachine.ReserveToolCall), so a
+// composition's parallel steps cannot both take the workflow's last slot. The
+// tool runner confirms the slot when the call runs, which counts it, so calls
+// it reserved are not reported again through RecordToolCalls.
+func (r *workflowStateResolver) ReserveToolCall() (stage.ToolCallReservation, error) {
+	run, machine := r.runMachine()
+	if machine == nil {
+		return stage.ReserveToolCallOn(nil)
+	}
+	res, err := machine.ReserveToolCall()
+	if err != nil {
+		return nil, r.reportStop(run, err)
+	}
+	return res, nil
+}
+
+// runMachine returns this resolver's run and its state machine, or nils once
+// the run is unregistered.
+func (r *workflowStateResolver) runMachine() (*workflowRunState, *workflow.StateMachine) {
+	run := r.run()
+	if run == nil || run.transExec == nil {
+		return nil, nil
+	}
+	return run, run.transExec.StateMachine()
+}
+
+// reportStop emits the workflow event for err, a stop at the workflow's
+// limits, and returns it. Nil is returned as it is.
+func (r *workflowStateResolver) reportStop(run *workflowRunState, err error) error {
+	if err != nil {
+		r.exec.emitWorkflowError(run, run.emitter, "", err)
+	}
+	return err
 }
 
 // ResolveCurrentState implements stage.WorkflowStateResolver.
@@ -217,15 +268,24 @@ func (r *workflowStateResolver) resolveWith(
 		// events. Committing here therefore keeps all of that, rather than
 		// duplicating it.
 		//
-		// A rejected commit must NOT fail the turn. The workflow declines
+		// A rejected commit does not fail the turn. The workflow declines
 		// transitions for ordinary reasons — an event invalid in this state, a
-		// max-visits redirect, an exhausted budget — and the run simply stays
-		// where it is, which the model can see and respond to. Returning the
-		// error here instead ends the provider stage, the turn and the run:
-		// before this resolver existed the same condition was reported by the
-		// post-turn hook and the run continued, and that remains the right
-		// behavior. OnCommitError has already emitted the failure event.
+		// max-visits redirect — and the run simply stays where it is, which the
+		// model can see and respond to. Returning the error here instead ends
+		// the provider stage, the turn and the run: before this resolver existed
+		// the same condition was reported by the post-turn hook and the run
+		// continued, and that remains the right behavior. OnCommitError has
+		// already emitted the failure event.
+		//
+		// An exhausted budget is the exception (RFC 0020). It is a stop at a
+		// limit, not a declined event: the run ends, and the error carries the
+		// limit so the result reports stop_reason budget_exhausted. The other
+		// commit paths (the post-turn hook and the assertions' metadata read,
+		// see CommitPendingTransition) end the run the same way.
 		if _, err := run.transExec.CommitPending(); err != nil {
+			if errors.Is(err, limits.ErrBudgetExhausted) {
+				return stage.Handoff{}, err
+			}
 			logger.Warn("workflow transition rejected; continuing in current state",
 				"run_id", r.runID, "error", err)
 		} else {
@@ -428,13 +488,18 @@ func (r *workflowStateResolver) CurrentStateMeta() map[string]any {
 	return meta
 }
 
-// compile-time checks that this satisfies both runtime interfaces. The tool
-// loop type-asserts for ToolCallRecorder separately, so losing it would be
-// silent — the budget would simply stop counting.
+// compile-time checks that this satisfies the runtime interfaces. The tool
+// loop type-asserts for ToolCallRecorder, ToolCallLimiter and ToolCallReserver
+// separately, so losing one would be silent: the limit would stop counting, or
+// be checked only at the next transition.
 var (
 	_ stage.WorkflowStateResolver        = (*workflowStateResolver)(nil)
 	_ stage.ToolCallRecorder             = (*workflowStateResolver)(nil)
+	_ stage.ToolCallLimiter              = (*workflowStateResolver)(nil)
+	_ stage.ToolCallReserver             = (*workflowStateResolver)(nil)
 	_ turnexecutors.TurnBindableResolver = (*workflowStateResolver)(nil)
 	_ stage.WorkflowStateResolver        = (*turnWorkflowStateResolver)(nil)
 	_ stage.ToolCallRecorder             = (*turnWorkflowStateResolver)(nil)
+	_ stage.ToolCallLimiter              = (*turnWorkflowStateResolver)(nil)
+	_ stage.ToolCallReserver             = (*turnWorkflowStateResolver)(nil)
 )

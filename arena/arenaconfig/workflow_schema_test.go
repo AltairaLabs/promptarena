@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -96,6 +97,19 @@ spec:
 
 func workflowSchemaDoc(control, termination string) []byte {
 	return []byte(fmt.Sprintf(workflowSchemaArena, control, termination))
+}
+
+// An agent step needs no termination (RFC 0020): omitted, or '{}', the loop
+// ends when the model answers without tool calls and the runtime bounds it.
+func TestArenaSchema_AgentStepTerminationIsOptional(t *testing.T) {
+	t.Setenv("PROMPTKIT_SCHEMA_SOURCE", "local")
+
+	withoutTermination := strings.Replace(string(workflowSchemaDoc("agent", "x")),
+		"          termination:\n            x\n", "", 1)
+	require.NotContains(t, withoutTermination, "termination:", "the fixture must really drop the key")
+
+	assert.NoError(t, configschema.Check(config.ConfigTypeArena, []byte(withoutTermination)))
+	assert.NoError(t, configschema.Check(config.ConfigTypeArena, workflowSchemaDoc("agent", "{}")))
 }
 
 func TestArenaSchema_AcceptsWorkflowAndCompositions(t *testing.T) {

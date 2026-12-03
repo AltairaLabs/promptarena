@@ -7,6 +7,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/selfplay"
 	arenastages "github.com/AltairaLabs/promptarena/v2/arena/stages"
+	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/audio"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
@@ -379,10 +380,7 @@ func (de *DuplexConversationExecutor) buildVADComposedPipeline(
 		stage.NewVariableProviderStageWithVarsAndTurnState(mergedVars, nil, turnState),
 		stage.NewPromptAssemblyStageWithTurnState(de.promptRegistry, taskType, mergedVars, turnState),
 		stage.NewTemplateStageWithTurnState(nil, turnState),
-		stage.NewProviderStageWithTurnState(
-			req.Provider, de.toolRegistry, nil, &stage.ProviderConfig{Streaming: true, Toolset: req.Toolset},
-			emitter, nil, turnState,
-		),
+		de.interactiveProviderStage(req, emitter, turnState),
 	}
 
 	// 5. Persist + broadcast BEFORE TTS. The save stage collects Message
@@ -420,6 +418,18 @@ func (de *DuplexConversationExecutor) buildVADComposedPipeline(
 	)
 
 	return builder.WithEventEmitter(emitter).Chain(stages...).Build()
+}
+
+// interactiveProviderStage is the interactive pipeline's text provider with its
+// tool loop. It runs under the scenario's tool policy with the scenario's limits
+// applied, as every other provider stage does.
+func (de *DuplexConversationExecutor) interactiveProviderStage(
+	req *ConversationRequest, emitter *events.Emitter, turnState *stage.TurnState,
+) stage.Stage {
+	return stage.NewProviderStageWithTurnState(
+		req.Provider, de.toolRegistry, turnexecutors.ToolPolicyFor(req.Scenario),
+		&stage.ProviderConfig{Streaming: true, Toolset: req.Toolset}, emitter, nil, turnState,
+	)
 }
 
 // buildInteractiveVADConfig returns the AudioTurnStage config for the interactive

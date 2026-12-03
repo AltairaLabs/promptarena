@@ -2,8 +2,10 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"errors"
 	"fmt"
+	"io"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -13,16 +15,51 @@ import (
 	arenaassertions "github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
-func TestStopReasonFor(t *testing.T) {
-	wrapped := fmt.Errorf("pipeline execution failed: %w", &stage.MaxRoundsError{Rounds: 2})
-	assert.Equal(t, StopReasonMaxRounds, stopReasonFor(wrapped))
-	assert.Empty(t, stopReasonFor(errors.New("validation failed")))
-	assert.Empty(t, stopReasonFor(nil))
+func TestStopFor(t *testing.T) {
+	tests := []struct {
+		name       string
+		err        error
+		wantReason string
+		wantLimit  string
+	}{
+		{"max rounds", fmt.Errorf("pipeline execution failed: %w", &stage.MaxRoundsError{Rounds: 2}), "budget_exhausted", "max_rounds"},
+		{"workflow visits", fmt.Errorf("workflow: %w", &workflow.BudgetExhaustedError{Limit: workflow.BudgetLimitTotalVisits, Current: 5, Max: 5}), "budget_exhausted", "max_total_visits"},
+		{"cost cap", fmt.Errorf("provider stage: %w", &limits.CostBudgetError{Spent: 2, Max: 1}), "budget_exhausted", "max_cost_usd"},
+		{"pipeline execution timeout", fmt.Errorf("pipeline execution failed: %w", stage.ErrExecutionTimeout), "budget_exhausted", "max_execution_time"},
+		{"caller deadline", context.DeadlineExceeded, "", ""},
+		{"context canceled", context.Canceled, "", ""},
+		{"eof", io.EOF, "", ""},
+		{"nil", nil, "", ""},
+	}
+	for _, tt := range tests {
+		t.Run(tt.name, func(t *testing.T) {
+			reason, limit := stopFor(tt.err)
+			assert.Equal(t, tt.wantReason, reason)
+			assert.Equal(t, tt.wantLimit, limit)
+		})
+	}
+}
+
+func TestRunResult_StopLimitJSONRoundTrip(t *testing.T) {
+	data, err := json.Marshal(RunResult{RunID: "r", StopReason: "budget_exhausted", StopLimit: "max_rounds"})
+	require.NoError(t, err)
+	assert.Contains(t, string(data), `"StopLimit":"max_rounds"`)
+
+	var back RunResult
+	require.NoError(t, json.Unmarshal(data, &back))
+	assert.Equal(t, "budget_exhausted", back.StopReason)
+	assert.Equal(t, "max_rounds", back.StopLimit)
+
+	turn, err := json.Marshal(ConversationResult{StopReason: "budget_exhausted", StopLimit: "max_rounds"})
+	require.NoError(t, err)
+	assert.Contains(t, string(turn), `"stop_limit":"max_rounds"`)
 }
 
 func TestConversationExecutor_HandleTurnExecutionError_MaxRoundsSetsStopReason(t *testing.T) {
@@ -33,7 +70,8 @@ func TestConversationExecutor_HandleTurnExecutionError_MaxRoundsSetsStopReason(t
 	result := ce.handleTurnExecutionError(context.Background(), &req, err, 0, arenaconfig.TurnDefinition{Role: "user"})
 
 	require.True(t, result.Failed)
-	assert.Equal(t, StopReasonMaxRounds, result.StopReason)
+	assert.Equal(t, StopReasonBudgetExhausted, result.StopReason)
+	assert.Equal(t, "max_rounds", result.StopLimit)
 }
 
 // TestExecuteConversation_MaxRoundsStillEvaluatesConversationAssertions guards
@@ -77,7 +115,8 @@ func TestExecuteConversation_MaxRoundsStillEvaluatesConversationAssertions(t *te
 	result := executor.ExecuteConversation(context.Background(), req)
 
 	require.True(t, result.Failed)
-	assert.Equal(t, StopReasonMaxRounds, result.StopReason)
+	assert.Equal(t, StopReasonBudgetExhausted, result.StopReason)
+	assert.Equal(t, "max_rounds", result.StopLimit)
 	assert.Len(t, result.ConversationAssertionResults, 1, "conversation assertions must still be evaluated")
 }
 
@@ -100,4 +139,5 @@ func TestExecuteConversation_OtherErrorLeavesStopReasonEmpty(t *testing.T) {
 
 	require.True(t, result.Failed)
 	assert.Empty(t, result.StopReason)
+	assert.Empty(t, result.StopLimit)
 }

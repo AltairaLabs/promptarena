@@ -122,7 +122,7 @@ stateDiagram-v2
   closed --> [*]
 ```
 
-A workflow requires `version`, `entry` and `states`. `entry` names the starting state. `engine` is optional and holds runtime settings such as a `budget`.
+A workflow requires `version`, `entry` and `states`. `entry` names the starting state. `engine` is optional and holds runtime settings. Its `budget` is deprecated: workflow limits are set by the host that runs the pack, and `packc` warns about it.
 
 A state usually sets `prompt_task`, which names a key in `prompts`. The schema defines these state fields:
 

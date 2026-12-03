@@ -220,11 +220,13 @@ func (de *DuplexConversationExecutor) executeDuplexPipeline(
 	err = de.processDuplexTurns(ctx, req, baseDir, inputChan, outputChan, emitter)
 	isExpectedErr := isExpectedDuplexError(err)
 	if err != nil && !isExpectedErr {
-		return &ConversationResult{
+		res := &ConversationResult{
 			Failed: true,
 			Error:  fmt.Sprintf("duplex conversation failed: %v", err),
 			Err:    err,
 		}
+		res.StopReason, res.StopLimit = stopFor(err)
+		return res
 	}
 
 	// Build result from state store
@@ -256,7 +258,8 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 ) (*stage.StreamPipeline, error) {
 	// Create pipeline with no ExecutionTimeout - duplex conversations use the parent context's
 	// timeout (configured via scenario.duplex.timeout, default 10 minutes) for overall timing.
-	// The default 30-second ExecutionTimeout would prematurely cancel multi-turn conversations.
+	// The runtime also disables ExecutionTimeout for duplex pipelines, so run_timeout is not
+	// reported as max_execution_time here.
 	// Pipeline IdleTimeout defaults to 30s — far too short for duplex
 	// scenarios where a single LLM-as-user / TTS / Gemini-response cycle
 	// can quietly take longer than 30s. Drive it from the scenario's

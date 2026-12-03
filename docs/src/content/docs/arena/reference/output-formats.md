@@ -239,9 +239,26 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `Duration` | number | Nanoseconds. |
 | `Error` | string | Error message. Empty string when none. |
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
-| `StopReason` | string | Reason a run stopped at a cap, such as `max_rounds`. |
+| `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit; empty otherwise. |
+| `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec`, `max_execution_time` or `max_cost_usd`. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
+
+### Stop limits
+
+`StopLimit` (CSV `stop_limit`) names the limit by the runtime's own label, which is not always the config key that sets it:
+
+| `StopLimit` | Set by |
+|---|---|
+| `max_rounds` | `limits.max_rounds`, or the scenario's `tool_policy.max_rounds` (the lower applies) |
+| `agent_step_max_rounds` | `limits.agent_step_max_rounds` |
+| `max_total_visits` | `limits.workflow_max_visits` |
+| `max_tool_calls` | `limits.workflow_max_tool_calls` |
+| `max_wall_time_sec` | `limits.workflow_max_wall_time_sec` |
+| `max_cost_usd` | the scenario's `tool_policy.max_cost_usd` |
+| `max_execution_time` | `defaults.run_timeout`, for text and streaming scenarios |
+
+A text or streaming run that is still inside a turn when `defaults.run_timeout` ends stops with `budget_exhausted` and `max_execution_time`. The `Error` field starts `run timed out after`. A run that ends between turns, while a simulated user or an eval is running, has the same `Error` but an empty `StopReason`. So does a duplex (voice) run: the runtime applies no execution time limit to duplex turns, so the run's `defaults.run_timeout` (or the scenario's `duplex.timeout`) cancels the run instead.
 
 ## Interactive Web UI
 
@@ -365,8 +382,8 @@ Persona: attacker
 `csv` writes `results.csv` into the output directory: one row per run, for charting in a spreadsheet, notebook or plotting library.
 
 ```csv
-run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
-2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,2,189,113,0,0,189,0.00302,0,true
+run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,stop_limit,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
+2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,,2,189,113,0,0,189,0.00302,0,true
 ```
 
 ### Columns
@@ -378,7 +395,8 @@ Every row starts with the same fixed columns:
 | `run_id`, `scenario_id`, `provider_id`, `region` | Which run this is |
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run was skipped (e.g. a transient provider error) rather than failed |
-| `stop_reason` | Why a failed run stopped when it hit a cap, e.g. `max_rounds`; empty otherwise |
+| `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
+| `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |
 | `input_tokens` | Uncached input tokens |

@@ -578,6 +578,7 @@ func convertToEngineRunResult(sr *statestore.RunResult) engine.RunResult {
 		Skipped:      sr.Skipped,
 		SkipReason:   sr.SkipReason,
 		StopReason:   sr.StopReason,
+		StopLimit:    sr.StopLimit,
 		SelfPlay:     sr.SelfPlay,
 		PersonaID:    sr.PersonaID,
 		UserFeedback: sr.UserFeedback,

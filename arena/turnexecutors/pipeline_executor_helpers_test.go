@@ -15,6 +15,7 @@ import (
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
@@ -193,8 +194,8 @@ func TestBuildToolPolicy(t *testing.T) {
 		if got == nil {
 			t.Fatal("buildToolPolicy(nil) returned nil, want non-nil policy with defaults")
 		}
-		if got.MaxRounds != 0 {
-			t.Errorf("MaxRounds = %d, want 0 (unset, so the prompt's max_rounds applies)", got.MaxRounds)
+		if got.MaxRounds != limits.DefaultMaxRounds {
+			t.Errorf("MaxRounds = %d, want %d (unset: the runtime default)", got.MaxRounds, limits.DefaultMaxRounds)
 		}
 		if got.MaxCostUSD != defaultArenaMaxCostUSD {
 			t.Errorf("MaxCostUSD = %f, want %f (default)", got.MaxCostUSD, defaultArenaMaxCostUSD)
@@ -209,8 +210,8 @@ func TestBuildToolPolicy(t *testing.T) {
 		if got == nil {
 			t.Fatal("buildToolPolicy() returned nil, want non-nil policy with defaults")
 		}
-		if got.MaxRounds != 0 {
-			t.Errorf("MaxRounds = %d, want 0 (unset, so the prompt's max_rounds applies)", got.MaxRounds)
+		if got.MaxRounds != limits.DefaultMaxRounds {
+			t.Errorf("MaxRounds = %d, want %d (unset: the runtime default)", got.MaxRounds, limits.DefaultMaxRounds)
 		}
 		if got.MaxCostUSD != defaultArenaMaxCostUSD {
 			t.Errorf("MaxCostUSD = %f, want %f (default)", got.MaxCostUSD, defaultArenaMaxCostUSD)

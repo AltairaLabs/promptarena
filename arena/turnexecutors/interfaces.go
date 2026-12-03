@@ -20,6 +20,7 @@ package turnexecutors
 
 import (
 	"context"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -80,6 +81,13 @@ type TurnRequest struct {
 	TaskType       string
 	Region         string
 	PromptVars     map[string]string // Variable overrides from arena.yaml prompt_configs[].vars
+
+	// RunDeadline is when the run's time budget (run_timeout) ends. Zero means
+	// the turn is not bounded by one. The turn's pipeline is given the time
+	// left as its ExecutionTimeout, so the runtime reports a run cut off at it
+	// as a budget_exhausted stop (max_execution_time). Duplex pipelines ignore
+	// it: the runtime disables their execution timeout.
+	RunDeadline time.Time
 
 	// WorkflowStateResolver keeps the turn aligned with the workflow's current
 	// state between provider rounds. Nil for non-workflow turns.

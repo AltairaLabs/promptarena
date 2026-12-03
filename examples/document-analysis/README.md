@@ -13,7 +13,7 @@ with composition-specific assertions.
   - `branch` — route to paper vs general extractor based on classify output
   - `prompt` — extract_paper / extract_general (only one runs per document)
   - `parallel` — generate summary and keywords concurrently, reduce with `barrier`
-  - `agent` — synthesize a final analysis (with `termination.max_steps`)
+  - `agent` — synthesize a final analysis (no `termination`: the loop ends when the model answers without tool calls, and the runtime bounds it)
 - Mock provider with a `steps:` map keyed by composition step ID
 - All four composition assertion types: `composition_branch_taken`,
   `composition_parallel_complete`, `composition_step_output`, `composition_output`
@@ -71,7 +71,7 @@ input
        ├─ meta_summary (prompt)
        └─ meta_keywords (prompt)
        reduce: barrier → metadata
-  └─ synthesize (agent, max_steps: 3)   ← composition output
+  └─ synthesize (agent)                 ← composition output
 ```
 
 ## Assertions explained

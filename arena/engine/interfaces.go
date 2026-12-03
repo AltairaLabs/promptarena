@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -70,6 +71,9 @@ type ConversationRequest struct {
 
 	// For distributed execution and tracing (v0.2.0+)
 	RunID string // Unique identifier for this run
+	// RunDeadline is when the run's run_timeout budget ends; zero for none.
+	// Each turn's pipeline gets the time left as its ExecutionTimeout.
+	RunDeadline time.Time
 	// TrialIndex is the 0-based trial this run is, when the scenario has trials.
 	TrialIndex int
 	// Repetition is RunCombination.Repetition: the trial counted once per
@@ -266,7 +270,9 @@ type ConversationResult struct {
 	Skipped    bool   `json:"skipped,omitempty"`     // Whether execution was skipped due to transient provider error
 	SkipReason string `json:"skip_reason,omitempty"` // Reason for skipping
 
-	// StopReason classifies why a failed run stopped when it hit a cap
-	// (e.g. StopReasonMaxRounds); empty otherwise.
+	// StopReason classifies why a failed run stopped when it hit a runtime
+	// limit (StopReasonBudgetExhausted); empty otherwise.
 	StopReason string `json:"stop_reason,omitempty"`
+	// StopLimit names the limit behind StopReason (e.g. "max_rounds").
+	StopLimit string `json:"stop_limit,omitempty"`
 }

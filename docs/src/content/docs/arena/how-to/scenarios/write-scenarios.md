@@ -157,13 +157,33 @@ Write a scenario: the scripted conversation Arena sends to a provider, with the 
        max_tool_calls_per_turn: 3
    ```
 
-   `tool_choice` is `auto`, `required`, `none` or a tool name. The scenario's `tool_policy` is merged with the `tool_policy` of the prompt under test, and the merge only tightens:
+   `tool_choice` is `auto`, `required`, `none` or a tool name. The scenario's `tool_policy` is merged with the prompt's `tool_policy`. `blocklist` lists are combined, and the scenario's `tool_choice` is used when it sets one, otherwise the prompt's, otherwise `auto`.
 
-   - `max_rounds` and `max_tool_calls_per_turn`: the lower of the scenario's and the prompt's value applies. With neither set, `max_rounds` defaults to 50.
-   - `blocklist`: the scenario's and the prompt's lists are combined.
-   - `tool_choice`: the scenario's value is used when it sets one, otherwise the prompt's, otherwise `auto`.
+   `max_tool_calls_per_turn` (no cap when unset), `max_cost_usd` and `max_identical_tool_calls` stay in the scenario's `tool_policy`. Tool-call rounds are also capped by `limits.max_rounds` (next step); when the scenario's `tool_policy.max_rounds` is set as well, the lower of the two applies. A prompt's own `tool_policy.max_rounds` and `max_tool_calls_per_turn` are deprecated and ignored unless the scenario sets `limits.use_pack_limits: true`; they can then only lower the scenario's values.
 
-   A scenario can lower the prompt's limits, but cannot raise them.
+9. To change how far a run may go before it is stopped, set `limits`:
+
+   ```yaml
+   spec:
+     limits:
+       max_rounds: 20                 # tool-call rounds in one turn
+       workflow_max_visits: 10        # total state entries in a workflow
+       workflow_max_wall_time_sec: 60
+   ```
+
+   Every field is optional, and a field left unset or `0` uses its default.
+
+   | Field | Limits | Default |
+   |---|---|---|
+   | `max_rounds` | Tool-call rounds in one turn. | 50 |
+   | `agent_step_max_rounds` | Tool-call rounds in one composition agent step. A scenario `tool_policy.max_rounds` also caps agent steps, and the lower of the two applies. | The value of `max_rounds` |
+   | `retry_attempts` | Attempts for a composition step that declares `retry`. | 3 |
+   | `workflow_max_visits` | Entries into workflow states across the whole run. | 100 |
+   | `workflow_max_tool_calls` | Tool calls across the whole workflow run. The call that would go past it is refused and the turn stops. | No limit |
+   | `workflow_max_wall_time_sec` | Wall-clock seconds for the whole workflow run, checked before each tool call and at each transition. | No limit |
+   | `use_pack_limits` | Lets the pack's deprecated limits narrow the values above. | `false` |
+
+   The `agent_step_max_rounds` and `retry_attempts` fields need a composition in the pack, and the `workflow_*` fields need a workflow; `promptarena validate` reports one set without it. A run that stops at a limit fails with `StopReason` (CSV `stop_reason`) set to `budget_exhausted` and a `StopLimit` (CSV `stop_limit`) that names the limit (see [Output formats](/arena/reference/output-formats/#stop-limits)). `promptarena validate` and `packc` warn about pack fields that set limits, including `workflow.engine.budget`, `termination.max_steps` and `retry.max_attempts`.
 
 ## Verify
 

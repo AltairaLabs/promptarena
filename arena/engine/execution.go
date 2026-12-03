@@ -20,6 +20,7 @@ import (
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	runtimestore "github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
@@ -27,6 +28,13 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
+
+// runBackstopGrace is how long after the run deadline the run context's own
+// deadline falls. While a turn's pipeline runs, its ExecutionTimeout (set to
+// the time left in the run) must fire first: the runtime then reports a
+// budget_exhausted stop at max_execution_time. A caller deadline at the same
+// instant would race it and surface as a plain context.DeadlineExceeded.
+const runBackstopGrace = time.Second
 
 // DefaultRunTimeout is the default maximum duration for a single run execution.
 // If a provider call hangs, the run will be canceled after this timeout,
@@ -521,7 +529,8 @@ func (e *Engine) executeScenarioRun(
 
 	// Apply per-run timeout, now that we know the scenario shape.
 	runTimeout := e.resolveRunTimeout(scenario)
-	runCtx, cancel := context.WithTimeout(ctx, runTimeout)
+	runDeadline := time.Now().Add(runTimeout)
+	runCtx, cancel := context.WithTimeout(ctx, runTimeout+runBackstopGrace)
 	defer cancel()
 
 	// Thread the run identity into the run context. The workflow transition
@@ -636,6 +645,7 @@ func (e *Engine) executeScenarioRun(
 
 	// Execute conversation
 	req := e.buildConversationRequest(combo, execScenario, provider, runOrch, audioRouter, runID, startTime, runTools)
+	req.RunDeadline = runDeadline
 
 	runCtx, rewriteFailures := toolresult.WithFailureLog(runCtx)
 	convResult = e.conversationExecutor.ExecuteConversation(runCtx, req)
@@ -646,7 +656,12 @@ func (e *Engine) executeScenarioRun(
 	endSession()
 
 	if bail, msg := e.stampTimeoutError(runCtx, convResult, runTimeout); bail {
-		return saveError(msg)
+		// Keep the stop the runtime reported, though there is no transcript.
+		var reason, limit string
+		if convResult != nil {
+			reason, limit = convResult.StopReason, convResult.StopLimit
+		}
+		return e.saveRunErrorWithStop(ctx, arenaStore, combo, runID, startTime, msg, reason, limit, runEmitter)
 	}
 	// A failed tool_result_transform left the planted content out, so the
 	// run tested something else: fail it rather than report a pass.
@@ -795,7 +810,10 @@ func (e *Engine) stampTimeoutError(
 	convResult *ConversationResult,
 	runTimeout time.Duration,
 ) (bail bool, msg string) {
-	if runCtx.Err() == nil {
+	// The run's time budget ran out either inside a pipeline, where the
+	// runtime reports it as max_execution_time, or between turns, where the
+	// backstop deadline cancels the context.
+	if runCtx.Err() == nil && (convResult == nil || convResult.StopLimit != limits.LimitMaxExecutionTime) {
 		return false, ""
 	}
 	// Run timed out, but the executor may have produced a partial result
@@ -948,6 +966,20 @@ func (e *Engine) saveRunError(
 	errMsg string,
 	runEmitter *events.Emitter,
 ) (string, error) {
+	return e.saveRunErrorWithStop(ctx, store, combo, runID, start, errMsg, "", "", runEmitter)
+}
+
+// saveRunErrorWithStop is saveRunError for a run that stopped at a runtime
+// limit: it records the stop reason and limit with the error.
+func (e *Engine) saveRunErrorWithStop(
+	ctx context.Context,
+	store *statestore.ArenaStateStore,
+	combo RunCombination,
+	runID string,
+	start time.Time,
+	errMsg, stopReason, stopLimit string,
+	runEmitter *events.Emitter,
+) (string, error) {
 	metadata := &statestore.RunMetadata{
 		RunID:      runID,
 		Region:     combo.Region,
@@ -959,6 +991,8 @@ func (e *Engine) saveRunError(
 		EndTime:    time.Now(),
 		Duration:   time.Since(start),
 		Error:      errMsg,
+		StopReason: stopReason,
+		StopLimit:  stopLimit,
 		A2AAgents:  e.getA2AAgentsFromConfig(),
 	}
 	if err := store.SaveMetadata(ctx, runID, metadata); err != nil {
@@ -1044,6 +1078,7 @@ func (e *Engine) saveRunMetadata(
 		Skipped:                      result.Skipped,
 		SkipReason:                   result.SkipReason,
 		StopReason:                   result.StopReason,
+		StopLimit:                    result.StopLimit,
 		SelfPlay:                     result.SelfPlay,
 		PersonaID:                    result.PersonaID,
 		RecordingPath:                e.GetRecordingPath(runID),

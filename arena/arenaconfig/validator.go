@@ -324,6 +324,9 @@ func (v *ConfigValidator) validateCrossReferences() {
 		v.validateScenarioProviders(id, scenario)
 		v.validateScenarioContext(id, scenario)
 		v.validateTurnRoles(id, scenario)
+		if err := scenario.Limits.validate(scenario, v.config); err != nil {
+			v.errors = append(v.errors, fmt.Errorf("scenario %s: %w", id, err))
+		}
 	}
 }
 

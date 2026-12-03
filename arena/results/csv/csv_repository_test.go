@@ -4,6 +4,7 @@ import (
 	"encoding/csv"
 	"os"
 	"path/filepath"
+	"slices"
 	"testing"
 	"time"
 
@@ -116,7 +117,7 @@ func TestSaveResults_SkippedAndCappedRuns(t *testing.T) {
 	}
 	capped := engine.RunResult{
 		RunID: "run-cap", ScenarioID: "s", ProviderID: "p",
-		Error: "provider stage: max rounds (2) exceeded", StopReason: "max_rounds",
+		Error: "provider stage: max rounds (2) exceeded", StopReason: "budget_exhausted", StopLimit: "max_rounds",
 	}
 	dir := t.TempDir()
 	require.NoError(t, NewRepository(dir).SaveResults([]engine.RunResult{skipped, capped}))
@@ -125,7 +126,18 @@ func TestSaveResults_SkippedAndCappedRuns(t *testing.T) {
 	assert.Equal(t, "false", rows[0]["passed"], "a skipped run is never a pass")
 	assert.Equal(t, "true", rows[0]["skipped"])
 	assert.Equal(t, "false", rows[1]["passed"])
-	assert.Equal(t, "max_rounds", rows[1]["stop_reason"])
+	assert.Equal(t, "budget_exhausted", rows[1]["stop_reason"])
+	assert.Equal(t, "max_rounds", rows[1]["stop_limit"])
+}
+
+func TestSaveResults_StopLimitColumnFollowsStopReason(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, NewRepository(dir).SaveResults([]engine.RunResult{{RunID: "r", ScenarioID: "s", ProviderID: "p"}}))
+
+	header, _ := readCSV(t, dir)
+	idx := slices.Index(header, "stop_reason")
+	require.GreaterOrEqual(t, idx, 0)
+	assert.Equal(t, "stop_limit", header[idx+1])
 }
 
 func TestSaveResults_EscapesAwkwardCells(t *testing.T) {

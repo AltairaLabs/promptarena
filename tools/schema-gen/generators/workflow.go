@@ -52,8 +52,8 @@ const compareOpsPointer = "/$defs/ComparePredicate/properties/op/enum"
 //   - StepInput is a union of a "${...}" reference string and an object. Its Go
 //     type holds the two shapes in json:"-" fields, so the reflector saw no
 //     properties and emitted a closed empty object that rejects both.
-//   - A step requires id and kind, and a termination predicate requires at
-//     least one of max_steps and tool_called.
+//   - A step requires id and kind. A termination predicate requires nothing:
+//     '{}' is the same as no termination (RFC 0020).
 func applyCompositionShapes(schema *jsonschema.Schema) {
 	if schema == nil || schema.Definitions == nil {
 		return
@@ -74,12 +74,6 @@ func applyCompositionShapes(schema *jsonschema.Schema) {
 	for _, def := range definitionsNamed(schema, "Predicate") {
 		if prop, ok := def.Properties.Get("op"); ok && prop != nil {
 			prop.Enum = mustSpecEnum(compareOpsPointer)
-		}
-	}
-	for _, def := range definitionsNamed(schema, "TerminationPredicate") {
-		def.AnyOf = []*jsonschema.Schema{
-			{Required: []string{"max_steps"}},
-			{Required: []string{"tool_called"}},
 		}
 	}
 	for _, def := range definitionsNamed(schema, "StepInput") {

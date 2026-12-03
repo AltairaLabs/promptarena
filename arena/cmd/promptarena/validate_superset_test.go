@@ -177,3 +177,35 @@ func TestValidate_NeverPassesWhatPackcRejects(t *testing.T) {
 	}
 	t.Logf("%d example configs, %d rejected by packc", len(configs), rejected)
 }
+
+// A pack that sets the limits RFC 0020 deprecates still validates; each field
+// is one warning pointing the author at scenario limits.
+func TestValidateJSON_DeprecatedLimitsWarn(t *testing.T) {
+	path := writeSupersetKit(t, `  workflow:
+    version: 1
+    entry: start
+    engine:
+      budget:
+        max_total_visits: 5
+    states:
+      start:
+        prompt_task: greeting
+`)
+	promptPath := filepath.Join(filepath.Dir(path), "prompts", "greeting.yaml")
+	require.NoError(t, os.WriteFile(promptPath,
+		[]byte(supersetPromptYAML+"  tool_policy:\n    max_rounds: 1\n"), 0o600))
+
+	report := validateJSONFor(t, path)
+	assert.True(t, report.Valid, "errors: %v", report.Errors)
+
+	var got []string
+	for _, w := range report.Warnings {
+		if w.Stage == compiler.StageDeprecated {
+			got = append(got, w.Field+" | "+w.Description)
+		}
+	}
+	assert.Equal(t, []string{
+		`prompts["greeting"].tool_policy.max_rounds | deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
+		`workflow.engine.budget | deprecated (RFC 0020): limits are runtime policy (in Arena: set scenario limits instead)`,
+	}, got)
+}

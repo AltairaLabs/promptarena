@@ -174,10 +174,17 @@ func (r *validateJSONReport) addAssertionStage(cfg *arenaconfig.Config) {
 	}
 }
 
+// deprecatedLimitsHint tells an Arena author where the limits a pack no longer
+// carries are set instead.
+const deprecatedLimitsHint = " (in Arena: set scenario limits instead)"
+
 // findingFromProblem converts a packc problem, naming its source file only
 // when it is not the file being validated.
 func findingFromProblem(p compiler.Problem, filePath string) validateFinding {
 	f := validateFinding{Stage: p.Stage, Field: p.Path, Description: p.Message}
+	if p.Stage == compiler.StageDeprecated {
+		f.Description += deprecatedLimitsHint
+	}
 	if p.Source != filePath {
 		f.Source = p.Source
 	}

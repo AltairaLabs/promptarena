@@ -2777,10 +2777,14 @@
           "type": "array"
         },
         "max_rounds": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of LLM → tool → LLM cycles allowed per turn.",
+          "deprecated": true
         },
         "max_tool_calls_per_turn": {
-          "type": "integer"
+          "type": "integer",
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: maximum number of tool calls allowed in a single turn.",
+          "deprecated": true
         },
         "tool_choice": {
           "type": "string"
@@ -3531,6 +3535,47 @@
         "type"
       ]
     },
+    "RunLimits": {
+      "properties": {
+        "max_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "MaxRounds caps the tool-call rounds in one turn. 0 or unset uses the\nruntime default, 50."
+        },
+        "agent_step_max_rounds": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "AgentStepMaxRounds caps the tool-call rounds in one composition agent\nstep. 0 or unset uses the runtime default, the value of max_rounds."
+        },
+        "retry_attempts": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "RetryAttempts caps the attempts for a composition step that declares\nretry. 0 or unset uses the runtime default, 3."
+        },
+        "workflow_max_visits": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxVisits caps the total state visits of a workflow run, across\nall states.\n0 or unset uses the runtime default, 100."
+        },
+        "workflow_max_tool_calls": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxToolCalls caps the tool calls across a whole workflow run.\n0 or unset sets no limit."
+        },
+        "workflow_max_wall_time_sec": {
+          "type": "integer",
+          "minimum": 0,
+          "description": "WorkflowMaxWallTimeSec caps the wall-clock seconds of a whole workflow\nrun. 0 or unset sets no limit."
+        },
+        "use_pack_limits": {
+          "type": "boolean",
+          "description": "UsePackLimits lets the pack's deprecated tool_policy.max_rounds,\nmax_tool_calls_per_turn, termination.max_steps, retry.max_attempts and\nworkflow.engine.budget narrow these limits, as an operator can opt in to\nin production."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "RunLimits sets the numeric spend limits a scenario's runs execute under: tool rounds, retries and the workflow budget."
+    },
     "RuntimeConfigSpec": {
       "properties": {
         "providers": {
@@ -3814,6 +3859,10 @@
         "trial_budget": {
           "$ref": "#/$defs/TrialBudget",
           "description": "TrialBudget stops the scenario's trials early: once one achieves every\nobjective, or once they have cost a set amount."
+        },
+        "limits": {
+          "$ref": "#/$defs/RunLimits",
+          "description": "Limits sets the spend limits runs of this scenario execute under: tool\nrounds, retries and the workflow budget. Unset fields use the runtime\ndefaults."
         },
         "data": {
           "$ref": "#/$defs/ScenarioData",
@@ -4267,7 +4316,8 @@
       "properties": {
         "max_attempts": {
           "type": "integer",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         }
       },
       "additionalProperties": false,
@@ -4355,22 +4405,11 @@
       ]
     },
     "TerminationPredicate": {
-      "anyOf": [
-        {
-          "required": [
-            "max_steps"
-          ]
-        },
-        {
-          "required": [
-            "tool_called"
-          ]
-        }
-      ],
       "properties": {
         "max_steps": {
           "type": "integer",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         },
         "tool_called": {
           "type": "string",
@@ -4478,7 +4517,7 @@
         },
         "max_tool_calls_per_turn": {
           "type": "integer",
-          "description": "MaxToolCallsPerTurn caps tool calls across all of a turn's rounds.\n0/unset means the prompt's tool_policy.max_tool_calls_per_turn, if any.\nThere is no scenario-wide total: per-turn is the only call cap."
+          "description": "MaxToolCallsPerTurn caps tool calls across all of a turn's rounds.\n0/unset means no per-turn cap. The prompt's deprecated\ntool_policy.max_tool_calls_per_turn is ignored unless\nlimits.use_pack_limits is set.\nThere is no scenario-wide total: per-turn is the only call cap."
         },
         "blocklist": {
           "items": {
@@ -4488,7 +4527,7 @@
         },
         "max_rounds": {
           "type": "integer",
-          "description": "MaxRounds is the maximum number of tool-call rounds per turn.\n0/unset means the prompt's tool_policy.max_rounds, or 50 when it sets\nnone. Never unlimited."
+          "description": "MaxRounds is the maximum number of tool-call rounds per turn.\n0/unset means the runtime default (50). The prompt's deprecated\ntool_policy.max_rounds is ignored unless limits.use_pack_limits is set.\nNever unlimited."
         },
         "max_cost_usd": {
           "type": "number",
@@ -5115,7 +5154,8 @@
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: resource budget for workflow execution."
+      "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. Formerly: resource budget for workflow execution.",
+      "deprecated": true
     },
     "WorkflowConfig": {
       "properties": {
@@ -5152,7 +5192,8 @@
       "properties": {
         "budget": {
           "$ref": "#/$defs/WorkflowBudget",
-          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to."
+          "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
+          "deprecated": true
         }
       },
       "additionalProperties": true,
