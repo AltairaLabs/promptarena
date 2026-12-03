@@ -11,6 +11,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/storage/local"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -643,4 +644,22 @@ func TestEvalOrchestrator_NilReceiver(t *testing.T) {
 	assert.Nil(t, hook.RunConversationEvals(ctx, msgs, "s1"))
 	assert.Nil(t, hook.RunAssertionsAsEvals(ctx, configs, msgs, 0, "s1", evals.TriggerEveryTurn))
 	assert.Nil(t, hook.RunAssertionsAsConversationResults(ctx, configs, msgs, 0, "s1", evals.TriggerEveryTurn))
+}
+
+// Every check's context carries the run's media storage, so a check that reads
+// stored media resolves a part's storage reference; a clone keeps it.
+func TestBuildEvalContext_CarriesMediaStorage(t *testing.T) {
+	hook := NewEvalOrchestrator(newTestRegistry(), nil, false, nil, "chat")
+	msgs := []types.Message{types.NewUserMessage("hi"), types.NewAssistantMessage("hello")}
+	assert.Nil(t, hook.buildEvalContext(msgs, 1, "s").MediaStorage)
+
+	store, err := local.NewFileStore(local.FileStoreConfig{BaseDir: t.TempDir()})
+	require.NoError(t, err)
+	hook.SetMediaStorage(store)
+
+	assert.Same(t, store, hook.buildEvalContext(msgs, 1, "s").MediaStorage)
+	assert.Same(t, store, hook.Clone().buildEvalContext(msgs, 1, "s").MediaStorage)
+
+	var none *EvalOrchestrator
+	none.SetMediaStorage(store) // nil-safe, like the other setters
 }

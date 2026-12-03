@@ -265,7 +265,19 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 	}
 	// The run's tools: the stage offers and runs tools from its toolset alone.
 	cfg.Toolset = req.Toolset
+	cfg.CallOrigin = CallOriginFor(req.RunID, req.ConversationID)
 	return cfg
+}
+
+// CallOriginFor is the run a turn's tool calls belong to. A tool that stores a
+// file it presents (a mock_outputs file) files it under this run, beside the
+// media the externalizer stores, which uses the conversation ID as its run ID
+// too when the run has none of its own.
+func CallOriginFor(runID, conversationID string) tools.CallOrigin {
+	if runID == "" {
+		runID = conversationID
+	}
+	return tools.CallOrigin{RunID: runID, SessionID: runID, ConversationID: conversationID}
 }
 
 // defaultArenaMaxCostUSD is the cost cap applied to every Arena turn when no
@@ -588,6 +600,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		// this policy's MaxRounds and agent_step_max_rounds.
 		ToolPolicy: rawToolPolicy(req.Scenario),
 		Limits:     scenarioLimits(req.Scenario),
+		CallOrigin: CallOriginFor(req.RunID, req.ConversationID),
 	}
 	// A step's tool calls count toward the workflow's tool-call limit, and the
 	// workflow's tool-call and wall-time limits stop a step before the call

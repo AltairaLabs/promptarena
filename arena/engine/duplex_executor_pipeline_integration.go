@@ -323,7 +323,9 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 	// toolset holds, as the provider stage does on the text path.
 	if req.Toolset != nil {
 		duplexStage.SetToolExecution(de.toolRegistry, turnexecutors.ToolPolicyFor(req.Scenario),
-			stage.DuplexToolConfig{Toolset: req.Toolset}, nil)
+			stage.DuplexToolConfig{
+				Toolset: req.Toolset, CallOrigin: turnexecutors.CallOriginFor(req.RunID, req.ConversationID),
+			}, nil)
 	}
 	// Pack guardrails run inside the duplex provider stage, as they run inside
 	// ProviderStage on the text path: on text bound for the session, on each

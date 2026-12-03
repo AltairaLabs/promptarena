@@ -4,19 +4,26 @@ import (
 	"bytes"
 	"context"
 	"encoding/base64"
+	"fmt"
 	"image"
 	"image/color"
 	"image/png"
 	"os"
 	"path/filepath"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
+	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/storage"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/storage/local"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -34,6 +41,9 @@ spec:
     - file: tools/plot_chart.tool.yaml
   scenarios:
     - file: scenarios/chart.scenario.yaml
+  defaults:
+    output:
+      dir: %s
 `
 
 const presentedPromptYAML = `apiVersion: promptkit.altairalabs.ai/v1alpha1
@@ -131,7 +141,7 @@ func TestPresentedOutputs_StoredAndSaved(t *testing.T) {
 	dir := t.TempDir()
 	asset := writeChartPNG(t, filepath.Join(dir, "assets", "chart.png"))
 	files := map[string]string{
-		"config.arena.yaml":             presentedKitArena,
+		"config.arena.yaml":             fmt.Sprintf(presentedKitArena, filepath.Join(dir, "out")),
 		"prompts/analyst.yaml":          presentedPromptYAML,
 		"tools/plot_chart.tool.yaml":    presentedToolYAML,
 		"providers/mock.provider.yaml":  cycleProviderYAML,
@@ -181,4 +191,38 @@ func TestPresentedOutputs_StoredAndSaved(t *testing.T) {
 	}
 
 	assert.Equal(t, asset, mediaBytes(t, eng.mediaStorage, out.ID), "the output's ID resolves to the asset")
+	assert.False(t, filepath.IsAbs(out.ID), "the ID is a store reference, not a machine path: %s", out.ID)
+	assert.True(t, strings.HasPrefix(out.ID, "runs/"+runIDs[0]+"/"),
+		"the file is stored under the run it was presented in: %s", out.ID)
+}
+
+// storageRecorder is a provider that records the media storage it is given.
+type storageRecorder struct {
+	*mock.Provider
+	got storage.MediaStorageService
+}
+
+func (s *storageRecorder) SetMediaStorageService(st storage.MediaStorageService) { s.got = st }
+
+// Only a replay provider is handed the run's media storage: it resolves the
+// stored audio references in the output it replays. A provider under test is
+// not, or it would send the model a local file location.
+func TestSetReplayMediaStorage(t *testing.T) {
+	store, err := local.NewFileStore(local.FileStoreConfig{BaseDir: t.TempDir()})
+	require.NoError(t, err)
+	replay := &storageRecorder{Provider: mock.NewProvider("replayed", "m", false)}
+	other := &storageRecorder{Provider: mock.NewProvider("live", "m", false)}
+	registry := providers.NewRegistry()
+	registry.Register(replay)
+	registry.Register(other)
+	cfg := &arenaconfig.Config{LoadedProviders: map[string]*config.Provider{
+		"replayed": {ID: "replayed", Type: "replay"},
+		"live":     {ID: "live", Type: "openai"},
+	}}
+
+	setReplayMediaStorage(registry, cfg, store)
+
+	assert.Same(t, store, replay.got)
+	assert.Nil(t, other.got)
+	setReplayMediaStorage(nil, cfg, store) // no registry: nothing to set
 }
