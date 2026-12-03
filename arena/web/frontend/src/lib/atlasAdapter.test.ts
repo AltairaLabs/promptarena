@@ -345,4 +345,21 @@ describe("token counts", () => {
     });
     expect(adaptMessage(m, 0, run(), 0).metrics?.inputTokens).toBe(665);
   });
+
+  it("says how much of the input went through the provider's cache", () => {
+    const m = msg({
+      cost_info: {
+        input_tokens: 2, output_tokens: 53, cached_tokens: 547,
+        input_cost_usd: 0, output_cost_usd: 0, total_cost_usd: 0,
+        quantities: { cache_write_token: 116 },
+      },
+    });
+    const metrics = adaptMessage(m, 0, run(), 0).metrics;
+    expect(metrics?.cacheReadTokens).toBe(547);
+    expect(metrics?.cacheWriteTokens).toBe(116);
+
+    const uncached = adaptMessage(msg({ cost_info: { input_tokens: 144, output_tokens: 34, input_cost_usd: 0, output_cost_usd: 0, total_cost_usd: 0 } }), 0, run(), 0);
+    expect(uncached.metrics?.cacheReadTokens).toBeUndefined();
+    expect(uncached.metrics?.cacheWriteTokens).toBeUndefined();
+  });
 });
