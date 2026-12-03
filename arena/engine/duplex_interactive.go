@@ -380,7 +380,8 @@ func (de *DuplexConversationExecutor) buildVADComposedPipeline(
 		stage.NewPromptAssemblyStageWithTurnState(de.promptRegistry, taskType, mergedVars, turnState),
 		stage.NewTemplateStageWithTurnState(nil, turnState),
 		stage.NewProviderStageWithTurnState(
-			req.Provider, de.toolRegistry, nil, &stage.ProviderConfig{Streaming: true}, emitter, nil, turnState,
+			req.Provider, de.toolRegistry, nil, &stage.ProviderConfig{Streaming: true, Toolset: req.Toolset},
+			emitter, nil, turnState,
 		),
 	}
 

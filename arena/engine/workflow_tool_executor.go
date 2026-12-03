@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"context"
-	"encoding/json"
 	"fmt"
 	"sync"
 	"time"
@@ -13,7 +11,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
@@ -22,16 +19,21 @@ type workflowRunState struct {
 	transExec   *workflow.TransitionExecutor
 	scenario    *arenaconfig.Scenario
 	transitions []map[string]any
-	skillFilter string // current skill glob filter for this run
 	emitter     *events.Emitter
 	// compositionRecorder captures per-step outputs for RFC 0010 testability; nil for non-composition runs.
 	compositionRecorder *stage.CompositionRecorder
+	// onStateChange runs after each commit, outside the executor's lock: the
+	// run recomputes its tools for the new state.
+	onStateChange func()
 }
 
-// workflowTransitionExecutor routes workflow__transition tool calls to per-run
-// TransitionExecutors. Each scenario run gets its own TransitionExecutor via
-// RegisterRun. The executor defers ProcessEvent until CommitPendingTransition
-// is called after the turn/pipeline completes.
+// workflowTransitionExecutor holds each run's workflow: its own
+// TransitionExecutor, registered by RegisterRun, and the bookkeeping Arena
+// keeps around it (transition history, events, composition recorder). The
+// workflow capability binds a run's workflow__transition and
+// workflow__set_artifact to that run's TransitionExecutor (runTools), which
+// defers ProcessEvent until CommitPendingTransition is called after the
+// turn/pipeline completes.
 type workflowTransitionExecutor struct {
 	mu     sync.Mutex
 	wfSpec *workflow.Spec
@@ -40,18 +42,13 @@ type workflowTransitionExecutor struct {
 	// and the destination state speaks on the next scripted turn, which is how
 	// arena behaved before the resolver existed.
 	promptRegistry *prompt.Registry
-	registry       *tools.Registry
 	runs           map[string]*workflowRunState // keyed by scenario ID
 }
 
-func newWorkflowTransitionExecutor(
-	wfSpec *workflow.Spec,
-	registry *tools.Registry,
-) *workflowTransitionExecutor {
+func newWorkflowTransitionExecutor(wfSpec *workflow.Spec) *workflowTransitionExecutor {
 	return &workflowTransitionExecutor{
-		wfSpec:   wfSpec,
-		registry: registry,
-		runs:     make(map[string]*workflowRunState),
+		wfSpec: wfSpec,
+		runs:   make(map[string]*workflowRunState),
 	}
 }
 
@@ -64,9 +61,6 @@ func (e *workflowTransitionExecutor) setPromptRegistry(r *prompt.Registry) {
 	defer e.mu.Unlock()
 	e.promptRegistry = r
 }
-
-// Name implements tools.Executor.
-func (e *workflowTransitionExecutor) Name() string { return workflow.TransitionExecutorMode }
 
 // RegisterRun creates a fresh TransitionExecutor for a scenario run with no
 // observability emitter. Use RegisterRunWithEmitter when events should be
@@ -107,6 +101,9 @@ func (e *workflowTransitionExecutor) RegisterRunAtState(
 
 	transExec.SetOnCommit(func(tr *workflow.TransitionResult) {
 		e.applyPostCommit(runID, tr)
+		if onChange := e.stateChangeHook(runID); onChange != nil && tr != nil {
+			onChange()
+		}
 	})
 	// OnCommitError fires on deferred ProcessEvent failures, so
 	// max_visits_exceeded / budget_exhausted events emit when a commit trips.
@@ -121,32 +118,14 @@ func (e *workflowTransitionExecutor) RegisterRunAtState(
 	})
 }
 
-// Execute routes the tool call to the per-run TransitionExecutor.
-// The executor defers ProcessEvent — call CommitPendingTransition after the turn.
-func (e *workflowTransitionExecutor) Execute(
-	ctx context.Context, desc *tools.ToolDescriptor, args json.RawMessage,
-) (json.RawMessage, error) {
-	scenarioID := runIDFromContext(ctx)
-
-	e.mu.Lock()
-	run := e.runs[scenarioID]
-	e.mu.Unlock()
-
-	if run == nil {
-		return nil, fmt.Errorf("no active workflow run for scenario %q", scenarioID)
-	}
-
-	return run.transExec.Execute(ctx, desc, args)
-}
-
 // CommitPendingTransition commits any pending deferred transition for a run.
 // Called from the PostTurnHook after the pipeline turn completes and from
 // WorkflowMetadata reads inside the pipeline. Returns nil and is a no-op when
 // nothing is pending.
 //
 // Post-commit work (transition history, observability events, scenario
-// TaskType update, tool re-registration, skill filter) runs via the OnCommit
-// hook wired in RegisterRunWithEmitter. OnCommitError handles the
+// TaskType update, then the run's tools recomputed for the new state) runs via
+// the OnCommit hook wired in RegisterRunAtState. OnCommitError handles the
 // failure-path observability symmetrically.
 //
 // The emitter parameter is kept for source compatibility with older callers
@@ -171,10 +150,10 @@ func (e *workflowTransitionExecutor) CommitPendingTransition(
 	return nil
 }
 
-// applyPostCommit runs the work for every successful commit: record the
-// transition, log it, fire observability events, update scenario TaskType,
-// re-register the transition tool for the new state's events, and store the
-// new state's skill filter.
+// applyPostCommit runs Arena's bookkeeping for every successful commit: record
+// the transition, log it, fire observability events and update the scenario's
+// TaskType. The run's tools for the new state are recomputed after it, by the
+// run's state-change hook.
 //
 // Wired into the runtime TransitionExecutor's OnCommit hook from RegisterRun.
 func (e *workflowTransitionExecutor) applyPostCommit(
@@ -223,12 +202,40 @@ func (e *workflowTransitionExecutor) applyPostCommit(
 		}
 	}
 
-	if newState := e.wfSpec.States[tr.To]; newState != nil {
-		if run.scenario != nil {
-			run.scenario.TaskType = newState.PromptTask
-		}
-		run.skillFilter = newState.Skills
+	if newState := e.wfSpec.States[tr.To]; newState != nil && run.scenario != nil {
+		run.scenario.TaskType = newState.PromptTask
 	}
+}
+
+// SetOnStateChange sets what runs after each of a run's commits, outside the
+// executor's lock. The run's tools use it to follow its state.
+func (e *workflowTransitionExecutor) SetOnStateChange(runID string, fn func()) {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if run := e.runs[runID]; run != nil {
+		run.onStateChange = fn
+	}
+}
+
+// stateChangeHook returns the run's state-change hook, nil when it has none.
+func (e *workflowTransitionExecutor) stateChangeHook(runID string) func() {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if run := e.runs[runID]; run != nil {
+		return run.onStateChange
+	}
+	return nil
+}
+
+// TransitionExecutor returns the run's TransitionExecutor, nil for a run that
+// is not registered.
+func (e *workflowTransitionExecutor) TransitionExecutor(runID string) *workflow.TransitionExecutor {
+	e.mu.Lock()
+	defer e.mu.Unlock()
+	if run := e.runs[runID]; run != nil {
+		return run.transExec
+	}
+	return nil
 }
 
 // StateMachine returns the per-run state machine for direct access (e.g., metadata).
@@ -247,16 +254,6 @@ func (e *workflowTransitionExecutor) RunMetadata(runID string) map[string]any {
 	defer e.mu.Unlock()
 	run := e.runs[runID]
 	return buildRunMetadata(run)
-}
-
-// SkillFilter returns the current skill filter for a specific run.
-func (e *workflowTransitionExecutor) SkillFilter(runID string) string {
-	e.mu.Lock()
-	defer e.mu.Unlock()
-	if run := e.runs[runID]; run != nil {
-		return run.skillFilter
-	}
-	return ""
 }
 
 // SetCompositionRecorder stores the per-run composition recorder on the run state.
@@ -335,40 +332,4 @@ func (p *workflowRunMetadataProvider) WorkflowMetadata() map[string]any {
 			"scenario_id", p.scenarioID, "error", err)
 	}
 	return p.exec.RunMetadata(p.scenarioID)
-}
-
-// registerTransitionToolForSpec registers workflow__transition once, with the
-// union of every event the whole spec declares. It is called exactly once, at
-// engine init, and nothing re-registers the descriptor afterwards.
-//
-// The tool registry is shared by every concurrent run, so it must describe what
-// the runtime CAN do and never what one run is currently doing. Which of those
-// tools a given turn MAY use is decided per turn from the state's allowed-tool
-// list, and which events are legal right now is decided by that run's own state
-// machine inside Execute. Narrowing this descriptor per transition put per-run
-// state into shared config: two runs in different states overwrote each other's
-// event enum. Issue #1480 was the same bug in an earlier form.
-//
-// Correctness never depended on the enum. It duplicated a check the state
-// machine already performs, and by rejecting arguments before Execute it also
-// hid genuinely invalid events in scenario mocks rather than surfacing them.
-func registerTransitionToolForSpec(registry *tools.Registry, spec *workflow.Spec) {
-	if registry == nil || spec == nil {
-		return
-	}
-	allEvents := map[string]string{}
-	for _, st := range spec.States {
-		if st == nil {
-			continue
-		}
-		for event, target := range st.OnEvent {
-			allEvents[event] = target
-		}
-	}
-	if len(allEvents) == 0 {
-		return
-	}
-	desc := workflow.BuildTransitionToolDescriptor(workflow.SortedEvents(allEvents))
-	desc.Mode = workflow.TransitionExecutorMode
-	_ = registry.Register(desc)
 }

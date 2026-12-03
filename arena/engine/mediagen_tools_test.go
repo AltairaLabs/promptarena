@@ -26,35 +26,36 @@ func (f *mediagenFakeImageProvider) Generate(
 	return base.ImageResponse{}, nil
 }
 
-// TestRegisterMediaGenTools_Arena_ImagePresent verifies Arena registers the image
-// tool when an image provider is pooled, and leaves video__generate absent.
-func TestRegisterMediaGenTools_Arena_ImagePresent(t *testing.T) {
+// The runtime's media capability offers image__generate when an image
+// provider is pooled, and video__generate only with a video provider.
+func TestToolCatalog_MediaGen_ImagePresent(t *testing.T) {
 	pr := providers.NewRegistry()
 	if err := pr.Base().Register(&mediagenFakeImageProvider{name: "imagen"}); err != nil {
 		t.Fatalf("register fake image provider: %v", err)
 	}
-	reg := tools.NewRegistry()
+	eng := &Engine{toolRegistry: tools.NewRegistry(), providerRegistry: pr}
+	rt := startedRun(eng, "s", "r")
 
-	registerMediaGenTools(reg, pr)
-
-	if reg.Get(mediagen.ImageGenerateToolName) == nil {
-		t.Fatalf("expected %s registered when an image provider is pooled", mediagen.ImageGenerateToolName)
+	if !rt.toolset().Allows(mediagen.ImageGenerateToolName) {
+		t.Fatalf("expected %s offered when an image provider is pooled", mediagen.ImageGenerateToolName)
 	}
-	if reg.Get(mediagen.VideoGenerateToolName) != nil {
-		t.Fatalf("did not expect %s registered (no video provider)", mediagen.VideoGenerateToolName)
+	if rt.toolset().Allows(mediagen.VideoGenerateToolName) {
+		t.Fatalf("did not expect %s offered (no video provider)", mediagen.VideoGenerateToolName)
+	}
+	if eng.toolRegistry.Get(mediagen.ImageGenerateToolName) != nil {
+		t.Fatalf("%s must not be written to the shared registry", mediagen.ImageGenerateToolName)
 	}
 }
 
-// TestRegisterMediaGenTools_Arena_NoProvider verifies neither tool is registered
-// without a matching provider in the pool.
-func TestRegisterMediaGenTools_Arena_NoProvider(t *testing.T) {
-	reg := tools.NewRegistry()
-	registerMediaGenTools(reg, providers.NewRegistry())
+// Without a matching provider in the pool neither tool is offered.
+func TestToolCatalog_MediaGen_NoProvider(t *testing.T) {
+	eng := &Engine{toolRegistry: tools.NewRegistry(), providerRegistry: providers.NewRegistry()}
+	rt := startedRun(eng, "s", "r")
 
-	if reg.Get(mediagen.ImageGenerateToolName) != nil {
+	if rt.toolset().Allows(mediagen.ImageGenerateToolName) {
 		t.Fatalf("%s must be absent without an image provider", mediagen.ImageGenerateToolName)
 	}
-	if reg.Get(mediagen.VideoGenerateToolName) != nil {
+	if rt.toolset().Allows(mediagen.VideoGenerateToolName) {
 		t.Fatalf("%s must be absent without a video provider", mediagen.VideoGenerateToolName)
 	}
 }

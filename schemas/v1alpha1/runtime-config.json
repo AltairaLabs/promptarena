@@ -516,6 +516,27 @@
         "mime_type"
       ]
     },
+    "MockOutput": {
+      "properties": {
+        "id": {
+          "type": "string"
+        },
+        "file": {
+          "type": "string"
+        },
+        "filename": {
+          "type": "string"
+        },
+        "mime_type": {
+          "type": "string"
+        },
+        "size_bytes": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
     "MockPartSpec": {
       "properties": {
         "type": {
@@ -1084,6 +1105,16 @@
           "type": "string",
           "title": "Selector",
           "description": "Name of a selector declared under spec.selectors"
+        },
+        "deactivate": {
+          "type": "string",
+          "enum": [
+            "revoke",
+            "noop",
+            "revoke_and_forget"
+          ],
+          "title": "Deactivate",
+          "description": "What skill__deactivate does"
         }
       },
       "additionalProperties": false,
@@ -1270,6 +1301,13 @@
             "$ref": "#/$defs/MockPartSpec"
           },
           "type": "array"
+        },
+        "mock_outputs": {
+          "items": {
+            "$ref": "#/$defs/MockOutput"
+          },
+          "type": "array",
+          "description": "Files a mock run of the tool presents to the person"
         },
         "http": {
           "$ref": "#/$defs/HTTPConfig"

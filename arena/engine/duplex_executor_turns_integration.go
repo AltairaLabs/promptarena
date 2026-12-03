@@ -537,7 +537,7 @@ func (de *DuplexConversationExecutor) drainStaleMessages(outputChan <-chan stage
 }
 
 // startResponseCollector starts a goroutine to collect responses from the output channel.
-// Uses the runtime/streaming.ResponseCollector for response handling and tool execution.
+// Uses the runtime/streaming.ResponseCollector for response handling.
 func (de *DuplexConversationExecutor) startResponseCollector(
 	ctx context.Context,
 	outputChan <-chan stage.StreamElement,
@@ -545,7 +545,7 @@ func (de *DuplexConversationExecutor) startResponseCollector(
 	logPrefix string,
 ) <-chan error {
 	collector := streaming.NewResponseCollector(streaming.ResponseCollectorConfig{
-		ToolExecutor: newArenaToolExecutor(de.toolRegistry),
+		ToolExecutor: stageRunsTools{},
 		LogPrefix:    logPrefix,
 	})
 	return collector.Start(ctx, outputChan, inputChan)
@@ -1285,4 +1285,15 @@ func audioPlanFor(req *ConversationRequest, turn *arenaconfig.TurnDefinition, tu
 		plan.request.Scenario = req.Scenario.ID
 	}
 	return plan
+}
+
+// stageRunsTools is the collector's ToolExecutor for a session whose duplex
+// stage runs the tool calls itself (SetToolExecution, on the run's toolset):
+// the stage refuses or runs each call and sends the session its responses, so
+// the collector runs nothing, sends nothing and keeps waiting for the reply.
+type stageRunsTools struct{}
+
+// Execute implements streaming.ToolExecutor.
+func (stageRunsTools) Execute(context.Context, []types.MessageToolCall) (*streaming.ToolExecutionResult, error) {
+	return &streaming.ToolExecutionResult{}, nil
 }

@@ -30,7 +30,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -165,20 +165,24 @@ type TurnRequest struct {
 	// key that runs it. Nil routes every step on Provider.
 	CallPack *prompt.Pack
 
-	// ToolRegistry, when non-nil, is this run's own registry: a child of the
-	// engine's, sharing its tool descriptors but owning its executors. Per-run
-	// executor state — the memory scope, the active skill set, the HTTP
-	// response budget — lives there, so a concurrent run cannot overwrite it.
-	// Nil falls back to the engine-wide registry.
-	ToolRegistry *tools.Registry
+	// Toolset, when non-nil, is the run's session toolset: the provider stage
+	// offers and runs tools from it alone (stage.ProviderConfig.Toolset), and
+	// re-reads it after each tool round, so a skill activated or a workflow
+	// state entered mid-turn takes effect on the next round.
+	Toolset *toolset.SessionToolset
 
-	// SkillToolGrants, when non-nil, returns the pack tools currently granted
-	// by this run's active skills. The provider stage merges the result into
-	// allowedTools on every build and re-reads it after each tool round, so a
-	// skill activated mid-turn takes effect on the next round. It must be the
-	// run's live accessor, not a snapshot. Nil when the run has no skills
-	// configured.
-	SkillToolGrants func() []string
+	// ToolCatalog, when non-nil, is the catalog a composition step's tools are
+	// computed from (stage.CompositionExecutorDeps.ToolCatalog).
+	ToolCatalog *toolset.Catalog
+
+	// ToolScope is the run's identity scope (its memory scope), which the
+	// runtime capabilities read to decide a composition step's offer.
+	ToolScope map[string]string
+
+	// SkillInstructions, when non-nil, returns the preloaded skills'
+	// instructions to append to the system prompt for the run's current
+	// state (skills.Executor.PreloadedInstructions).
+	SkillInstructions func() string
 }
 
 // StateStoreConfig wraps the state store configuration for turn executors

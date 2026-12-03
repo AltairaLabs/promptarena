@@ -25,6 +25,7 @@ import (
 	runtimestore "github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/telemetry"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
 // DefaultRunTimeout is the default maximum duration for a single run execution.
@@ -528,15 +529,13 @@ func (e *Engine) executeScenarioRun(
 	// a run-keyed map; this is how it resolves which run is asking.
 	runCtx = withRunID(runCtx, runID)
 
-	// Give this run its own child registry and the executors that carry per-run
-	// state — memory scope, active skills, HTTP response budget. The child
-	// shares the engine's tool descriptors and owns its executors, so none of
-	// that state can be overwritten by a concurrent run.
+	// Give this run its own tool state: its skill ActiveSet, memory scope and
+	// HTTP executor, and (startToolset below) the session toolset the runtime
+	// computes its tools from. None of it is shared with a concurrent run.
 	runTools := e.buildRunTools(combo.ScenarioID, runID)
 
-	// Bind this run's skill ActiveSet and memory scope to the run context. The
-	// engine-wide executors read them from there; without this they fall back
-	// to their own state, which every run would share.
+	// Bind this run's memory scope to the run context, where the memory
+	// executor and the memory assertions read it.
 	runCtx = runTools.bindContext(runCtx)
 
 	// Seed memories into the same scope the run's tool calls will use.
@@ -566,6 +565,15 @@ func (e *Engine) executeScenarioRun(
 	}
 	defer mcpCleanup()
 	runCtx = mcpRunCtx
+
+	// The run's tools, from its first state on. A workflow run's commits
+	// recompute them for each state it enters.
+	var runTransExec *workflow.TransitionExecutor
+	if e.workflowTransExec != nil {
+		runTransExec = e.workflowTransExec.TransitionExecutor(runID)
+		e.workflowTransExec.SetOnStateChange(runID, runTools.stateChanged)
+	}
+	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCPToolsFromContext(runCtx))
 	// Hand evals the run's identity; exec evals receive it, with the
 	// sandboxes, as context.metadata.arena.
 	runCtx = withEvalRunInfo(runCtx, &evalRunInfo{
@@ -747,16 +755,19 @@ func (e *Engine) buildConversationRequest(
 	}
 	// Wire deferred workflow transition commit and per-run skill filtering
 	if e.workflowTransExec != nil {
-		e.wireWorkflowHooks(&req, runID, runTools)
+		e.wireWorkflowHooks(&req, runID)
 	}
 
-	// Hand the turn this run's own registry and, when skills are configured,
-	// the live accessor for what they currently grant. The provider stage
-	// re-reads the accessor after every tool round, so a skill activated
-	// mid-turn takes effect on the next one.
+	// Hand the turn this run's toolset: the provider stage offers and runs
+	// tools from it alone, re-reading it after every tool round, so a skill
+	// activated or a state entered mid-turn takes effect on the next one.
 	if runTools != nil {
-		req.ToolRegistry = runTools.registry
-		req.SkillToolGrants = e.toolGrants(runTools)
+		req.Toolset = runTools.toolset()
+		req.ToolCatalog = e.toolCatalog()
+		req.ToolScope = runTools.memoryScope
+		if runTools.activeSet != nil {
+			req.SkillInstructions = runTools.skillInstructions
+		}
 	}
 
 	// Always configure StateStore (always enabled now)

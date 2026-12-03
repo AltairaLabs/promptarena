@@ -2,12 +2,17 @@ package engine
 
 import (
 	"context"
+	"sync"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions/memorystate"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/capability"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/memory"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/skills"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
 // Memory scope keys. A run's memories are addressed by scenario and run, so
@@ -19,30 +24,18 @@ const (
 
 // runTools is the tool state a single run owns.
 //
-// Arena executes a matrix — many runs as goroutines over one engine. A
-// tools.Registry keys executors by name and holds exactly one per name, so any
-// executor carrying per-conversation state is a collision waiting to happen
-// when runs share a registry. Arena used to work around that with a run-keyed
-// map inside each executor.
-//
-// PromptKit v2.3.0 (#2011, #2014) removes the need for that, two ways, and this
-// type uses whichever fits each subsystem:
-//
-//   - Skills and memory keep their per-conversation state OUTSIDE the executor
-//     — an ActiveSet and a scope — which the run carries on its context. The
-//     executors become catalog and policy only, and are shared safely
-//     engine-wide.
-//   - The HTTP executor's response budget still lives on the instance, so the
-//     run gets its own via a child registry: a child shares its parent's tool
-//     DESCRIPTORS but owns its EXECUTORS, and lookup falls through to the
-//     parent for names the run never claims.
+// Arena executes a matrix: many runs as goroutines over one engine. The
+// engine's catalog and registry are shared and read-only once built. What a
+// run owns is its session toolset, which the provider stage offers and runs
+// tools from, and the inputs it is computed from: the run's workflow state,
+// its skill ActiveSet, its memory scope, its session MCP tools and its own
+// HTTP executor (tools.HTTPExecutor caps response size per instance, so a run
+// gets its own and earlier runs' traffic cannot exhaust its budget).
 type runTools struct {
-	// registry is this run's child registry, handed to the pipeline via
-	// TurnRequest.ToolRegistry.
-	registry *tools.Registry
+	engine *Engine
 
 	// activeSet is this run's skill activation state, nil when the config
-	// declares no skills. It is the caller-owned half of the skills executor.
+	// declares no skills.
 	activeSet *skills.ActiveSet
 
 	// memoryScope is the scope this run's memories are written under, nil when
@@ -54,23 +47,27 @@ type runTools struct {
 	// configured. Bound to the run context with the scope, so memory_contains
 	// reads this run's memories and no other's.
 	memoryStore memory.Store
+
+	// http runs this run's live HTTP tools.
+	http tools.Executor
+
+	mu sync.Mutex
+	// taskType is the run's prompt task outside a workflow.
+	taskType string
+	// transExec is the run's workflow TransitionExecutor, nil outside a
+	// workflow. The workflow capability binds the run's workflow tools to it.
+	transExec *workflow.TransitionExecutor
+	// sessionMCP are the tools the run's scenario- and session-scoped MCP
+	// sources listed.
+	sessionMCP []*tools.ToolDescriptor
+
+	ts *toolset.SessionToolset
 }
 
-// buildRunTools creates the per-run tool state.
-//
-// Nothing here touches the engine-wide registry: RegisterExecutor writes to the
-// child. That is the property TestExecutorRegistrationIsConfinedToInit protects
-// for every other file, and the reason this one is allowed to register during a
-// run.
+// buildRunTools creates the per-run tool state. Its toolset is built by
+// startToolset, once the run's workflow and MCP sources are open.
 func (e *Engine) buildRunTools(scenarioID, runID string) *runTools {
-	rt := &runTools{registry: e.toolRegistry.Child()}
-
-	// Live HTTP tools. tools.HTTPExecutor caps the cumulative size of every
-	// response it returns against one counter held on the instance, so the
-	// budget is per executor. Built per run, it is per run — which is what the
-	// SDK gets for free by building one executor per conversation. Shared, a
-	// late run could fail because of traffic from earlier, unrelated runs.
-	rt.registry.RegisterExecutor(tools.NewHTTPExecutor())
+	rt := &runTools{engine: e, http: tools.NewHTTPExecutor()}
 
 	if e.memoryStore != nil {
 		rt.memoryScope = map[string]string{
@@ -82,21 +79,16 @@ func (e *Engine) buildRunTools(scenarioID, runID string) *runTools {
 
 	if e.skillsFactory != nil {
 		rt.activeSet = skills.NewActiveSet()
-		e.skillsFactory.preload(rt.activeSet)
 	}
 
 	return rt
 }
 
-// bindContext attaches this run's skill and memory state to the run context.
-// The engine-wide executors read it from there, so one run's activations and
-// memories cannot reach another's.
+// bindContext attaches this run's memory state to the run context, where the
+// memory executor and the memory_contains assertion read it.
 func (rt *runTools) bindContext(ctx context.Context) context.Context {
 	if rt == nil {
 		return ctx
-	}
-	if rt.activeSet != nil {
-		ctx = skills.WithActiveSet(ctx, rt.activeSet)
 	}
 	if rt.memoryScope != nil {
 		ctx = memory.WithScope(ctx, rt.memoryScope)
@@ -105,14 +97,123 @@ func (rt *runTools) bindContext(ctx context.Context) context.Context {
 	return ctx
 }
 
-// toolGrants returns the live accessor for this run's skill tool grants, or nil
-// when the run has no skills. The provider stage re-reads it after every tool
-// round, so it must stay live rather than being snapshotted.
-func (e *Engine) toolGrants(rt *runTools) func() []string {
-	if rt == nil || rt.activeSet == nil || e.skillsFactory == nil {
+// startToolset builds the run's toolset for its first state: the workflow
+// state the run starts in (transExec, nil outside a workflow) or, outside a
+// workflow, taskType's prompt. sessionMCP are the tools the run's own MCP
+// sources listed.
+func (rt *runTools) startToolset(
+	taskType string, transExec *workflow.TransitionExecutor, sessionMCP []*tools.ToolDescriptor,
+) {
+	rt.mu.Lock()
+	rt.taskType, rt.transExec, rt.sessionMCP = taskType, transExec, sessionMCP
+	rt.enterStateLocked()
+	rt.ts = toolset.NewSessionToolset(rt.engine.toolCatalog(), rt.inputsLocked())
+	rt.mu.Unlock()
+}
+
+// toolset returns the run's toolset, nil before startToolset.
+func (rt *runTools) toolset() *toolset.SessionToolset {
+	if rt == nil {
 		return nil
 	}
-	exec := e.skillsFactory.executor
-	set := rt.activeSet
-	return func() []string { return exec.ToolsFor(set) }
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	return rt.ts
+}
+
+// stateChanged recomputes the run's tools for the workflow state it has just
+// committed to, after applying that state's skills filter.
+func (rt *runTools) stateChanged() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.enterStateLocked()
+	rt.recomputeLocked()
+}
+
+// recompute recomputes the run's tools for its inputs as they are now. The
+// skills executor calls it after an activation or deactivation.
+func (rt *runTools) recompute() {
+	rt.mu.Lock()
+	defer rt.mu.Unlock()
+	rt.recomputeLocked()
+}
+
+func (rt *runTools) recomputeLocked() {
+	if rt.ts != nil {
+		rt.ts.Recompute(rt.inputsLocked())
+	}
+}
+
+// enterStateLocked puts the run's skills in its current state: the state's
+// skills filter applied, the preloaded skills it admits active.
+func (rt *runTools) enterStateLocked() {
+	if rt.activeSet == nil || rt.engine.skillsFactory == nil {
+		return
+	}
+	filter := ""
+	if state := rt.stateLocked(); state != nil {
+		filter = state.Skills
+	}
+	if dropped := rt.engine.skillsFactory.executor.EnterState(rt.activeSet, filter); len(dropped) > 0 {
+		logger.Info("skills: deactivated by workflow state filter", "filter", filter, "skills", dropped)
+	}
+}
+
+// stateLocked returns the run's current workflow state, nil outside a
+// workflow.
+func (rt *runTools) stateLocked() *workflow.State {
+	if rt.transExec == nil || rt.engine.workflowSpec == nil {
+		return nil
+	}
+	return rt.engine.workflowSpec.States[rt.transExec.StateMachine().CurrentState()]
+}
+
+// inputsLocked returns the run's toolset inputs as they are now.
+func (rt *runTools) inputsLocked() toolset.Inputs {
+	view := capability.SessionView{Scope: rt.memoryScope}
+	task := rt.taskType
+	if state := rt.stateLocked(); state != nil {
+		view.State = state
+		task = state.PromptTask
+		capability.SetValue(&view, workflow.SessionKey, rt.transExec)
+	}
+	view.PromptTools = rt.engine.promptTools(task)
+
+	var skillGrants []toolset.SkillActivation
+	if rt.activeSet != nil && rt.engine.skillsFactory != nil {
+		capability.SetValue(&view, skills.SessionKey, rt.activeSet)
+		capability.SetValue(&view, skills.ChangeKey, rt.recompute)
+		for _, g := range rt.engine.skillsFactory.executor.GrantsIn(rt.activeSet) {
+			skillGrants = append(skillGrants, toolset.SkillActivation{Name: g.Name, Tools: g.Tools, Revoked: g.Revoked})
+		}
+	}
+	return toolset.Inputs{
+		View:            view,
+		Skills:          skillGrants,
+		SessionMCPTools: rt.sessionMCP,
+		Executors:       []tools.Executor{rt.http},
+	}
+}
+
+// skillInstructions returns the preloaded skills' instructions for the run's
+// system prompt, as the runtime renders them for its current state; empty
+// when it has none.
+func (rt *runTools) skillInstructions() string {
+	if rt == nil || rt.activeSet == nil || rt.engine.skillsFactory == nil {
+		return ""
+	}
+	return rt.engine.skillsFactory.executor.PreloadedInstructions(rt.activeSet)
+}
+
+// promptTools returns the allowed_tools of task's prompt; nil when no prompt
+// has that task.
+func (e *Engine) promptTools(task string) []string {
+	if task == "" || e.promptRegistry == nil {
+		return nil
+	}
+	cfg, err := e.promptRegistry.LoadConfig(task)
+	if err != nil || cfg == nil {
+		return nil
+	}
+	return cfg.GetAllowedTools()
 }

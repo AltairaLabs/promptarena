@@ -36,7 +36,7 @@ func TestSkillGrants_CeilingCoversArenaDeclaredTools(t *testing.T) {
 	require.Contains(t, toolRegistry.GetTools(), "refund",
 		"the example declares a refund tool")
 
-	factory, _, err := discoverAndRegisterSkillTools(cfg, toolRegistry)
+	factory, err := discoverSkills(cfg, toolRegistry)
 	require.NoError(t, err)
 	require.NotNil(t, factory)
 
@@ -62,7 +62,7 @@ func TestSkillGrants_CeilingExcludesUndeclaredTools(t *testing.T) {
 	toolRegistry, err := buildToolRegistry(cfg)
 	require.NoError(t, err)
 
-	factory, _, err := discoverAndRegisterSkillTools(cfg, toolRegistry)
+	factory, err := discoverSkills(cfg, toolRegistry)
 	require.NoError(t, err)
 	granted := factory.executor.ToolsFor(skills.NewActiveSet())
 	registered := toolRegistry.GetTools()

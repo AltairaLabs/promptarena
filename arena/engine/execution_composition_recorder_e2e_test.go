@@ -226,7 +226,7 @@ func TestExecuteRun_CompositionRecorder(t *testing.T) {
 	scriptedExec := turnexecutors.NewScriptedExecutor(pipelineExec)
 	convExec := NewDefaultConversationExecutor(scriptedExec, nil, nil, nil, evalOrch)
 
-	transExec := newWorkflowTransitionExecutor(wfSpec, reg)
+	transExec := newWorkflowTransitionExecutor(wfSpec)
 
 	e := &Engine{
 		config: &arenaconfig.Config{

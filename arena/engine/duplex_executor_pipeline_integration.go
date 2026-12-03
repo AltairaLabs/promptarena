@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"net/http"
@@ -21,7 +20,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -318,6 +316,12 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 	if req.OnDuplexSession != nil {
 		duplexStage.SetSessionObserver(req.OnDuplexSession)
 	}
+	// The stage offers the session, and runs, only the tools the run's
+	// toolset holds, as the provider stage does on the text path.
+	if req.Toolset != nil {
+		duplexStage.SetToolExecution(de.toolRegistry, turnexecutors.ToolPolicyFor(req.Scenario),
+			stage.DuplexToolConfig{Toolset: req.Toolset}, nil)
+	}
 	// Pack guardrails run inside the duplex provider stage, as they run inside
 	// ProviderStage on the text path: on text bound for the session, on each
 	// chunk of assistant text, and on each completed assistant turn.
@@ -545,7 +549,6 @@ func (de *DuplexConversationExecutor) buildBaseSessionConfig(
 	de.applyResponseModalities(cfg, req)
 	de.applySelfPlayVADConfig(cfg, req)
 	de.applyScenarioVADConfig(cfg, req)
-	de.applyToolsConfig(cfg)
 	de.applyMockScenarioContext(cfg, req)
 	cfg.Sampling = duplexSampling(req)
 
@@ -711,44 +714,6 @@ func (de *DuplexConversationExecutor) applyScenarioVADConfig(
 		logger.Debug("buildBaseSessionConfig: VAD config from scenario",
 			"silence_threshold_ms", vad.SilenceThresholdMs,
 			"min_speech_ms", vad.MinSpeechMs)
-	}
-}
-
-// applyToolsConfig adds tools from the tool registry to the session config.
-func (de *DuplexConversationExecutor) applyToolsConfig(cfg *providers.StreamingInputConfig) {
-	if de.toolRegistry == nil {
-		return
-	}
-
-	toolDescs := de.toolRegistry.GetTools()
-	if len(toolDescs) == 0 {
-		return
-	}
-
-	cfg.Tools = make([]providers.StreamingToolDefinition, 0, len(toolDescs))
-	for _, td := range toolDescs {
-		cfg.Tools = append(cfg.Tools, de.convertToolDefinition(td))
-	}
-	logger.Debug("buildBaseSessionConfig: tools configured for streaming session",
-		"tool_count", len(cfg.Tools))
-}
-
-// convertToolDefinition converts a tool descriptor to a streaming tool definition.
-func (de *DuplexConversationExecutor) convertToolDefinition(
-	td *tools.ToolDescriptor,
-) providers.StreamingToolDefinition {
-	var params map[string]interface{}
-	if td.InputSchema != nil {
-		if err := json.Unmarshal(td.InputSchema, &params); err != nil {
-			logger.Debug("buildBaseSessionConfig: failed to parse tool schema",
-				"tool", td.Name, "error", err)
-			params = nil
-		}
-	}
-	return providers.StreamingToolDefinition{
-		Name:        td.Name,
-		Description: td.Description,
-		Parameters:  params,
 	}
 }
 

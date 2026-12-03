@@ -29,13 +29,6 @@ func TestSkillAllowedToolIssues(t *testing.T) {
 			want:    []string{`skill "billing": allowed-tools entry "escalate" is not a tool this pack defines`},
 		},
 		{
-			name:    "glob is an issue",
-			allowed: []string{"mcp__github__*"},
-			want: []string{
-				`skill "billing": allowed-tools entry "mcp__github__*" is a pattern; list each tool by its exact name`,
-			},
-		},
-		{
 			name:    "capability tool is not grantable",
 			allowed: []string{"memory__recall"},
 			want:    []string{`skill "billing": allowed-tools entry "memory__recall" is not a tool this pack defines`},

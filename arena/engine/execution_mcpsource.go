@@ -52,7 +52,10 @@ func (e *Engine) openScenarioSessionMCPSources(
 	// Per-run forked registry isolates this run's session-scoped servers
 	// from concurrent runs that may use the same logical names.
 	runMCPRegistry := e.mcpRegistry.Fork()
-	runScope := newMCPSourceScopeWithTools(runMCPRegistry, e.toolRegistry)
+	runScope := newSessionMCPSourceScope(runMCPRegistry)
+	// An engine without a tool registry runs no tools, so there is nothing to
+	// list the sources' tools for.
+	runScope.listTools = e.toolRegistry != nil
 	runScope.baseDir = e.configBaseDir()
 	runCtx = tools.WithMCPRegistry(ctx, runMCPRegistry)
 
@@ -88,11 +91,32 @@ func (e *Engine) openScenarioSessionMCPSources(
 	runCtx = withSandboxContainerIDs(runCtx, runScope.containerIDs())
 	runCtx = withSandboxPorts(runCtx, runScope.ports())
 	runCtx = withEvalDelivery(runCtx, runScope.deliverEvalFiles)
+	// The run's toolset offers what these sources listed; the engine's
+	// registry, shared by every run, never holds them.
+	runCtx = withSessionMCPTools(runCtx, runScope.listedTools())
 
 	return runCtx, func() {
 		closeSession()
 		closeScenario()
 	}, nil
+}
+
+type sessionMCPToolsKey struct{}
+
+// withSessionMCPTools returns a context carrying the tools a run's own MCP
+// sources listed. A no-op when there are none.
+func withSessionMCPTools(ctx context.Context, ds []*tools.ToolDescriptor) context.Context {
+	if len(ds) == 0 {
+		return ctx
+	}
+	return context.WithValue(ctx, sessionMCPToolsKey{}, ds)
+}
+
+// sessionMCPToolsFromContext returns the tools a run's own MCP sources
+// listed, nil when none were set.
+func sessionMCPToolsFromContext(ctx context.Context) []*tools.ToolDescriptor {
+	ds, _ := ctx.Value(sessionMCPToolsKey{}).([]*tools.ToolDescriptor)
+	return ds
 }
 
 type sandboxContainersKey struct{}

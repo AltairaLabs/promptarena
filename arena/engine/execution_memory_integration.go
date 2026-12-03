@@ -11,25 +11,17 @@ import (
 )
 
 // initMemory sets up the memory subsystem if the config enables it (a memory
-// block without `enabled: false`; see Config.MemoryEnabled).
-// Creates an InMemoryStore and registers the memory executor + tools.
-// The actual tool execution is real (not mocked) — the InMemoryStore
-// persists data across turns within a run.
+// block without `enabled: false`; see Config.MemoryEnabled). It creates the
+// InMemoryStore; the runtime's memory capability offers the memory tools and
+// binds each run's to that run's scope (tool_catalog.go). The tool execution
+// is real (not mocked): the InMemoryStore persists data across turns within a
+// run.
 func (e *Engine) initMemory() error {
 	if !e.config.MemoryEnabled() {
 		return nil
 	}
 
 	store := memory.NewInMemoryStore()
-
-	// One executor for the whole engine, constructed with no scope of its own.
-	// From v2.3.0 it reads the conversation's scope from the context, which
-	// each run binds via runTools.bindContext — so a single registration is
-	// safe even though the registry holds exactly one executor per name.
-	// Capturing a run's scope on the executor is what used to make one run's
-	// memories answer another's reads.
-	e.toolRegistry.RegisterExecutor(memory.NewExecutor(store, nil))
-	memory.RegisterMemoryTools(e.toolRegistry)
 
 	e.memoryStore = store
 	logger.Info("Memory subsystem initialized", "store", "in-memory")

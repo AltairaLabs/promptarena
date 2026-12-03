@@ -234,9 +234,16 @@ func (v *ConfigValidator) validateSkillAllowedTools() {
 	if len(v.config.LoadedSkillSources) == 0 {
 		return
 	}
+	check := ValidationCheck{Name: "Skill allowed-tools name defined tools", Passed: true}
 	reg := skills.NewRegistry()
 	if err := reg.Discover(v.config.SkillSources()); err != nil {
-		return // reported by the skills load
+		// A skill the runtime refuses to load (a pattern in allowed-tools, a bad
+		// SKILL.md) would fail the run, so it fails validation too.
+		check.Passed = false
+		check.Issues = append(check.Issues, err.Error())
+		v.errors = append(v.errors, err)
+		v.checks = append(v.checks, check)
+		return
 	}
 	defined := v.getDefinedToolNames()
 	skipBare := false
@@ -246,7 +253,6 @@ func (v *ConfigValidator) validateSkillAllowedTools() {
 		}
 	}
 
-	check := ValidationCheck{Name: "Skill allowed-tools name defined tools", Passed: true}
 	for _, sk := range reg.List() {
 		for _, issue := range SkillAllowedToolIssues(sk.Name, sk.AllowedTools, defined, skipBare) {
 			check.Passed = false

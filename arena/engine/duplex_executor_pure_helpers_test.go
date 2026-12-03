@@ -2,7 +2,6 @@ package engine
 
 import (
 	"context"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"testing"
@@ -15,7 +14,6 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/selfplay"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -75,33 +73,6 @@ func TestSelfplayHistoryView(t *testing.T) {
 		assert.Equal(t, "hello", out[0].Content, "content should be trimmed")
 		assert.Equal(t, "assistant", out[1].Role)
 		assert.Equal(t, "hi", out[1].Content)
-	})
-}
-
-func TestConvertToolDefinition(t *testing.T) {
-	de := &DuplexConversationExecutor{}
-
-	t.Run("parses valid input schema", func(t *testing.T) {
-		td := &tools.ToolDescriptor{
-			Name:        "t1",
-			Description: "desc",
-			InputSchema: json.RawMessage(`{"type":"object"}`),
-		}
-		got := de.convertToolDefinition(td)
-		assert.Equal(t, "t1", got.Name)
-		assert.Equal(t, "desc", got.Description)
-		assert.Equal(t, "object", got.Parameters["type"])
-	})
-
-	t.Run("nil schema yields nil params", func(t *testing.T) {
-		got := de.convertToolDefinition(&tools.ToolDescriptor{Name: "t2"})
-		assert.Nil(t, got.Parameters)
-	})
-
-	t.Run("invalid schema is swallowed to nil params", func(t *testing.T) {
-		td := &tools.ToolDescriptor{Name: "t3", InputSchema: json.RawMessage(`{not json`)}
-		got := de.convertToolDefinition(td)
-		assert.Nil(t, got.Parameters)
 	})
 }
 
