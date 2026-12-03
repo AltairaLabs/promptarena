@@ -8,6 +8,8 @@ import (
 	"strings"
 	"time"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools/mockmedia"
+
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/a2a"
 	a2amock "github.com/AltairaLabs/PromptKit/runtime/v2/a2a/mock"
@@ -138,7 +140,7 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	// A mock tool's mock_outputs files are stored here when it runs, and the
 	// output's ID is this store's reference, which reports and the web UI
 	// resolve to show the file.
-	toolRegistry.SetMediaStorage(mediaStorage)
+	mockmedia.Install(toolRegistry, mediaStorage)
 	// Checks that read stored media (audio_emotion, image_moderation) resolve
 	// a part's storage reference through the same store.
 	evalOrchestrator.SetMediaStorage(mediaStorage)
