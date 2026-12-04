@@ -460,3 +460,22 @@ func TestValidatePathContainment(t *testing.T) {
 		})
 	}
 }
+
+// The deprecated ValidateSkills still reports an allowed-tools entry the pack
+// does not define, as ValidateSkillErrors now does.
+func TestValidateSkills_DeprecatedReportsUnknownAllowedTools(t *testing.T) {
+	tmpDir := t.TempDir()
+	writeSkillMDWithTools(t, filepath.Join(tmpDir, "skills", "my-skill"),
+		"my-skill", "Skill with tools", []string{"existing_tool", "missing_tool"})
+	pack := &prompt.Pack{Pack: packspec.Pack{
+		Skills: []*prompt.SkillSourceConfig{{Path: "skills"}},
+		Tools: map[string]*prompt.PackTool{
+			"existing_tool": {Name: "existing_tool", Description: "Exists"},
+		},
+		Prompts: map[string]*prompt.PackPrompt{"p": {ID: "p"}},
+	}}
+
+	assert.Equal(t,
+		[]string{`skill "my-skill": allowed-tools entry "missing_tool" is not a tool this pack defines`},
+		ValidateSkills(pack, tmpDir))
+}

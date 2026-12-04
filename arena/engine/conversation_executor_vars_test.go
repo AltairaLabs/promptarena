@@ -10,6 +10,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/base"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -489,4 +490,28 @@ func (m *MockTestProvider) SupportsStreaming() bool {
 
 func (m *MockTestProvider) CalculateCost(inputTokens, outputTokens, cachedTokens int) types.CostInfo {
 	return types.CostInfo{}
+}
+
+// The deprecated ToolRegistry and SkillToolGrants reach every TurnRequest, so
+// a caller still setting them gets the v2.9.0 behaviour (or the explicit
+// SkillToolGrants error) rather than having them dropped.
+func TestBuildTurnRequest_ForwardsDeprecatedToolFields(t *testing.T) {
+	executor := NewDefaultConversationExecutor(nil, nil, nil, createTestPromptRegistry(t), nil)
+	reg := tools.NewRegistry()
+	req := ConversationRequest{
+		Config:          &arenaconfig.Config{ConfigDir: "/test"},
+		Scenario:        &arenaconfig.Scenario{TaskType: "restaurant-support"},
+		Provider:        &MockProvider{id: "test"},
+		ToolRegistry:    reg,
+		SkillToolGrants: func() []string { return []string{"refund"} },
+	}
+
+	turnReq := executor.buildTurnRequest(req, arenaconfig.TurnDefinition{Role: "user", Content: "Test"})
+
+	if turnReq.ToolRegistry != reg {
+		t.Fatal("ToolRegistry was not forwarded to the turn")
+	}
+	if turnReq.SkillToolGrants == nil || turnReq.SkillToolGrants()[0] != "refund" {
+		t.Fatal("SkillToolGrants was not forwarded to the turn")
+	}
 }

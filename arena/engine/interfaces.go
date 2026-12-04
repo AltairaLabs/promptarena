@@ -17,6 +17,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -184,6 +185,16 @@ type ConversationRequest struct {
 	// system prompt, for the run's current state. Nil when the run has no
 	// skills. Threaded onto every TurnRequest.
 	SkillInstructions func() string
+
+	// ToolRegistry is threaded onto every TurnRequest.ToolRegistry.
+	//
+	// Deprecated: set Toolset.
+	ToolRegistry *tools.Registry
+
+	// SkillToolGrants is threaded onto every TurnRequest.SkillToolGrants.
+	//
+	// Deprecated: set Toolset.
+	SkillToolGrants func() []string
 
 	// ContextEnricher is called before each turn to enrich the pipeline context.
 	// Used to inject per-run state (e.g., skill filters) into context for tool execution.
