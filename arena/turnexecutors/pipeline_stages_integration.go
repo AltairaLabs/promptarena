@@ -2,6 +2,7 @@ package turnexecutors
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"time"
 
@@ -55,6 +56,53 @@ type PipelineExecutor struct {
 	// topic_policy with no provider param, say) resolves the default
 	// classifier. Nil is fine.
 	inferenceRegistry *inference.Registry
+	// preloadedSkillInstructions is the fixed instructions block set by the
+	// deprecated SetPreloadedSkillInstructions, used for a turn whose request
+	// carries no SkillInstructions accessor.
+	preloadedSkillInstructions string
+}
+
+// registryFor returns the registry this turn uses: the request's deprecated
+// ToolRegistry when a caller still sets one, else the engine-wide registry.
+func (e *PipelineExecutor) registryFor(req *TurnRequest) *tools.Registry {
+	if req != nil && req.ToolRegistry != nil {
+		return req.ToolRegistry
+	}
+	return e.toolRegistry
+}
+
+// errSkillToolGrantsWithoutToolset is returned for a turn that sets the
+// deprecated SkillToolGrants without a Toolset.
+var errSkillToolGrantsWithoutToolset = errors.New(
+	"TurnRequest.SkillToolGrants is no longer supported without a Toolset: " +
+		"skills grant tools through TurnRequest.Toolset")
+
+// checkSkillToolGrants refuses a turn that relies on the deprecated
+// SkillToolGrants. With a Toolset the toolset already applies skill grants;
+// without one nothing would, and the granted tools would silently go missing.
+func checkSkillToolGrants(req *TurnRequest) error {
+	if req.SkillToolGrants != nil && req.Toolset == nil {
+		return errSkillToolGrantsWithoutToolset
+	}
+	return nil
+}
+
+// SetPreloadedSkillInstructions sets a fixed preloaded-skill instructions block
+// appended to the system prompt of every turn whose request has no
+// SkillInstructions accessor. An empty string disables it.
+//
+// Deprecated: set TurnRequest.SkillInstructions, which follows the run's
+// workflow state.
+func (e *PipelineExecutor) SetPreloadedSkillInstructions(instructions string) {
+	e.preloadedSkillInstructions = instructions
+}
+
+// skillInstructionsFor returns the preloaded-skill instructions for this turn.
+func (e *PipelineExecutor) skillInstructionsFor(req *TurnRequest) string {
+	if req.SkillInstructions != nil {
+		return req.SkillInstructions()
+	}
+	return e.preloadedSkillInstructions
 }
 
 // NewPipelineExecutor creates a new pipeline executor with the specified tool registry and media storage.
@@ -431,6 +479,9 @@ func convertTruncationStrategy(strategy string) stage.TruncationStrategy {
 func (e *PipelineExecutor) buildStagePipeline(
 	req *TurnRequest, baseVariables map[string]string,
 ) (*stage.StreamPipeline, error) {
+	if err := checkSkillToolGrants(req); err != nil {
+		return nil, err
+	}
 	logger.Debug("Building stage pipeline", "provider_type", fmt.Sprintf("%T", req.Provider))
 	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
@@ -504,12 +555,10 @@ func (e *PipelineExecutor) appendPromptContextStages(
 	// 4b. Append preloaded skill instructions to system_prompt so skills marked
 	// preload: true are active from the start of each state that admits them,
 	// without requiring the model to call skill__activate.
-	if req.SkillInstructions != nil {
-		if instructions := req.SkillInstructions(); instructions != "" {
-			stages = append(stages,
-				arenastages.NewSkillInstructionStageWithTurnState(instructions, turnState),
-			)
-		}
+	if instructions := e.skillInstructionsFor(req); instructions != "" {
+		stages = append(stages,
+			arenastages.NewSkillInstructionStageWithTurnState(instructions, turnState),
+		)
 	}
 
 	// 4a. Mock scenario context (for mock providers only)
@@ -584,7 +633,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	deps := stage.CompositionExecutorDeps{
 		PromptRegistry:  req.PromptRegistry,
 		Provider:        req.Provider,
-		ToolRegistry:    e.toolRegistry,
+		ToolRegistry:    e.registryFor(req),
 		Emitter:         emitter,
 		HookRegistry:    hookReg,
 		BaseVariables:   mergedVars,
@@ -774,7 +823,7 @@ func (e *PipelineExecutor) buildProviderStage(
 	emitter := emitterFromRequest(req)
 	hookReg := buildHookRegistry(req, guardrailHooks)
 	ps := stage.NewProviderStageWithTurnState(
-		req.Provider, e.toolRegistry, toolPolicy, providerConfig, emitter, hookReg, turnState,
+		req.Provider, e.registryFor(req), toolPolicy, providerConfig, emitter, hookReg, turnState,
 	)
 	// Workflow runs only. This is what lets a workflow__transition take effect
 	// within the turn that called it — the tool loop asks the resolver between
@@ -826,10 +875,21 @@ func resolverForTurn(resolver stage.WorkflowStateResolver, turnState *stage.Turn
 func loadGuardrailHooks(
 	req *TurnRequest, vars map[string]string, store storage.MediaStorageService,
 ) ([]hooks.ProviderHook, error) {
-	return LoadTaskGuardrails(req.PromptRegistry, req.TaskType, vars, store)
+	return LoadTaskGuardrailsWithStorage(req.PromptRegistry, req.TaskType, vars, store)
 }
 
 // LoadTaskGuardrails compiles the validators the prompt for taskType declares
+// into provider hooks, with no media storage: a guardrail that reads stored
+// media sees only inline media.
+//
+// Deprecated: use LoadTaskGuardrailsWithStorage with the run's media storage.
+func LoadTaskGuardrails(
+	registry *prompt.Registry, taskType string, vars map[string]string,
+) ([]hooks.ProviderHook, error) {
+	return LoadTaskGuardrailsWithStorage(registry, taskType, vars, nil)
+}
+
+// LoadTaskGuardrailsWithStorage compiles the validators the prompt for taskType declares
 // into provider hooks, by loadGuardrailHooks' rules: no registry, no task, a
 // template that fails to load, or no validators all mean no hooks, and only an
 // unregistered validator type is an error. The duplex voice path calls it too,
@@ -838,7 +898,7 @@ func loadGuardrailHooks(
 // store is the run's media storage: a guardrail that reads stored media
 // (image_moderation, audio_emotion) resolves a part's storage reference
 // through it. Nil leaves such a guardrail with only inline media.
-func LoadTaskGuardrails(
+func LoadTaskGuardrailsWithStorage(
 	registry *prompt.Registry, taskType string, vars map[string]string, store storage.MediaStorageService,
 ) ([]hooks.ProviderHook, error) {
 	if registry == nil {
@@ -883,7 +943,7 @@ func (e *PipelineExecutor) Execute(
 	// Inject consent overrides into context if present
 	if len(req.ConsentOverrides) > 0 {
 		ctx = consent.WithConsentOverrides(ctx, req.ConsentOverrides)
-		ctx = consent.WithToolRegistry(ctx, e.toolRegistry)
+		ctx = consent.WithToolRegistry(ctx, e.registryFor(req))
 	}
 
 	// Inject chaos config into context if present
@@ -942,6 +1002,9 @@ func (e *PipelineExecutor) buildCommonStreamingStages(
 	req *TurnRequest,
 	cfg StreamingStagesConfig,
 ) (*stage.StreamPipeline, error) {
+	if err := checkSkillToolGrants(req); err != nil {
+		return nil, err
+	}
 	mergedVars := mergePromptVars(req)
 	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
 	turnState := stage.NewTurnState()
@@ -1044,7 +1107,7 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
 	}
 	ps := stage.NewProviderStageWithTurnState(
-		req.Provider, e.toolRegistry, buildToolPolicy(req.Scenario),
+		req.Provider, e.registryFor(req), buildToolPolicy(req.Scenario),
 		providerConfig, emitterFromRequest(req), nil, turnState,
 	)
 	// Workflow runs: the same resolver the hooks path binds, so this turn's

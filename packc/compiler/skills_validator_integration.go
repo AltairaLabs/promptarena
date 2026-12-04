@@ -42,6 +42,15 @@ func validatePathContainment(rawPath, baseDir string) error {
 	return nil
 }
 
+// ValidateSkills returns the problems with the pack's skills' allowed-tools:
+// a tool that is not in the pack and so can never be granted.
+//
+// Deprecated: these are errors now; use ValidateSkillErrors, which reports
+// them along with every other skill configuration error.
+func ValidateSkills(pack *prompt.Pack, packDir string) []string {
+	return validateSkillAllowedTools(pack, packDir)
+}
+
 // ValidateSkillErrors returns blocking errors for skill configuration in the pack.
 func ValidateSkillErrors(pack *prompt.Pack, packDir string) []string {
 	var errs []string

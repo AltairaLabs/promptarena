@@ -141,3 +141,11 @@ func TestExecuteConversation_OtherErrorLeavesStopReasonEmpty(t *testing.T) {
 	assert.Empty(t, result.StopReason)
 	assert.Empty(t, result.StopLimit)
 }
+
+// The deprecated StopReasonMaxRounds still names the round limit, now the
+// StopLimit a budget_exhausted run reports.
+func TestStopReasonMaxRounds_NamesTheRoundLimit(t *testing.T) {
+	if StopReasonMaxRounds != "max_rounds" {
+		t.Fatalf("StopReasonMaxRounds = %q, want max_rounds", StopReasonMaxRounds)
+	}
+}

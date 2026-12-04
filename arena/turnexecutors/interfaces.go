@@ -31,6 +31,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -191,6 +192,19 @@ type TurnRequest struct {
 	// instructions to append to the system prompt for the run's current
 	// state (skills.Executor.PreloadedInstructions).
 	SkillInstructions func() string
+
+	// ToolRegistry, when non-nil, replaces the engine-wide registry for this
+	// turn's tool execution and consent lookups.
+	//
+	// Deprecated: set Toolset, which carries the run's tools.
+	ToolRegistry *tools.Registry
+
+	// SkillToolGrants was the run's skill tool-grant accessor. Skills now grant
+	// tools through Toolset, so a turn that sets SkillToolGrants without a
+	// Toolset fails rather than silently offering no granted tools.
+	//
+	// Deprecated: set Toolset.
+	SkillToolGrants func() []string
 }
 
 // StateStoreConfig wraps the state store configuration for turn executors

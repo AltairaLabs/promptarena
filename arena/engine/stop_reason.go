@@ -11,6 +11,13 @@ import (
 // wall-time budget, or the cost cap. RunResult.StopLimit names which one.
 const StopReasonBudgetExhausted = limits.KindBudgetExhausted
 
+// StopReasonMaxRounds is the round limit's name.
+//
+// Deprecated: a run stopped at the round limit now reports StopReason
+// StopReasonBudgetExhausted with StopLimit "max_rounds" (limits.LimitMaxRounds),
+// the value this constant holds.
+const StopReasonMaxRounds = limits.LimitMaxRounds
+
 // stopFor classifies a turn error into a machine-readable stop reason and the
 // limit it stopped at, so results can separate a run cut off by a limit from
 // one that broke. Both are empty when the error is not a stop at a limit.
