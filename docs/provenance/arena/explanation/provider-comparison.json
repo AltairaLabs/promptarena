@@ -1,878 +1,689 @@
 {
  "page": "docs/src/content/docs/arena/explanation/provider-comparison.md",
- "commit": "45cbd09a1d70928da45e071755b0c2172abfc8ca",
+ "commit": "2e1db7ebe66d24a4b2b02798e493101c33dcc3cd",
  "claims": [
   {
    "id": 1,
-   "claim": "OpenAI model id gpt-4o is a supported model (balanced, multimodal)",
+   "claim": "Arena runs the same scenario against each provider listed and scores every reply with the same assertions",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/engine/execution.go:205",
+    "arena/engine/execution.go:232"
+   ]
   },
   {
    "id": 2,
-   "claim": "OpenAI model id gpt-4o-mini is a supported model",
+   "claim": "A scenario names the providers that run it in spec.providers",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/arenaconfig/types.go:710",
+    "schemas/v1alpha1/scenario.json:648"
+   ]
   },
   {
    "id": 3,
-   "claim": "OpenAI model id gpt-4-turbo is a supported model",
+   "claim": "Each id in spec.providers must match a provider defined in the Arena config",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/arenaconfig/validator.go:324",
+    "arena/arenaconfig/validator.go:348"
+   ]
   },
   {
    "id": 4,
-   "claim": "apiVersion promptkit.altairalabs.ai/v1alpha1 is the scenario apiVersion",
+   "claim": "promptarena validate reports a spec.providers id that matches no provider as an error",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:547",
-    "schemas/v1alpha1/scenario.json:1067"
+    "arena/arenaconfig/validator.go:354",
+    "arena/cmd/promptarena/validate_json.go:122"
    ]
   },
   {
    "id": 5,
-   "claim": "kind Scenario is a valid resource kind",
+   "claim": "promptarena run --provider <id> narrows the provider set for the run",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:547",
-    "schemas/v1alpha1/scenario.json:1068"
+    "arena/cmd/promptarena/run.go:163",
+    "arena/engine/execution.go:280"
    ]
   },
   {
    "id": 6,
-   "claim": "metadata.name is a field of a scenario",
+   "claim": "The same turns and assertions apply to every provider, and each provider gets its own result",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:80",
-    "schemas/v1alpha1/scenario.json:1038"
+    "arena/engine/execution.go:232",
+    "arena/engine/types.go:51",
+    "arena/engine/types.go:56"
    ]
   },
   {
    "id": 7,
-   "claim": "spec is the top-level body key of a scenario",
+   "claim": "Mermaid edge: Scenario node (refund-policy) fans out to provider node openai-mini (type openai)",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:687",
-    "schemas/v1alpha1/scenario.json:1038"
+    "arena/engine/builder_integration.go:45",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 8,
-   "claim": "spec.task_type is a scenario field",
+   "claim": "Mermaid edge: Scenario fans out to provider node claude-sonnet (type claude)",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:689"
+    "arena/engine/builder_integration.go:40",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 9,
-   "claim": "spec.description is a scenario field",
+   "claim": "Mermaid edge: Scenario fans out to provider node gemini-flash (type gemini)",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:691"
+    "arena/engine/builder_integration.go:41",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 10,
-   "claim": "spec.providers is a list of provider names on a scenario, restricting the run to those providers",
+   "claim": "Mermaid edge: openai-mini provider converges on an Assertions node",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:705",
-    "arena/engine/execution.go:271",
-    "arena/engine/execution.go:278"
+    "arena/engine/eval_orchestrator.go:423",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 11,
-   "claim": "spec.turns is a list of turns on a scenario",
+   "claim": "Mermaid edge: claude-sonnet provider converges on an Assertions node",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:697"
+    "arena/engine/eval_orchestrator.go:423",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 12,
-   "claim": "a turn has a role field, with user as a valid value",
+   "claim": "Mermaid edge: gemini-flash provider converges on an Assertions node",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1143"
+    "arena/engine/eval_orchestrator.go:423",
+    "arena/engine/execution.go:232"
    ]
   },
   {
    "id": 13,
-   "claim": "a turn has a content field holding the user message",
+   "claim": "Mermaid edge: first Assertions node produces Result openai-mini",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1144"
+    "arena/engine/execution.go:992",
+    "arena/engine/types.go:56"
    ]
   },
   {
    "id": 14,
-   "claim": "a turn accepts an assertions list",
+   "claim": "Mermaid edge: second Assertions node produces Result claude-sonnet",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1189"
+    "arena/engine/execution.go:992",
+    "arena/engine/types.go:56"
    ]
   },
   {
    "id": 15,
-   "claim": "content_matches is a registered assertion type",
+   "claim": "Mermaid edge: third Assertions node produces Result gemini-flash",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/engine/execution.go:992",
+    "arena/engine/types.go:56"
+   ]
   },
   {
    "id": 16,
-   "claim": "assertion params accepts a pattern key for content_matches",
-   "verdict": "true",
-   "evidence": []
+   "claim": "Provider types are openai, claude, gemini, ollama, vllm, imagen, replay and mock",
+   "verdict": "false",
+   "evidence": [
+    "arena/claudecode/provider.go:29",
+    "arena/claudecode/provider.go:42",
+    "arena/engine/builder_integration.go:32",
+    "arena/engine/builder_integration.go:40",
+    "arena/engine/builder_integration.go:47"
+   ]
   },
   {
    "id": 17,
-   "claim": "assertion params accepts a message key",
-   "verdict": "false",
+   "claim": "Provider ids are free strings chosen by the author in each provider file",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:25",
-    "arena/assertions/types.go:38"
+    "schemas/v1alpha1/provider.json:102"
    ]
   },
   {
    "id": 18,
-   "claim": "Claude context window is 200K tokens",
-   "verdict": "false",
-   "evidence": []
+   "claim": "Per-turn assertions are placed on the turn (turns[].assertions)",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:994"
+   ]
   },
   {
    "id": 19,
-   "claim": "anthropic model id claude-3-5-sonnet-20241022 is a supported model",
+   "claim": "message sits beside params on an assertion entry, not inside params",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/assertions/validate_params.go:36",
+    "schemas/v1alpha1/scenario.json:120",
+    "schemas/v1alpha1/scenario.json:124"
+   ]
   },
   {
    "id": 20,
-   "claim": "anthropic model id claude-3-5-haiku-20241022 is a supported model",
+   "claim": "Validation rejects a param name an assertion does not accept (example max_msx for latency_budget)",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/assertions/validate_params.go:140",
+    "arena/cmd/promptarena/validate_json.go:165"
+   ]
   },
   {
    "id": 21,
-   "claim": "anthropic model id claude-3-opus-20240229 is a supported model",
+   "claim": "Validation rejects any scenario or turn field outside the schema",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/arenaconfig/loader.go:206",
+    "arena/arenaconfig/loader.go:523",
+    "schemas/v1alpha1/scenario.json:1101"
+   ]
   },
   {
    "id": 22,
-   "claim": "the Claude scenario example uses apiVersion promptkit.altairalabs.ai/v1alpha1 and kind Scenario",
+   "claim": "Example apiVersion is promptkit.altairalabs.ai/v1alpha1",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:547",
-    "schemas/v1alpha1/scenario.json:1067"
+    "arena/arenaconfig/loader.go:138"
    ]
   },
   {
    "id": 23,
-   "claim": "metadata.name claude-test is a valid scenario name",
+   "claim": "Example kind is Scenario",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:80"
+    "arena/arenaconfig/loader.go:553",
+    "arena/configschema/configschema.go:92"
    ]
   },
   {
    "id": 24,
-   "claim": "the Claude example's spec block is valid YAML and matches the scenario schema (providers and assertions nested under spec after description)",
-   "verdict": "false",
+   "claim": "Scenario metadata.name and metadata.labels are valid fields",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:687",
-    "schemas/v1alpha1/scenario.json:1038"
+    "arena/arenaconfig/loader.go:566",
+    "schemas/v1alpha1/scenario.json:359"
    ]
   },
   {
    "id": 25,
-   "claim": "providers: [claude-sonnet] is a valid spec.providers entry in the Claude example",
+   "claim": "spec.task_type accepts the value assistant",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:705",
-    "arena/engine/execution.go:278"
+    "arena/arenaconfig/validator.go:317",
+    "schemas/v1alpha1/scenario.json:613"
    ]
   },
   {
    "id": 26,
-   "claim": "assertions is a valid key placed directly under the scenario spec in the Claude example",
-   "verdict": "false",
+   "claim": "spec.description is a scenario field",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1189",
-    "arena/arenaconfig/types.go:687",
-    "schemas/v1alpha1/scenario.json:1038"
+    "schemas/v1alpha1/scenario.json:619"
    ]
   },
   {
    "id": 27,
-   "claim": "content_matches accepts pattern and message params at spec-level assertions",
-   "verdict": "false",
+   "claim": "Example spec.providers list [openai-mini, claude-sonnet, gemini-flash] refers to provider ids that must be defined in the Arena config",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1189",
-    "arena/arenaconfig/types.go:715"
+    "arena/arenaconfig/validator.go:348",
+    "arena/arenaconfig/validator.go:354"
    ]
   },
   {
    "id": 28,
+   "claim": "spec.turns is a list field of the scenario",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:632"
+   ]
+  },
+  {
+   "id": 29,
+   "claim": "A turn accepts role with value user",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:908"
+   ]
+  },
+  {
+   "id": 30,
+   "claim": "A turn accepts a content field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:912"
+   ]
+  },
+  {
+   "id": 31,
+   "claim": "A turn accepts an assertions list",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:994"
+   ]
+  },
+  {
+   "id": 32,
    "claim": "content_includes is a registered assertion type",
    "verdict": "true",
    "evidence": []
   },
   {
-   "id": 29,
-   "claim": "content_includes accepts a patterns list param",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 30,
-   "claim": "llm_judge is a registered assertion/eval type",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 31,
-   "claim": "llm_judge accepts a criteria param",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 32,
-   "claim": "llm_judge accepts a judge_provider param holding a provider id in the form openai/gpt-4o-mini",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:93"
-   ]
-  },
-  {
    "id": 33,
-   "claim": "Claude Sonnet is available under the model id claude-sonnet-style alias in the examples (providers: claude-sonnet)",
+   "claim": "content_includes takes a params.patterns list",
    "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/types.go:705"
-   ]
+   "evidence": []
   },
   {
    "id": 34,
-   "claim": "gemini model id gemini-1.5-pro is a supported model",
+   "claim": "message is a valid assertion-wrapper field",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "schemas/v1alpha1/scenario.json:124"
+   ]
   },
   {
    "id": 35,
-   "claim": "gemini model id gemini-1.5-flash is a supported model",
+   "claim": "llm_judge is a registered assertion type",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 36,
-   "claim": "gemini model id gemini-2.0-flash-exp is a supported model",
+   "claim": "llm_judge takes a params.criteria field",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 37,
-   "claim": "the Gemini scenario example uses apiVersion promptkit.altairalabs.ai/v1alpha1 and kind Scenario",
+   "claim": "llm_judge takes a params.judge field naming a judge",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:547",
-    "schemas/v1alpha1/scenario.json:1067"
+    "arena/arenaconfig/judge_param.go:56",
+    "arena/arenaconfig/judge_param.go:64",
+    "arena/arenaconfig/loader.go:263"
    ]
   },
   {
    "id": 38,
-   "claim": "providers: [gemini-flash] is a valid spec.providers entry, and the example's YAML nesting is valid",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
+   "claim": "latency_budget is a registered assertion type",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 39,
-   "claim": "content_includes with a patterns param is used in the Gemini example",
+   "claim": "latency_budget takes params.max_ms (example value 5000)",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 40,
-   "claim": "Ollama is a supported provider and llama3.2:1b is a supported model id",
+   "claim": "The judge value names an entry in the Arena config spec.judges",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "arena/arenaconfig/judge_param.go:61",
+    "arena/arenaconfig/types.go:93",
+    "schemas/v1alpha1/arena.json:652"
+   ]
   },
   {
    "id": 41,
-   "claim": "llama3.2:3b is a supported Ollama model id",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "spec.judges maps a judge name to one of the configured providers",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:1063",
+    "arena/arenaconfig/loader.go:1069",
+    "schemas/v1alpha1/arena.json:1733"
+   ]
   },
   {
    "id": 42,
-   "claim": "mistral is a supported Ollama model id",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "A judge name that spec.judges does not define fails when the config loads",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/judge_param.go:61",
+    "arena/arenaconfig/loader.go:263"
+   ]
   },
   {
    "id": 43,
-   "claim": "llava is a supported Ollama vision model id",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "An llm_judge can pick its judge with params.provider",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/judge_param.go:64"
+   ]
   },
   {
    "id": 44,
-   "claim": "deepseek-r1 is a supported Ollama model id",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "metadata.labels tags scenarios and can be used to group them",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:566",
+    "arena/engine/types.go:59",
+    "schemas/v1alpha1/scenario.json:371"
+   ]
   },
   {
    "id": 45,
-   "claim": "the Ollama provider exposes an OpenAI-compatible API",
+   "claim": "The openai type covers the GPT-5.x and GPT-6.x model families",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 46,
-   "claim": "Ollama runs with no rate limits on the local machine",
-   "verdict": "unverified",
+   "claim": "gpt-5.4 and gpt-5.4-mini are openai model ids",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 47,
-   "claim": "providers: [ollama-llama] is a valid spec.providers entry in the Ollama example and the example YAML nesting is valid",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
+   "claim": "o3 is an openai reasoning model id",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 48,
-   "claim": "content_includes with patterns param is used in the Ollama example",
+   "claim": "The claude type covers the Claude families",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 49,
-   "claim": "content_includes with a patterns list is an assertion for provider-agnostic checks",
+   "claim": "Claude 4.5 family context window is 200K tokens",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 50,
-   "claim": "content_matches pattern param accepts a length-range regex such as ^.{50,500}$",
+   "claim": "Claude 4.6 and later and Claude 5 context window is 1M tokens",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 51,
-   "claim": "llm_judge is used with criteria and judge_provider params in the tone example",
-   "verdict": "false",
+   "claim": "Claude supports structured output through a json_schema response format",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 52,
-   "claim": "Arena does not provide a built-in response time assertion",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/eval_orchestrator.go:448"
-   ]
+   "claim": "The gemini type covers Gemini 3.x and 4 models",
+   "verdict": "unverified",
+   "evidence": []
   },
   {
    "id": 53,
-   "claim": "Response latency can be observed in test output reports",
+   "claim": "gemini-3.8-flash is a Gemini model id",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/eval_orchestrator.go:448",
-    "arena/engine/types.go:68"
-   ]
+   "evidence": []
   },
   {
    "id": 54,
-   "claim": "the long-document example uses a context.document field on a scenario",
-   "verdict": "dead",
-   "evidence": [
-    "arena/arenaconfig/types.go:698",
-    "arena/cmd/promptarena/prompt-debug_interactive.go:223"
-   ]
+   "claim": "Gemini multimodal support covers vision and audio",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 55,
-   "claim": "providers claude-sonnet and gemini-pro are used in the long-context example",
+   "claim": "Gemini tools are sent in the Google AI Studio format",
    "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/types.go:705"
-   ]
+   "evidence": []
   },
   {
    "id": 56,
-   "claim": "the ${fixtures.<name>} variable syntax is supported in context values",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:698"
-   ]
+   "claim": "The ollama type talks to a local server over an OpenAI-compatible API",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 57,
-   "claim": "llm_judge criteria string is used in the long-document example",
-   "verdict": "true",
+   "claim": "Typical ollama model ids include llama3.2:1b, llama3.2:3b, mistral, llava and deepseek-r1",
+   "verdict": "unverified",
    "evidence": []
   },
   {
    "id": 58,
-   "claim": "OpenAI gpt-4o-mini pricing is $0.15 input and $0.60 output per 1M tokens",
-   "verdict": "true",
+   "claim": "The ollama provider has no rate limits from the provider side",
+   "verdict": "unverified",
    "evidence": []
   },
   {
    "id": 59,
-   "claim": "OpenAI gpt-4o pricing is $2.50 input and $10.00 output per 1M tokens",
+   "claim": "A numbered-list assertion such as ^1\\. .+ is a regex that content_matches would evaluate against the whole reply",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 60,
-   "claim": "Anthropic claude-haiku pricing is $0.25 input and $1.25 output per 1M tokens",
-   "verdict": "false",
+   "claim": "content_includes matches case-insensitively",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 61,
-   "claim": "Anthropic claude-sonnet pricing is $3.00 input and $15.00 output per 1M tokens",
+   "claim": "content_includes requires every pattern to match",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 62,
-   "claim": "Google gemini-flash pricing is $0.075 input and $0.30 output per 1M tokens",
+   "claim": "content_matches is an unanchored regular expression that the author anchors with ^ and $",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 63,
-   "claim": "Google gemini-pro pricing is $1.25 input and $5.00 output per 1M tokens",
+   "claim": "The . in content_matches does not match newlines",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 64,
-   "claim": "Ollama local inference costs $0.00 per token",
+   "claim": "The pattern ^.{50,500}$ fails on a multi-line reply",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 65,
-   "claim": "providers list accepts ollama-llama in a local tier",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:68"
-   ]
-  },
-  {
-   "id": 66,
-   "claim": "provider mock exists as a built-in provider type for smoke tests",
+   "claim": "latency_budget with max_ms fails a turn whose response time exceeds the ceiling",
    "verdict": "true",
    "evidence": []
   },
   {
-   "id": 67,
-   "claim": "providers openai-mini and gemini-flash are used in the integration tier",
-   "verdict": "false",
+   "id": 66,
+   "claim": "Run results record a duration for each run",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:68"
+    "arena/engine/execution.go:992",
+    "arena/engine/types.go:68"
    ]
+  },
+  {
+   "id": 67,
+   "claim": "The openai, claude and gemini provider types accept images",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 68,
-   "claim": "providers openai-gpt4o and claude-sonnet are used in the quality tier",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:68"
-   ]
+   "claim": "tools_called takes a tool_names parameter",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 69,
-   "claim": "the total estimated cost per run is about $1.10 excluding local tests (0.10 + 1.00)",
+   "claim": "tool_calls_with_args takes tool_name and expected_args parameters",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 70,
-   "claim": "a turn can carry a name field",
-   "verdict": "false",
+   "claim": "Images attach to a turn through a parts list with media content",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1142",
-    "schemas/v1alpha1/scenario.json"
+    "schemas/v1alpha1/scenario.json:894",
+    "schemas/v1alpha1/scenario.json:915"
    ]
   },
   {
    "id": 71,
-   "claim": "a turn block can carry a providers list in the tool calling example",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:1142"
-   ]
+   "claim": "The tool-call assertions work across providers",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 72,
-   "claim": "tools_called is a registered assertion type",
+   "claim": "Arena reports cost from the runtime's pricing table, so prices are not kept in the Arena config",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 73,
-   "claim": "tools_called accepts a tools list param",
+   "claim": "Claude Haiku 5.5 costs $0.10 per million input tokens for prompts up to 100K tokens",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 74,
-   "claim": "conversation_assertions is a valid key on a scenario or turn",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:1142",
-    "arena/arenaconfig/types.go:707"
-   ]
+   "claim": "Claude Haiku 5.5 costs $0.50 per million output tokens",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 75,
-   "claim": "tool_calls_with_args is a registered assertion type",
+   "claim": "Gemini 3.5 Flash Lite costs $0.30 per million input tokens",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 76,
-   "claim": "tool_calls_with_args accepts tool and expected_args params",
-   "verdict": "false",
+   "claim": "Gemini 3.5 Flash Lite costs $2.50 per million output tokens",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 77,
-   "claim": "Gemini tool calling uses the Google AI Studio format",
-   "verdict": "unverified",
+   "claim": "Mid-tier models run about $1 to $3 per million input tokens and $5 to $15 per million output tokens",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 78,
-   "claim": "the OpenAI provider supports native JSON mode through a response_format option",
-   "verdict": "false",
-   "evidence": [
-    "schemas/v1alpha1/provider.json:1"
-   ]
+   "claim": "Claude Sonnet costs $3.00 input and $15.00 output per million tokens from 3.5 through 4.6",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 79,
-   "claim": "json_object is a valid response_format value for OpenAI",
-   "verdict": "false",
+   "claim": "Claude Sonnet 5.5 costs $2.00 input and $10.00 output per million tokens",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 80,
-   "claim": "type openai is a valid provider type in a providers list",
+   "claim": "Gemini 3.8 Flash costs $0.75 input and $3.75 output per million tokens",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 81,
-   "claim": "the Anthropic provider has no native JSON mode and JSON is obtained by prompting",
+   "claim": "The runtime's OpenAI pricing table stops at gpt-5-mini and gpt-5-nano",
    "verdict": "false",
    "evidence": []
   },
   {
    "id": 82,
-   "claim": "type anthropic is a valid provider type",
+   "claim": "Later OpenAI models report a cost of $0 unless the provider config sets pricing",
    "verdict": "false",
    "evidence": []
   },
   {
    "id": 83,
-   "claim": "the Gemini provider supports schema-based structured generation",
+   "claim": "Ollama costs $0 because the runtime prices local models at zero",
    "verdict": "true",
    "evidence": []
   },
   {
    "id": 84,
-   "claim": "type google is a valid provider type",
+   "claim": "The mock provider and Ollama cost nothing",
    "verdict": "false",
    "evidence": []
   },
   {
    "id": 85,
-   "claim": "all three providers (OpenAI, Claude, Gemini) accept image input",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 86,
-   "claim": "a turn accepts an image field pointing to a local file path",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:1148"
-   ]
-  },
-  {
-   "id": 87,
-   "claim": "model short names gpt-4o, claude-opus and gemini-pro are used as providers in the image example",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:705"
-   ]
-  },
-  {
-   "id": 88,
-   "claim": "content_includes accepts patterns objects, colors, scene in the image example",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 89,
-   "claim": "a scenario may list multiple providers to run the same scenario across them",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/execution.go:271",
-    "arena/engine/execution.go:281"
-   ]
-  },
-  {
-   "id": 90,
-   "claim": "providers openai-gpt4o-mini, claude-sonnet and gemini-flash are used in the cross-provider baseline",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/types.go:705"
-   ]
-  },
-  {
-   "id": 91,
-   "claim": "content_includes with patterns refund, policy, days is used in the baseline",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 92,
-   "claim": "a turn entry accepts a name field and a providers field in the provider-specific example",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:1142"
-   ]
-  },
-  {
-   "id": 93,
-   "claim": "providers claude-sonnet and gemini-flash with context.document are used in the provider-specific example",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:1142",
-    "arena/arenaconfig/types.go:698"
-   ]
-  },
-  {
-   "id": 94,
-   "claim": "context.document accepts a ${fixtures.100k_token_doc} reference",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:698"
-   ]
-  },
-  {
-   "id": 95,
-   "claim": "Arena has no primary_provider or fallback_providers failover",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/types.go:687",
-    "schemas/v1alpha1/scenario.json:1038"
-   ]
-  },
-  {
-   "id": 96,
-   "claim": "primary_provider is a scenario field",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 97,
-   "claim": "fallback_providers is a scenario field",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 98,
-   "claim": "spec.scenarios is a list field of per-provider scenario entries",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 99,
-   "claim": "a scenario entry accepts a provider key",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 100,
-   "claim": "a scenario entry accepts an expected_to_work key",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 101,
-   "claim": "content_includes with patterns key and llm_judge with criteria are the recommended provider-agnostic assertions",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 102,
-   "claim": "content_matches with a pattern like ^Here are 3 is an assertion pattern in the avoid example",
-   "verdict": "true",
-   "evidence": []
-  },
-  {
-   "id": 103,
-   "claim": "a spec-level tags field accepts a list such as fast-providers",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687",
-    "schemas/v1alpha1/scenario.json:1038"
-   ]
-  },
-  {
-   "id": 104,
-   "claim": "providers openai-mini, gemini-flash and claude-haiku are used in the tags example",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/types.go:705"
-   ]
-  },
-  {
-   "id": 105,
-   "claim": "a second scenario entry with name and tags premium-providers can be listed under spec in the tags example",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:687"
-   ]
-  },
-  {
-   "id": 106,
-   "claim": "promptarena run is a CLI command",
+   "claim": "Example command: promptarena run --provider openai-mini",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:163"
    ]
   },
   {
-   "id": 107,
-   "claim": "promptarena run accepts a --provider flag",
+   "id": 86,
+   "claim": "Example command: promptarena run --provider claude-sonnet",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:163",
-    "arena/cmd/promptarena/run.go:318"
+    "arena/cmd/promptarena/run.go:163"
    ]
   },
   {
-   "id": 108,
-   "claim": "promptarena run --provider gemini-flash is a valid invocation (a provider id from the config)",
+   "id": 87,
+   "claim": "Arena compares providers and does not route between them; each provider runs separately and produces its own result",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:318",
-    "arena/engine/execution.go:271"
+    "arena/engine/execution.go:232",
+    "arena/engine/trials.go:152"
    ]
   },
   {
-   "id": 109,
-   "claim": "promptarena run --provider claude-sonnet is a valid invocation",
+   "id": 88,
+   "claim": "Per-provider results are available as JSON summaries",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:318",
-    "arena/engine/execution.go:271"
+    "arena/cmd/promptarena/run.go:59",
+    "arena/results/json/json_repository.go:22",
+    "arena/results/json/json_repository.go:74"
    ]
   },
   {
-   "id": 110,
-   "claim": "a top-level benchmark block with frequency, providers, scenarios, and track keys is a supported config",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:68",
-    "schemas/v1alpha1/arena.json:1"
-   ]
-  },
-  {
-   "id": 111,
-   "claim": "standard_benchmark_suite is a built-in scenario suite name",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:68"
-   ]
-  },
-  {
-   "id": 112,
-   "claim": "pass_rate is a tracked benchmark metric",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/trials.go:592",
-    "arena/engine/types.go:120"
-   ]
-  },
-  {
-   "id": 113,
-   "claim": "average_response_time is a tracked benchmark metric",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/types.go:68"
-   ]
-  },
-  {
-   "id": 114,
-   "claim": "cost_per_run is a tracked benchmark metric",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/types.go:68"
-   ]
-  },
-  {
-   "id": 115,
-   "claim": "quality_scores is a tracked benchmark metric",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/types.go:68"
-   ]
-  },
-  {
-   "id": 116,
-   "claim": "the link /arena/explanation/testing-philosophy/ resolves to an existing page",
+   "id": 89,
+   "claim": "Route /arena/explanation/testing-philosophy/ exists",
    "verdict": "true",
    "evidence": []
   },
   {
-   "id": 117,
-   "claim": "the link /arena/explanation/validation-strategies/ resolves to an existing page",
+   "id": 90,
+   "claim": "Route /arena/explanation/validation-strategies/ exists",
    "verdict": "true",
    "evidence": []
   },
   {
-   "id": 118,
-   "claim": "the link /arena/how-to/providers/configure-providers/ resolves to an existing page",
+   "id": 91,
+   "claim": "Route /arena/how-to/providers/configure-providers/ exists",
    "verdict": "true",
    "evidence": []
   },
   {
-   "id": 119,
-   "claim": "the link /arena/tutorials/02-multi-provider/ resolves to an existing page",
+   "id": 92,
+   "claim": "Route /arena/tutorials/02-multi-provider/ exists",
    "verdict": "true",
    "evidence": []
-  },
-  {
-   "id": 9501,
-   "claim": "promptarena validate reports a spec.providers id that matches no configured provider as an error",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/validator.go:319",
-    "arena/arenaconfig/validator.go:340-349"
-   ]
   }
  ]
 }

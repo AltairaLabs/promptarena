@@ -2,18 +2,23 @@
 title: Provider Comparison Guide
 description: How providers differ in style, capability, context and cost, and how Arena runs one scenario against several of them.
 verified:
-  commit: 45cbd09a1d70928da45e071755b0c2172abfc8ca
+  commit: 2e1db7ebe66d24a4b2b02798e493101c33dcc3cd
   sources:
+    - arena/arenaconfig/judge_param.go
     - arena/arenaconfig/loader.go
     - arena/arenaconfig/types.go
     - arena/arenaconfig/validator.go
-    - arena/assertions/types.go
-    - arena/cmd/promptarena/prompt-debug_interactive.go
+    - arena/assertions/validate_params.go
+    - arena/claudecode/provider.go
     - arena/cmd/promptarena/run.go
+    - arena/cmd/promptarena/validate_json.go
+    - arena/configschema/configschema.go
+    - arena/engine/builder_integration.go
     - arena/engine/eval_orchestrator.go
     - arena/engine/execution.go
     - arena/engine/trials.go
     - arena/engine/types.go
+    - arena/results/json/json_repository.go
     - schemas/v1alpha1/arena.json
     - schemas/v1alpha1/provider.json
     - schemas/v1alpha1/scenario.json
@@ -39,7 +44,7 @@ flowchart LR
   A3 --> R3["Result: gemini-flash"]
 ```
 
-Provider types include `openai`, `claude`, `gemini`, `ollama`, `vllm`, `imagen`, `replay` and `mock` (for tests). This page compares the first four. The provider ids are free strings that you choose in each provider file.
+Provider types include `openai`, `claude`, `claude-code`, `gemini`, `ollama`, `vllm`, `imagen`, `replay` and `mock` (for tests). This page compares `openai`, `claude`, `claude-code`, `gemini` and `ollama`. The provider ids are free strings that you choose in each provider file.
 
 A scenario that compares three providers looks like this. Per-turn assertions go on the turn, and `message` sits beside `params`, not inside it. Validation rejects a param name an assertion does not accept (`max_msx` for `latency_budget`, for example) and any scenario or turn field outside the schema.
 
@@ -84,6 +89,12 @@ The `openai` type covers the GPT-5.x and GPT-6.x models, such as `gpt-5.4` and `
 
 The `claude` type covers the Claude families. The context window is 200K tokens for the Claude 4.5 family and 1M tokens for Claude 4.6 and later and for Claude 5, according to the runtime's table. Replies tend to be longer and more narrative, with paragraphs in place of lists. Claude supports structured output through a `json_schema` response format, and it follows long, complex instructions well. That makes it a strong choice for long-document analysis and for sensitive content.
 
+### Claude Code
+
+The `claude-code` type runs each call through the Claude Code CLI (`claude -p`) on your signed-in Claude subscription instead of the Anthropic API. The model family is the same as with `claude`, and the transport differs. A large or repeated run draws on subscription usage and has no per-call charge, which suits sweeps that would be expensive through the API.
+
+The transport carries limits. Messages go out as text, so images, audio and documents in a message are dropped. Claude Code's own tools are off: the provider describes your scenario's tools in the system prompt, the model replies with a JSON object naming the calls, and the provider returns them as ordinary tool calls, so tool assertions work as with other providers. The CLI returns a reply only when it is complete, so a streaming turn receives it as a single chunk. `defaults` such as `temperature` and `max_tokens` are not applied, and subscription usage limits apply. See [Configure LLM Providers](/arena/how-to/providers/configure-providers/#claude-code) for setup.
+
 ### Gemini
 
 The `gemini` type covers the Gemini 3.x and 4 models, such as `gemini-3.8-flash`. Gemini is fast and inexpensive, and its multimodal support covers vision and audio. Replies tend to be direct, mixing bullets and paragraphs. Gemini tools go out in the Google AI Studio format.
@@ -116,10 +127,11 @@ Arena reports cost from the runtime's pricing table, so you do not maintain pric
 
 - Small models cost cents to a few dollars per million tokens. Claude Haiku 5.5 is $0.10 input and $0.50 output per million tokens for prompts up to 100K tokens, and Gemini 3.5 Flash Lite is $0.30 and $2.50.
 - Mid-tier models run from about $1 to $3 per million input tokens and $5 to $15 output. Claude Sonnet is $3.00 and $15.00 from 3.5 through 4.6, and Sonnet 5.5 is $2.00 and $10.00. Gemini 3.8 Flash is $0.75 and $3.75.
-- The runtime's OpenAI table stops at `gpt-5-mini` and `gpt-5-nano`. Later OpenAI models report a cost of $0 unless the provider config sets `pricing`.
+- The runtime's OpenAI table covers the current gpt-5.x and gpt-6.x models. A model id missing from the table is reported unpriced, unless the provider config sets `pricing`.
 - Ollama is $0, because the runtime prices local models at zero.
+- `claude-code` reports the list-price figure that Claude Code gives. On a subscription that figure is notional.
 
-These prices point to a tiered strategy. Run local or mock providers while you write scenarios, run a small hosted model in routine CI, and reserve the premium models for pre-release validation. The `mock` provider and Ollama cost nothing, so they carry most of your iteration. Use `--provider` to select the tier:
+These prices point to a tiered strategy. Run local or mock providers while you write scenarios, run a small hosted model in routine CI, and reserve the premium models for pre-release validation. Ollama and the `mock` provider cost nothing real, so they carry most of your iteration. The `mock` provider still reports a synthetic cost of $0.01 per 1K tokens in Arena's totals. Use `--provider` to select the tier:
 
 ```bash
 promptarena run --provider openai-mini
