@@ -1,1058 +1,1432 @@
 {
  "page": "docs/src/content/docs/arena/how-to/providers/configure-providers.md",
- "commit": "02ec7c860b978fcce24022d9ccb868d94208c751",
+ "commit": "2e1db7ebe66d24a4b2b02798e493101c33dcc3cd",
  "claims": [
   {
    "id": 1,
-   "claim": "Provider configs define how PromptArena connects to LLM services and specify authentication, model selection and default parameters",
+   "claim": "Description lists provider types: OpenAI, Anthropic, Gemini, Claude Code, Azure, Ollama, vLLM and gateway providers",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:397",
-    "schemas/v1alpha1/provider.json:100"
+    "arena/engine/builder_integration.go:32",
+    "arena/engine/builder_integration.go:40",
+    "arena/engine/builder_integration.go:47",
+    "schemas/v1alpha1/provider.json:105"
    ]
   },
   {
    "id": 2,
-   "claim": "Built-in provider types exist for OpenAI, Anthropic and Google (Gemini) services",
-   "verdict": "true",
+   "claim": "verified.sources list (lines 7-28) names files that exist in the repo",
+   "verdict": "false",
    "evidence": [
-    "arena/engine/builder_integration.go:380"
+    "arena/engine/eval_orchestrator.go",
+    "arena/engine/inference_registry.go"
    ]
   },
   {
    "id": 3,
-   "claim": "Command 'promptarena init my-test --quick --provider openai' creates a project with an OpenAI provider",
+   "claim": "promptarena init creates a config.arena.yaml file",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/init.go:197",
-    "arena/templates/builtin/quick-start/template.yaml:24"
+    "arena/templates/builtin/quick-start/template.yaml:34"
    ]
   },
   {
    "id": 4,
-   "claim": "promptarena init accepts a --quick flag",
+   "claim": "Command: promptarena init my-test --quick --provider openai",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/init.go"
+    "arena/cmd/promptarena/init.go:170",
+    "arena/cmd/promptarena/init.go:62"
    ]
   },
   {
    "id": 5,
-   "claim": "promptarena init accepts a --provider flag",
+   "claim": "init accepts a --quick flag",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/init.go:197"
+    "arena/cmd/promptarena/init.go:66"
    ]
   },
   {
    "id": 6,
-   "claim": "Running 'promptarena init my-test' without flags prompts interactively for a provider",
+   "claim": "init accepts a --provider flag",
    "verdict": "true",
    "evidence": [
-    "arena/templates/builtin/quick-start/template.yaml:21"
+    "arena/cmd/promptarena/init.go:74"
    ]
   },
   {
    "id": 7,
-   "claim": "The interactive init provider prompt offers openai, anthropic, google and mock",
-   "verdict": "false",
+   "claim": "--provider accepts mock, openai, claude and gemini",
+   "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/init.go:197",
+    "arena/cmd/promptarena/init.go:209",
+    "arena/cmd/promptarena/init.go:74",
     "arena/templates/builtin/quick-start/template.yaml:24"
    ]
   },
   {
    "id": 8,
-   "claim": "init generates a provider config with correct API version and schema, recommended model defaults and a ready-to-use configuration",
+   "claim": "Without --provider, init prompts for the provider",
    "verdict": "false",
    "evidence": [
-    "arena/engine/builder_integration.go:380"
+    "arena/cmd/promptarena/init.go:170",
+    "arena/cmd/promptarena/init.go:177",
+    "arena/cmd/promptarena/init_interactive.go:12",
+    "arena/templates/builtin/quick-start/template.yaml:25"
    ]
   },
   {
    "id": 9,
-   "claim": "init sets up environment variables through a .env file",
+   "claim": "The generator writes providers/<name>.provider.yaml",
    "verdict": "true",
    "evidence": [
-    "arena/templates/builtin/quick-start/template.yaml"
-   ]
-  },
-  {
-   "id": 10,
-   "claim": "Provider files are placed in a providers/ directory and referenced from arena.yaml",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/loader.go:598",
-    "arena/arenaconfig/loader.go:679",
     "arena/templates/builtin/quick-start/template.yaml:40"
    ]
   },
   {
+   "id": 10,
+   "claim": "The generated provider file contains id, type and model",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
    "id": 11,
-   "claim": "apiVersion value promptkit.altairalabs.ai/v1alpha1 is the provider manifest version",
+   "claim": "The generator writes a .env.example file listing API key variables",
    "verdict": "true",
    "evidence": [
-    "schemas/v1alpha1/provider.json:274"
+    "arena/templates/builtin/quick-start/template.yaml:50"
    ]
   },
   {
    "id": 12,
-   "claim": "kind value Provider is a valid manifest kind",
+   "claim": "A --no-env flag skips the .env.example file",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:540",
-    "schemas/v1alpha1/provider.json:304"
+    "arena/cmd/promptarena/init.go:225",
+    "arena/cmd/promptarena/init.go:71",
+    "arena/templates/builtin/quick-start/template.yaml:50"
    ]
   },
   {
    "id": 13,
-   "claim": "metadata.name is a field of a provider manifest",
-   "verdict": "true",
+   "claim": "Only spec.type is required in a provider file",
+   "verdict": "false",
    "evidence": [
-    "schemas/v1alpha1/provider.json:37"
+    "schemas/v1alpha1/provider.json:202",
+    "schemas/v1alpha1/provider.json:294"
    ]
   },
   {
    "id": 14,
-   "claim": "metadata.labels is a map field of a provider manifest, used with provider label values",
-   "verdict": "dead",
+   "claim": "apiVersion value is promptkit.altairalabs.ai/v1alpha1",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/ignored_fields.go:73",
-    "arena/arenaconfig/loader.go:543"
+    "schemas/v1alpha1/provider.json:303",
+    "schemas/v1alpha1/provider.json:306"
    ]
   },
   {
    "id": 15,
-   "claim": "spec.type is a field of the provider spec",
+   "claim": "kind value is Provider",
    "verdict": "true",
    "evidence": [
-    "schemas/v1alpha1/provider.json:105"
+    "arena/configschema/configschema.go:94",
+    "schemas/v1alpha1/provider.json:304"
    ]
   },
   {
    "id": 16,
-   "claim": "spec.model is a field of the provider spec",
+   "claim": "metadata.name field is used as the provider name",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:406",
-    "schemas/v1alpha1/provider.json:108"
+    "schemas/v1alpha1/provider.json:35"
    ]
   },
   {
    "id": 17,
-   "claim": "spec.capabilities is a list field of the provider spec",
+   "claim": "spec.type accepts the value openai",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:732",
-    "schemas/v1alpha1/provider.json:169"
+    "arena/engine/builder_integration.go:45",
+    "schemas/v1alpha1/provider.json:105"
    ]
   },
   {
    "id": 18,
-   "claim": "spec.defaults accepts temperature, max_tokens and top_p",
+   "claim": "spec.model is a field of the provider spec",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:416",
-    "schemas/v1alpha1/provider.json:206"
+    "schemas/v1alpha1/provider.json:108"
    ]
   },
   {
    "id": 19,
-   "claim": "The openai provider reads the OPENAI_API_KEY environment variable automatically",
+   "claim": "spec.capabilities is a list field",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:355"
+    "arena/arenaconfig/loader.go:732",
+    "schemas/v1alpha1/provider.json:169"
    ]
   },
   {
    "id": 20,
-   "claim": "Scenarios accept a required_capabilities field",
+   "claim": "Capability values text, streaming, vision, tools and json are recognised",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:712",
-    "arena/engine/execution.go:308"
+    "arena/engine/execution.go:349",
+    "schemas/v1alpha1/provider.json:169"
    ]
   },
   {
    "id": 21,
-   "claim": "Capability enum values are text, streaming, vision, tools, json, audio, video, documents and duplex",
-   "verdict": "false",
+   "claim": "spec.defaults.temperature is a field (example value 0.6)",
+   "verdict": "true",
    "evidence": [
-    "arena/engine/execution.go:340",
-    "schemas/v1alpha1/provider.json:169"
+    "schemas/v1alpha1/provider.json:206",
+    "schemas/v1alpha1/provider.json:208"
    ]
   },
   {
    "id": 22,
-   "claim": "A scenario with required_capabilities runs only against providers that have ALL listed capabilities",
+   "claim": "spec.defaults.max_tokens is a field (example value 2000)",
    "verdict": "true",
    "evidence": [
-    "arena/engine/execution.go:280",
-    "arena/engine/execution.go:308",
-    "arena/engine/execution.go:328"
+    "schemas/v1alpha1/provider.json:214"
    ]
   },
   {
    "id": 23,
-   "claim": "Example vision-capable openai provider uses model gpt-4o with capabilities text, streaming, vision, tools, json",
+   "claim": "gpt-5.4-mini is a valid OpenAI model name in the example",
    "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/loader.go:732",
-    "schemas/v1alpha1/provider.json:169"
-   ]
+   "evidence": []
   },
   {
    "id": 24,
-   "claim": "Example audio-only openai provider uses model gpt-4o-audio-preview with capabilities audio and duplex",
+   "claim": "A provider file holds one YAML document; a second document after --- fails to load",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:732",
-    "schemas/v1alpha1/provider.json:169"
+    "arena/arenaconfig/loader.go:529",
+    "arena/arenaconfig/loader.go:540",
+    "arena/arenaconfig/yamldocs.go:16"
    ]
   },
   {
    "id": 25,
-   "claim": "Example ollama provider with model llama3.2:3b declares capabilities text, streaming, tools, json",
+   "claim": "Provider id is spec.id, falling back to metadata.name when spec.id is absent",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:732",
-    "schemas/v1alpha1/provider.json:169"
+    "arena/arenaconfig/loader.go:539"
    ]
   },
   {
    "id": 26,
-   "claim": "llama3.2:3b does not support vision; only the 11B and 90B variants do",
+   "claim": "capabilities is a list of free strings",
    "verdict": "true",
-   "evidence": []
+   "evidence": [
+    "schemas/v1alpha1/provider.json:169",
+    "schemas/v1alpha1/provider.json:170"
+   ]
   },
   {
    "id": 27,
-   "claim": "Example openai provider 'openai-gpt4o' uses type openai, model gpt-4o, temperature 0.7 and max_tokens 4000",
+   "claim": "Scenario field required_capabilities exists",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:416",
-    "schemas/v1alpha1/provider.json:206"
+    "arena/arenaconfig/types.go:714",
+    "schemas/v1alpha1/arena.json:3804",
+    "schemas/v1alpha1/scenario.json:658"
    ]
   },
   {
    "id": 28,
-   "claim": "OpenAI available models are gpt-4o, gpt-4o-mini, gpt-4-turbo and gpt-3.5-turbo",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "A scenario with required_capabilities runs only against providers listing all of them, and is skipped when none does",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:732",
+    "arena/engine/execution.go:317",
+    "arena/engine/execution.go:337",
+    "arena/engine/execution.go:349"
+   ]
   },
   {
    "id": 29,
-   "claim": "Example anthropic provider uses type anthropic, model claude-3-5-sonnet-20241022, label provider anthropic, temperature 0.6 and max_tokens 4000",
-   "verdict": "false",
+   "claim": "The capability filter applies to default and provider_group selection, not to scenarios listing spec.providers",
+   "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:380"
+    "arena/engine/execution.go:289",
+    "arena/engine/execution.go:317"
    ]
   },
   {
    "id": 30,
-   "claim": "The anthropic provider reads the ANTHROPIC_API_KEY environment variable automatically",
+   "claim": "Link /arena/reference/config-schema/#capabilities anchor exists",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:355"
-   ]
+   "evidence": []
   },
   {
    "id": 31,
-   "claim": "Anthropic available models are claude-3-5-sonnet-20241022, claude-3-5-haiku-20241022 and claude-3-opus-20240229",
-   "verdict": "unverified",
+   "claim": "Link /arena/how-to/scenarios/write-scenarios/ exists",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 32,
-   "claim": "Example gemini provider uses type gemini, model gemini-1.5-flash, label provider google, temperature 0.7 and max_tokens 2000",
+   "claim": "Example ollama provider with model llama3.2:3b",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:380"
+    "examples/ollama-local/providers/ollama-llama.provider.yaml:10"
    ]
   },
   {
    "id": 33,
-   "claim": "The gemini provider reads the GOOGLE_API_KEY environment variable automatically",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:355"
-   ]
-  },
-  {
-   "id": 34,
-   "claim": "Gemini available models are gemini-1.5-pro, gemini-1.5-flash and gemini-2.0-flash-exp",
+   "claim": "Llama 3.2 3B model has no vision support below 11B parameters",
    "verdict": "unverified",
    "evidence": []
   },
   {
-   "id": 35,
-   "claim": "Azure OpenAI is configured with type openai plus platform authentication of type azure",
+   "id": 34,
+   "claim": "OpenAI example: spec.type openai, model gpt-5.4, defaults temperature 0.7 and max_tokens 4000",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:364"
+    "schemas/v1alpha1/provider.json:206"
    ]
+  },
+  {
+   "id": 35,
+   "claim": "OpenAI credentials come from OPENAI_API_KEY",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 36,
-   "claim": "The provider auto-derives the Azure deployment URL from platform.endpoint and model",
+   "claim": "OpenAI model gpt-6.1-terra is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:364"
-   ]
+   "evidence": []
   },
   {
    "id": 37,
-   "claim": "spec.platform is a field with type (azure), endpoint and additional_config",
+   "claim": "OpenAI model gpt-5.5 is available",
    "verdict": "true",
-   "evidence": [
-    "schemas/v1alpha1/provider.json:67"
-   ]
+   "evidence": []
   },
   {
    "id": 38,
-   "claim": "platform.additional_config.api_version defaults to 2024-12-01-preview",
+   "claim": "OpenAI model gpt-5.4 is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:364"
-   ]
+   "evidence": []
   },
   {
    "id": 39,
-   "claim": "Azure auth uses the Azure Default Credential chain (Managed Identity, Azure CLI, or environment variables)",
+   "claim": "OpenAI model gpt-5.4-mini is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
+   "evidence": []
   },
   {
    "id": 40,
-   "claim": "AZURE_TENANT_ID is read by the Azure credential chain",
+   "claim": "OpenAI model gpt-5.4-nano is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
+   "evidence": []
   },
   {
    "id": 41,
-   "claim": "AZURE_CLIENT_ID is read by the Azure credential chain",
+   "claim": "OpenAI model o3 is a reasoning model and is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
+   "evidence": []
   },
   {
    "id": 42,
-   "claim": "AZURE_CLIENT_SECRET is read by the Azure credential chain",
+   "claim": "Provider type value claude is used for Anthropic",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:373"
+    "arena/engine/builder_integration.go:40"
    ]
   },
   {
    "id": 43,
-   "claim": "spec.credential with credential_env selects API key auth instead of Azure AD",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
+   "claim": "Example Anthropic model claude-sonnet-5-5",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 44,
-   "claim": "credential_env accepts AZURE_OPENAI_API_KEY as the env var name holding the Azure API key",
-   "verdict": "false",
+   "claim": "Example defaults temperature 0.6 and max_tokens 4000 for claude type",
+   "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:373"
+    "schemas/v1alpha1/provider.json:206"
    ]
   },
   {
    "id": 45,
-   "claim": "Azure deployments use the Chat Completions API only; the Responses API is unavailable and the provider falls back to Completions mode",
+   "claim": "Anthropic credentials come from ANTHROPIC_API_KEY",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:364"
-   ]
+   "evidence": []
   },
   {
    "id": 46,
-   "claim": "Example ollama provider uses type ollama, model llama3.2:1b, base_url http://localhost:11434, keep_alive 5m, temperature 0.7 and max_tokens 2048",
+   "claim": "Anthropic model claude-opus-5-5 is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:407"
-   ]
+   "evidence": []
   },
   {
    "id": 47,
-   "claim": "spec.base_url is a field used by the ollama provider",
+   "claim": "Anthropic model claude-sonnet-5-5 is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:407",
-    "schemas/v1alpha1/provider.json:136"
-   ]
+   "evidence": []
   },
   {
    "id": 48,
-   "claim": "additional_config.keep_alive is an ollama option that keeps the model loaded for a duration such as 5m",
+   "claim": "Anthropic model claude-haiku-5-5 is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:410"
-   ]
+   "evidence": []
   },
   {
    "id": 49,
-   "claim": "The ollama provider needs no API key",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
-  },
-  {
-   "id": 50,
-   "claim": "Ollama setup commands: 'brew install ollama', 'ollama serve' and 'ollama pull llama3.2:1b'",
+   "claim": "Anthropic model claude-fable-5-2 is available",
    "verdict": "unverified",
    "evidence": []
   },
   {
-   "id": 51,
-   "claim": "Docker command runs the ollama/ollama image publishing port 11434",
+   "id": 50,
+   "claim": "Provider type value gemini is used for Google Gemini",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:407"
+    "arena/engine/builder_integration.go:41"
    ]
   },
   {
+   "id": 51,
+   "claim": "Example Gemini model gemini-3.8-flash",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
    "id": 52,
-   "claim": "Any model listed by ollama list can be used with the ollama provider (llama3.2:1b, llama3.2:3b, mistral, llava, deepseek-r1:8b)",
+   "claim": "Example defaults temperature 0.7 and max_tokens 2000 for gemini type",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:406"
+    "schemas/v1alpha1/provider.json:206"
    ]
   },
   {
    "id": 53,
-   "claim": "Example vllm provider uses type vllm, model meta-llama/Llama-3.2-3B-Instruct, base_url http://localhost:8000, temperature 0.7 and max_tokens 2048",
+   "claim": "Gemini credentials come from GEMINI_API_KEY",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:406"
-   ]
+   "evidence": []
   },
   {
    "id": 54,
-   "claim": "vllm is a valid provider spec.type",
+   "claim": "GOOGLE_API_KEY is used for Gemini when GEMINI_API_KEY is unset",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:380"
-   ]
+   "evidence": []
   },
   {
    "id": 55,
-   "claim": "additional_config.use_beam_search is a vLLM option",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:410"
-   ]
+   "claim": "Gemini model gemini-4-argon is available",
+   "verdict": "unverified",
+   "evidence": []
   },
   {
    "id": 56,
-   "claim": "additional_config.best_of is a vLLM option",
+   "claim": "Gemini model gemini-3.8-flash is available",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:410"
-   ]
+   "evidence": []
   },
   {
    "id": 57,
-   "claim": "additional_config.guided_json is passed through to vLLM for guided JSON decoding",
-   "verdict": "false",
-   "evidence": [
-    "arena/engine/builder_integration.go:410"
-   ]
+   "claim": "Gemini model gemini-3.5-flash-lite is available",
+   "verdict": "true",
+   "evidence": []
   },
   {
    "id": 58,
-   "claim": "Docker command runs vllm/vllm-openai:latest with --model, --dtype half and --max-model-len flags on port 8000",
-   "verdict": "unverified",
+   "claim": "Gemini model gemini-3.1-pro-preview is available",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 59,
-   "claim": "Docker Compose example runs the vllm/vllm-openai image on port 8000 with NVIDIA GPU reservation",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "Provider type value claude-code is valid",
+   "verdict": "true",
+   "evidence": [
+    "arena/claudecode/provider.go:29",
+    "arena/claudecode/provider.go:42",
+    "arena/engine/builder_integration.go:32"
+   ]
   },
   {
    "id": 60,
-   "claim": "vLLM can serve any HuggingFace model that vLLM supports",
-   "verdict": "unverified",
-   "evidence": []
+   "claim": "Example claude-code model claude-haiku-5-5",
+   "verdict": "true",
+   "evidence": [
+    "arena/claudecode/cli.go:62",
+    "arena/claudecode/provider.go:54"
+   ]
   },
   {
    "id": 61,
-   "claim": "additional_config.guided_regex is passed through to vLLM for regex-constrained output",
+   "claim": "additional_config.effort is a field for the claude-code provider",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:410"
+    "arena/claudecode/provider.go:57",
+    "arena/claudecode/provider.go:66"
    ]
   },
   {
    "id": 62,
-   "claim": "additional_config.guided_choice is passed through to vLLM for choice-constrained output",
+   "claim": "The claude-code type runs each call through the Claude Code CLI with claude -p",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:410"
+    "arena/claudecode/cli.go:62",
+    "arena/claudecode/provider.go:158"
    ]
   },
   {
    "id": 63,
-   "claim": "Inference providers back the runtime/classify task interfaces: audio, text, image and video classifiers and embedders",
+   "claim": "A claude-code run uses the Claude subscription the CLI is signed in with, not an API key",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:60"
+    "arena/claudecode/cli.go:33",
+    "arena/claudecode/cli.go:42"
    ]
   },
   {
    "id": 64,
-   "claim": "Inference providers power assertion handlers such as audio_emotion and do not participate in the LLM run matrix",
+   "claim": "A claude-code provider fails to load when claude is not on the PATH",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:709",
-    "arena/engine/classify_registry.go:25"
+    "arena/claudecode/provider.go:49",
+    "arena/engine/builder_integration.go:32"
    ]
   },
   {
    "id": 65,
-   "claim": "The HuggingFace Inference API is the only shipped inference provider backend",
-   "verdict": "false",
+   "claim": "A claude-code call fails without retry when the CLI is not signed in",
+   "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:10"
+    "arena/claudecode/cli.go:109",
+    "arena/claudecode/cli.go:142",
+    "arena/claudecode/cli.go:94"
    ]
   },
   {
    "id": 66,
-   "claim": "spec.type huggingface is a valid provider type for inference providers",
+   "claim": "The CLI runs without ANTHROPIC_API_KEY, ANTHROPIC_AUTH_TOKEN and ANTHROPIC_BASE_URL in its environment",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:45"
+    "arena/claudecode/cli.go:33",
+    "arena/claudecode/cli.go:42",
+    "arena/claudecode/cli.go:44"
    ]
   },
   {
    "id": 67,
-   "claim": "spec.role accepts the value inference, which routes the provider into the classify registry",
-   "verdict": "true",
+   "claim": "Running claude once signs the CLI in",
+   "verdict": "unverified",
    "evidence": [
-    "arena/arenaconfig/loader.go:709",
-    "arena/engine/classify_registry.go:25",
-    "schemas/v1alpha1/provider.json:123"
+    "arena/claudecode/cli.go:74"
    ]
   },
   {
    "id": 68,
-   "claim": "spec.credential.credential_env HF_TOKEN supplies the HuggingFace token",
+   "claim": "effort is passed to claude --effort",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:31"
+    "arena/claudecode/cli.go:64",
+    "arena/claudecode/cli.go:65"
    ]
   },
   {
    "id": 69,
-   "claim": "HUGGING_FACE_HUB_TOKEN is accepted as an alternative token env var for HuggingFace",
+   "claim": "Without effort, the CLI default applies",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:42"
+    "arena/claudecode/cli.go:64"
    ]
   },
   {
    "id": 70,
-   "claim": "arena.yaml spec.providers entries take id and file fields",
-   "verdict": "false",
+   "claim": "Claude Code tools, settings, hooks and MCP servers are turned off for each call",
+   "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:393",
-    "schemas/v1alpha1/arena.json:3252"
+    "arena/claudecode/cli.go:62",
+    "arena/claudecode/cli.go:63",
+    "arena/claudecode/provider.go:11"
    ]
   },
   {
    "id": 71,
-   "claim": "spec.defaults.inference accepts audio_classifier, text_classifier, image_classifier and embedder keys",
+   "claim": "Images, audio and documents in a message are dropped for claude-code",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:490",
-    "arena/engine/classify_registry.go:52",
-    "arena/engine/classify_registry.go:55"
+    "arena/claudecode/reply.go:48",
+    "arena/claudecode/reply.go:60"
    ]
   },
   {
    "id": 72,
-   "claim": "An assertion that omits provider uses defaults.inference.audio_classifier",
+   "claim": "Scenario tools are described in the system prompt and the model replies with a JSON object naming the calls",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:58"
+    "arena/claudecode/provider.go:158",
+    "arena/claudecode/reply.go:21",
+    "arena/claudecode/reply.go:97"
    ]
   },
   {
    "id": 73,
-   "claim": "The classify-backed handler is a pure eval primitive emitting the score for expected_label; wrapping it in type assertion applies the pass/fail threshold",
+   "claim": "The provider returns those as ordinary tool calls so tool assertions work",
    "verdict": "true",
    "evidence": [
-    "arena/assertions/types.go:27",
-    "arena/assertions/types.go:55"
+    "arena/claudecode/provider.go:188",
+    "arena/claudecode/provider.go:192",
+    "arena/claudecode/reply.go:111"
    ]
   },
   {
    "id": 74,
-   "claim": "Scenarios accept a conversation_assertions field",
+   "claim": "The CLI returns a reply only when complete, so a streaming turn receives it as a single chunk",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:720"
+    "arena/claudecode/provider.go:141",
+    "arena/claudecode/provider.go:147"
    ]
   },
   {
    "id": 75,
-   "claim": "type assertion is a valid conversation assertion type",
+   "claim": "defaults such as temperature and max_tokens are not applied for claude-code",
    "verdict": "true",
    "evidence": [
-    "arena/assertions/types.go:27"
+    "arena/claudecode/cli.go:61",
+    "arena/claudecode/provider.go:158"
    ]
   },
   {
    "id": 76,
-   "claim": "audio_emotion is a valid eval_type",
+   "claim": "The reported cost is the figure Claude Code gives at list price",
    "verdict": "true",
    "evidence": [
-    "arena/engine/eval_orchestrator.go:303"
+    "arena/claudecode/provider.go:114",
+    "arena/claudecode/reply.go:180",
+    "arena/claudecode/reply.go:185"
    ]
   },
   {
    "id": 77,
-   "claim": "eval_params.model accepts a HuggingFace model id such as superb/wav2vec2-base-superb-er",
+   "claim": "The run command has a --concurrency flag",
    "verdict": "true",
    "evidence": [
-    "arena/assertions/types.go:60"
+    "arena/cmd/promptarena/run.go"
    ]
   },
   {
    "id": 78,
-   "claim": "eval_params.expected_label is a field of audio_emotion",
+   "claim": "Environment variable PROMPTARENA_CLAUDE_CODE_DUMP sets a directory for call dumps",
    "verdict": "true",
    "evidence": [
-    "arena/assertions/types.go:60"
+    "arena/claudecode/cli.go:160",
+    "arena/claudecode/cli.go:20"
    ]
   },
   {
    "id": 79,
-   "claim": "params.min_score is the pass/fail threshold field of the assertion",
+   "claim": "Each call writes a file with system prompt, schema, prompt and the CLI raw output to that directory",
    "verdict": "true",
    "evidence": [
-    "arena/assertions/types.go:55"
+    "arena/claudecode/cli.go:105",
+    "arena/claudecode/cli.go:168",
+    "arena/claudecode/cli.go:170"
    ]
   },
   {
    "id": 80,
-   "claim": "A HuggingFace 503 model is loading response causes the assertion to be recorded as skipped, not failed",
+   "claim": "type openai with an Azure platform derives the deployment URL from platform.endpoint and model",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/eval_orchestrator.go:303"
-   ]
+   "evidence": []
   },
   {
    "id": 81,
-   "claim": "Setting additional_config.dedicated true makes the classify client skip the /models/{owner}/{name} suffix",
+   "claim": "platform.type accepts the value azure",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:49"
+    "schemas/v1alpha1/provider.json:69"
    ]
   },
   {
    "id": 82,
-   "claim": "Example dedicated endpoint sets type huggingface, role inference, base_url, additional_config.dedicated true and credential_env HF_TOKEN",
+   "claim": "platform.endpoint is a field",
    "verdict": "true",
    "evidence": [
-    "arena/engine/classify_registry.go:45"
+    "schemas/v1alpha1/provider.json:78"
    ]
   },
   {
    "id": 83,
-   "claim": "The built-in openai provider can target OpenAI-compatible gateways through base_url and optional headers",
+   "claim": "platform.additional_config is a field",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:407",
-    "arena/engine/builder_integration.go:408"
+    "schemas/v1alpha1/provider.json:81"
    ]
   },
   {
    "id": 84,
-   "claim": "headers is a top-level field on the provider spec",
+   "claim": "platform.additional_config.api_version is a field with default 2024-12-01-preview",
    "verdict": "true",
-   "evidence": [
-    "schemas/v1alpha1/provider.json:139"
-   ]
+   "evidence": []
   },
   {
    "id": 85,
-   "claim": "Header values are plain strings and headers are injected into every request the provider sends",
+   "claim": "Azure authentication uses the Azure Default Credential chain (Managed Identity, Azure CLI, env vars)",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:408"
-   ]
+   "evidence": []
   },
   {
    "id": 86,
-   "claim": "A custom header that collides with a built-in header (e.g. Authorization, Content-Type) makes the request fail fast with an error",
+   "claim": "Environment variable AZURE_TENANT_ID is read for Azure auth",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:408"
-   ]
+   "evidence": []
   },
   {
    "id": 87,
-   "claim": "OpenRouter documentation recommends HTTP-Referer and X-Title headers for attribution",
-   "verdict": "unverified",
+   "claim": "Environment variable AZURE_CLIENT_ID is read for Azure auth",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 88,
-   "claim": "Example openrouter provider uses type openai, model anthropic/claude-sonnet-4-20250514, base_url https://openrouter.ai/api/v1, headers HTTP-Referer and X-Title, and credential_env OPENROUTER_API_KEY",
+   "claim": "Environment variable AZURE_CLIENT_SECRET is read for Azure auth",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:407",
-    "arena/engine/builder_integration.go:408"
-   ]
+   "evidence": []
   },
   {
    "id": 89,
-   "claim": "OPENROUTER_API_KEY is the environment variable holding the OpenRouter key",
+   "claim": "The credential fields are ignored when platform.type is azure",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:373"
-   ]
+   "evidence": []
   },
   {
    "id": 90,
-   "claim": "OpenRouter accepts model identifiers such as openai/gpt-4o-mini, anthropic/claude-sonnet-4-20250514 and meta-llama/llama-3.3-70b-instruct",
-   "verdict": "unverified",
+   "claim": "Azure uses the Chat Completions API",
+   "verdict": "true",
    "evidence": []
   },
   {
    "id": 91,
-   "claim": "Example groq provider uses type openai, model llama-3.3-70b-versatile, base_url https://api.groq.com/openai/v1 and credential_env GROQ_API_KEY",
+   "claim": "Provider type value ollama is valid",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:407"
+    "arena/engine/builder_integration.go:44"
    ]
   },
   {
    "id": 92,
-   "claim": "Groq works with base_url alone and needs no custom headers",
+   "claim": "Example Ollama model llama3.2:1b",
+   "verdict": "true",
+   "evidence": [
+    "examples/ollama-local/docker-compose.yaml:35",
+    "examples/ollama-local/providers/ollama-k8s.provider.yaml:10"
+   ]
+  },
+  {
+   "id": 93,
+   "claim": "Example base_url http://localhost:11434 for Ollama",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 94,
+   "claim": "additional_config.keep_alive is an Ollama field with example value 5m",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 95,
+   "claim": "Ollama needs no API key",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 96,
+   "claim": "Command: ollama serve starts the Ollama server",
    "verdict": "unverified",
    "evidence": []
   },
   {
-   "id": 93,
-   "claim": "Example together provider uses type openai, model meta-llama/Llama-3.3-70B-Instruct-Turbo, base_url https://api.together.xyz/v1 and credential_env TOGETHER_API_KEY",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:407"
-   ]
-  },
-  {
-   "id": 94,
-   "claim": "Example litellm provider uses type openai with base_url http://litellm.internal:4000 and a custom X-Internal-Auth header",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:407",
-    "arena/engine/builder_integration.go:408"
-   ]
-  },
-  {
-   "id": 95,
-   "claim": "Any provider type can declare headers, not only OpenAI-compatible gateways",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:408"
-   ]
-  },
-  {
-   "id": 96,
-   "claim": "Custom headers are applied after the provider sets its built-in headers, so collision detection runs before any request is sent",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:408"
-   ]
-  },
-  {
    "id": 97,
-   "claim": "Auth should be set via the credential field rather than by overriding built-in headers",
+   "claim": "Command: ollama pull llama3.2:1b pulls the model",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:373"
+    "examples/ollama-local/docker-compose.yaml:35"
    ]
   },
   {
    "id": 98,
-   "claim": "Streaming retry, concurrency limits and connection pool tuning are optional and default to safe values",
+   "claim": "Models are any model listed by ollama list",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:429"
+    "examples/ollama-local/docker-compose.yaml:18"
    ]
   },
   {
    "id": 99,
-   "claim": "spec.stream_retry.enabled is a field that turns on streaming retry",
+   "claim": "Provider type value vllm is valid",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:250"
+    "arena/engine/builder_integration.go:47"
    ]
   },
   {
    "id": 100,
-   "claim": "stream_retry.max_attempts is a field; the value 2 means initial attempt plus one retry",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:253"
-   ]
+   "claim": "Example vLLM model meta-llama/Llama-3.2-3B-Instruct",
+   "verdict": "unverified",
+   "evidence": []
   },
   {
    "id": 101,
-   "claim": "stream_retry.retry_window accepts pre_first_chunk and always",
+   "claim": "Example vLLM base_url http://localhost:8000",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:262"
-   ]
+   "evidence": []
   },
   {
    "id": 102,
-   "claim": "stream_retry.retry_window defaults to pre_first_chunk",
+   "claim": "additional_config.use_beam_search is a vLLM field",
    "verdict": "true",
-   "evidence": [
-    "schemas/v1alpha1/provider.json:262"
-   ]
+   "evidence": []
   },
   {
    "id": 103,
-   "claim": "stream_retry.budget.rate_per_sec is a field of the retry budget",
+   "claim": "additional_config.best_of is a vLLM field",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:238"
-   ]
+   "evidence": []
   },
   {
    "id": 104,
-   "claim": "stream_retry.budget.burst is a field of the retry budget",
+   "claim": "vLLM needs no API key",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:241"
-   ]
+   "evidence": []
   },
   {
    "id": 105,
-   "claim": "retry_window always also retries mid-stream failures by discarding the response and re-requesting from scratch, costing extra tokens",
+   "claim": "Command: docker run --rm --gpus all -p 8000:8000 vllm/vllm-openai:latest starts the server",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429"
-   ]
+   "evidence": []
   },
   {
    "id": 106,
-   "claim": "spec.request_timeout is a field for the non-streaming call timeout, accepting a duration string such as 60s",
+   "claim": "vLLM server flags --model, --dtype half and --max-model-len 4096 are valid",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:181"
-   ]
+   "evidence": []
   },
   {
    "id": 107,
-   "claim": "spec.stream_idle_timeout is a field that aborts a stream that goes silent",
+   "claim": "Link to vLLM supported models docs at docs.vllm.ai/en/latest/models/supported_models.html",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:184"
-   ]
+   "evidence": []
   },
   {
    "id": 108,
-   "claim": "spec.stream_max_concurrent is a field limiting parallel streams",
+   "claim": "vLLM constrained output options are set under additional_config (guided_json, guided_regex, guided_choice)",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:190"
-   ]
+   "evidence": []
   },
   {
    "id": 109,
-   "claim": "stream_max_concurrent of 0 means unlimited",
+   "claim": "guided_json must be a YAML mapping",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429"
-   ]
+   "evidence": []
   },
   {
    "id": 110,
-   "claim": "spec.http_transport is a field group for connection pool tuning",
+   "claim": "Example guided_json schema with properties sentiment enum and required sentiment",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:193"
-   ]
+   "evidence": []
   },
   {
    "id": 111,
-   "claim": "http_transport.max_conns_per_host defaults to 100",
-   "verdict": "false",
+   "claim": "OpenRouter, Groq, Together AI and LiteLLM work with type openai, base_url and an optional headers map",
+   "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:22"
+    "arena/engine/builder_integration.go:393"
    ]
   },
   {
    "id": 112,
-   "claim": "http_transport.max_idle_conns_per_host is a field of the connection pool",
+   "claim": "headers adds HTTP headers to every request the provider sends",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:25"
-   ]
+   "evidence": []
   },
   {
    "id": 113,
-   "claim": "http_transport.idle_conn_timeout is a field of the connection pool and accepts a duration such as 90s",
+   "claim": "A header colliding with Authorization or Content-Type fails the request",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429",
-    "schemas/v1alpha1/provider.json:28"
-   ]
+   "evidence": []
   },
   {
    "id": 114,
-   "claim": "The effective concurrent-stream ceiling is max_conns_per_host multiplied by the upstream HTTP/2 max concurrent streams setting",
+   "claim": "credential is the field to use for secrets",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:429"
+    "schemas/v1alpha1/provider.json:5"
    ]
   },
   {
    "id": 115,
-   "claim": "promptkit_http_conns_in_use is a Prometheus gauge tracking connection pool pressure",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:429"
-   ]
+   "claim": "Example OpenRouter model anthropic/claude-sonnet-4-20250514",
+   "verdict": "false",
+   "evidence": []
   },
   {
    "id": 116,
-   "claim": "kind value Arena is a valid arena.yaml manifest kind",
+   "claim": "Example OpenRouter base_url https://openrouter.ai/api/v1",
    "verdict": "true",
-   "evidence": [
-    "schemas/v1alpha1/arena.json:5212"
-   ]
+   "evidence": []
   },
   {
    "id": 117,
-   "claim": "arena.yaml spec.prompt_configs entries take id and file fields",
+   "claim": "spec.headers is a map field",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:61"
+    "arena/engine/builder_integration.go:398",
+    "schemas/v1alpha1/provider.json:139"
    ]
   },
   {
    "id": 118,
-   "claim": "Example arena.yaml references providers/openai.yaml, providers/claude.yaml and providers/gemini.yaml under spec.providers",
+   "claim": "OpenRouter recommends the HTTP-Referer header",
    "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/loader.go:679",
-    "arena/arenaconfig/types.go:393",
-    "schemas/v1alpha1/arena.json:3252"
-   ]
+   "evidence": []
   },
   {
    "id": 119,
-   "claim": "arena.yaml spec.scenarios entries take a file field",
+   "claim": "credential.credential_env is a field",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:420"
+    "schemas/v1alpha1/provider.json:13"
    ]
   },
   {
    "id": 120,
-   "claim": "OPENAI_API_KEY is the environment variable for OpenAI credentials",
+   "claim": "Example key variable OPENROUTER_API_KEY",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:355"
-   ]
+   "evidence": []
   },
   {
    "id": 121,
-   "claim": "ANTHROPIC_API_KEY is the environment variable for Anthropic credentials",
+   "claim": "Example Groq model llama-3.3-70b-versatile",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:355"
-   ]
+   "evidence": []
   },
   {
    "id": 122,
-   "claim": "GOOGLE_API_KEY is the environment variable for Google credentials",
+   "claim": "Example Groq base_url https://api.groq.com/openai/v1",
    "verdict": "true",
-   "evidence": [
-    "arena/engine/builder_integration.go:355"
-   ]
+   "evidence": []
   },
   {
    "id": 123,
-   "claim": "promptarena does not load a .env file automatically; the user must export variables before running",
+   "claim": "Example key variable GROQ_API_KEY",
    "verdict": "true",
-   "evidence": [
-    "arena/cmd/promptarena/run.go:79"
-   ]
+   "evidence": []
   },
   {
    "id": 124,
-   "claim": "Command 'promptarena run' runs the arena tests",
+   "claim": "Example Together model meta-llama/Llama-3.3-70B-Instruct-Turbo",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 125,
+   "claim": "Example Together base_url https://api.together.xyz/v1",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 126,
+   "claim": "Example key variable TOGETHER_API_KEY",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 127,
+   "claim": "Example LiteLLM model gpt-5.4-mini routed by LiteLLM",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:393"
+   ]
+  },
+  {
+   "id": 128,
+   "claim": "Example LiteLLM base_url http://litellm.internal:4000",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:397"
+   ]
+  },
+  {
+   "id": 129,
+   "claim": "Example header X-Internal-Auth sent with the LiteLLM provider",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:398"
+   ]
+  },
+  {
+   "id": 130,
+   "claim": "Providers with role inference back the classifier and embedding handlers and do not join the LLM run matrix",
+   "verdict": "false",
+   "evidence": [
+    "arena/arenaconfig/loader.go:709",
+    "arena/engine/inference_registry.go:33"
+   ]
+  },
+  {
+   "id": 131,
+   "claim": "role accepts the value inference",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:709",
+    "schemas/v1alpha1/provider.json:132"
+   ]
+  },
+  {
+   "id": 132,
+   "claim": "audio_emotion is an example classifier handler backed by inference providers",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 133,
+   "claim": "Provider type value huggingface is valid",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 134,
+   "claim": "credential_env HF_TOKEN is an example key variable for HuggingFace",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/inference_registry.go:74"
+   ]
+  },
+  {
+   "id": 135,
+   "claim": "HUGGING_FACE_HUB_TOKEN is accepted as an alternative HuggingFace token variable",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 136,
+   "claim": "additional_config.dedicated true marks a HuggingFace Inference Endpoint",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 137,
+   "claim": "With dedicated true the client skips the /models/{owner}/{name} path suffix",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 138,
+   "claim": "spec.providers entries accept a file field (providers/hf.yaml)",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:680",
+    "schemas/v1alpha1/arena.json:3280"
+   ]
+  },
+  {
+   "id": 139,
+   "claim": "spec.defaults.inference is a field of config.arena.yaml",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/types.go:490",
+    "arena/engine/inference_registry.go:55",
+    "schemas/v1alpha1/arena.json:960"
+   ]
+  },
+  {
+   "id": 140,
+   "claim": "spec.defaults.inference.audio_classifier is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:814",
+    "arena/engine/inference_registry.go:116",
+    "schemas/v1alpha1/arena.json:1639"
+   ]
+  },
+  {
+   "id": 141,
+   "claim": "spec.defaults.inference.text_classifier is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:815",
+    "arena/engine/inference_registry.go:116",
+    "schemas/v1alpha1/arena.json:1642"
+   ]
+  },
+  {
+   "id": 142,
+   "claim": "spec.defaults.inference.image_classifier is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:816",
+    "arena/engine/inference_registry.go:116",
+    "schemas/v1alpha1/arena.json:1645"
+   ]
+  },
+  {
+   "id": 143,
+   "claim": "spec.defaults.inference.video_classifier is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:817",
+    "arena/engine/inference_registry.go:116",
+    "schemas/v1alpha1/arena.json:1648"
+   ]
+  },
+  {
+   "id": 144,
+   "claim": "spec.defaults.inference.embedder is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:818",
+    "arena/engine/inference_registry.go:116",
+    "schemas/v1alpha1/arena.json:1651"
+   ]
+  },
+  {
+   "id": 145,
+   "claim": "A default classifier provider is used when an assertion omits provider",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/inference_registry.go:112"
+   ]
+  },
+  {
+   "id": 146,
+   "claim": "conversation_assertions is a scenario field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/types.go:720",
+    "schemas/v1alpha1/scenario.json:673"
+   ]
+  },
+  {
+   "id": 147,
+   "claim": "type value assertion is a valid assertion wrapper type",
+   "verdict": "true",
+   "evidence": [
+    "arena/assertions/validate_params.go:175",
+    "schemas/v1alpha1/scenario.json:17"
+   ]
+  },
+  {
+   "id": 148,
+   "claim": "params.eval_type is a field and audio_emotion is a valid eval_type",
+   "verdict": "true",
+   "evidence": [
+    "arena/assertions/validate_params.go:154"
+   ]
+  },
+  {
+   "id": 149,
+   "claim": "params.eval_params is a field",
+   "verdict": "true",
+   "evidence": [
+    "arena/assertions/validate_params.go:155"
+   ]
+  },
+  {
+   "id": 150,
+   "claim": "eval_params.model is a field",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 151,
+   "claim": "eval_params.expected_label is a field",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 152,
+   "claim": "min_score is set on the assertion wrapper, a sibling of params",
+   "verdict": "false",
+   "evidence": [
+    "arena/arenaconfig/types.go:19",
+    "arena/assertions/types.go:55",
+    "arena/assertions/validate_params.go:189",
+    "schemas/v1alpha1/scenario.json:137"
+   ]
+  },
+  {
+   "id": 153,
+   "claim": "A 503 model is loading response records the assertion as skipped",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 154,
+   "claim": "Link https://promptkit.altairalabs.ai/reference/checks/#inference-backed-checks anchor exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 155,
+   "claim": "request_timeout is an optional field used as the non-streaming call timeout",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:181"
+   ]
+  },
+  {
+   "id": 156,
+   "claim": "stream_idle_timeout is a field that aborts a silent stream",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:184"
+   ]
+  },
+  {
+   "id": 157,
+   "claim": "stream_max_concurrent is a field where 0 means unlimited",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:190"
+   ]
+  },
+  {
+   "id": 158,
+   "claim": "stream_retry.enabled is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:250"
+   ]
+  },
+  {
+   "id": 159,
+   "claim": "stream_retry.max_attempts counts the initial request plus one retry",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 160,
+   "claim": "stream_retry.retry_window accepts pre_first_chunk or always",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:262"
+   ]
+  },
+  {
+   "id": 161,
+   "claim": "retry_window always also retries mid-stream and re-bills tokens",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 162,
+   "claim": "stream_retry.budget is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:265"
+   ]
+  },
+  {
+   "id": 163,
+   "claim": "stream_retry.budget.rate_per_sec is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:238"
+   ]
+  },
+  {
+   "id": 164,
+   "claim": "stream_retry.budget.burst is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:241"
+   ]
+  },
+  {
+   "id": 165,
+   "claim": "http_transport is a field of the provider spec",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:419",
+    "schemas/v1alpha1/provider.json:193"
+   ]
+  },
+  {
+   "id": 166,
+   "claim": "http_transport.max_conns_per_host defaults to 0 (unlimited)",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 167,
+   "claim": "http_transport.max_idle_conns_per_host defaults to 100",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 168,
+   "claim": "http_transport.idle_conn_timeout is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/provider.json:28"
+   ]
+  },
+  {
+   "id": 169,
+   "claim": "Concurrent-stream ceiling equals max_conns_per_host times the upstream HTTP/2 concurrent-stream limit",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 170,
+   "claim": "Metric promptkit_http_conns_in_use is a gauge tracking pool pressure",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 171,
+   "claim": "Provider list entries take file and an optional group field",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:727",
+    "schemas/v1alpha1/arena.json:3280"
+   ]
+  },
+  {
+   "id": 172,
+   "claim": "spec.defaults is required in an Arena config",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:206",
+    "schemas/v1alpha1/arena.json:836"
+   ]
+  },
+  {
+   "id": 173,
+   "claim": "Arena config kind value is Arena",
+   "verdict": "true",
+   "evidence": [
+    "arena/configschema/configschema.go:91"
+   ]
+  },
+  {
+   "id": 174,
+   "claim": "Arena metadata.name is a field",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:37",
+    "schemas/v1alpha1/arena.json:5290"
+   ]
+  },
+  {
+   "id": 175,
+   "claim": "spec.defaults.temperature is a field on the Arena config",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:923"
+   ]
+  },
+  {
+   "id": 176,
+   "claim": "spec.defaults.max_tokens is a field on the Arena config",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:926"
+   ]
+  },
+  {
+   "id": 177,
+   "claim": "spec.prompt_configs is a list field with id and file entries",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:3114"
+   ]
+  },
+  {
+   "id": 178,
+   "claim": "spec.providers is a list field of provider references",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:645"
+   ]
+  },
+  {
+   "id": 179,
+   "claim": "spec.scenarios is a list field with file entries",
+   "verdict": "true",
+   "evidence": [
+    "schemas/v1alpha1/arena.json:3904"
+   ]
+  },
+  {
+   "id": 180,
+   "claim": "Variants need their own provider file with its own metadata.name, listed separately",
+   "verdict": "true",
+   "evidence": [
+    "arena/arenaconfig/loader.go:726"
+   ]
+  },
+  {
+   "id": 181,
+   "claim": "Environment variable OPENAI_API_KEY is read for OpenAI",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:363"
+   ]
+  },
+  {
+   "id": 182,
+   "claim": "Environment variable ANTHROPIC_API_KEY is read for Anthropic",
+   "verdict": "true",
+   "evidence": [
+    "arena/engine/builder_integration.go:363"
+   ]
+  },
+  {
+   "id": 183,
+   "claim": "Environment variable GOOGLE_API_KEY is read for Gemini",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 184,
+   "claim": "promptarena run does not read .env files",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:163"
    ]
   },
   {
-   "id": 125,
-   "claim": "Example GitHub Actions workflow passes OPENAI_API_KEY and ANTHROPIC_API_KEY from secrets as env",
+   "id": 185,
+   "claim": "Command: promptarena run",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:355"
+    "arena/cmd/promptarena/run.go:163"
    ]
   },
   {
-   "id": 126,
-   "claim": "Example providers openai-gpt4 and openai-mini use labels provider openai with tiers premium and cost-effective",
-   "verdict": "dead",
-   "evidence": [
-    "arena/arenaconfig/ignored_fields.go:73",
-    "arena/arenaconfig/loader.go:543"
-   ]
+   "id": 186,
+   "claim": "OPENAI_API_KEY and ANTHROPIC_API_KEY are the variables a GitHub Actions secret maps to",
+   "verdict": "true",
+   "evidence": []
   },
   {
-   "id": 127,
-   "claim": "A single providers file may contain multiple provider documents separated by ---",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/loader.go:529",
-    "arena/arenaconfig/yamldocs.go:17"
-   ]
-  },
-  {
-   "id": 128,
-   "claim": "Example openai-creative and openai-precise providers set temperature 0.9 and 0.1 in defaults",
+   "id": 187,
+   "claim": "promptarena run accepts a --provider flag selecting one provider",
    "verdict": "true",
    "evidence": [
-    "arena/engine/builder_integration.go:417",
-    "schemas/v1alpha1/provider.json:208"
+    "arena/cmd/promptarena/run.go:163"
    ]
   },
   {
-   "id": 129,
-   "claim": "promptarena run accepts a --provider flag selecting providers by name",
+   "id": 188,
+   "claim": "--provider accepts a comma-separated list of provider ids",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:163",
@@ -1060,187 +1434,160 @@
    ]
   },
   {
-   "id": 130,
-   "claim": "The --provider flag accepts a comma-separated list of provider names",
+   "id": 189,
+   "claim": "promptarena run with no --provider runs all configured providers",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:163"
+    "arena/engine/execution.go:288",
+    "arena/engine/execution.go:298"
    ]
   },
   {
-   "id": 131,
-   "claim": "promptarena run without --provider runs all configured providers",
+   "id": 190,
+   "claim": "Scenario spec.providers lists provider ids to pin a scenario",
    "verdict": "true",
    "evidence": [
-    "arena/engine/execution.go:280",
-    "arena/engine/execution.go:318"
+    "arena/engine/execution.go:289",
+    "schemas/v1alpha1/scenario.json:648"
    ]
   },
   {
-   "id": 132,
-   "claim": "Scenario labels such as provider-specific constrain which providers run the scenario",
-   "verdict": "false",
-   "evidence": [
-    "arena/arenaconfig/types.go:700",
-    "arena/engine/execution.go:271",
-    "arena/engine/execution.go:280"
-   ]
-  },
-  {
-   "id": 133,
-   "claim": "Scenario kind manifest accepts spec.task_type and spec.turns",
+   "id": 191,
+   "claim": "Scenario spec.provider_group is a field",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/loader.go:548",
-    "arena/arenaconfig/types.go:694",
-    "arena/arenaconfig/types.go:702"
+    "arena/arenaconfig/types.go:711",
+    "arena/engine/execution.go:293",
+    "schemas/v1alpha1/scenario.json:655"
    ]
   },
   {
-   "id": 134,
-   "claim": "Scenario turns take role and content fields",
+   "id": 192,
+   "claim": "run accepts a --max-tokens flag",
    "verdict": "true",
    "evidence": [
-    "arena/arenaconfig/types.go:1148",
-    "arena/arenaconfig/types.go:1149",
-    "arena/arenaconfig/types.go:702"
+    "arena/cmd/promptarena/run.go:26"
    ]
   },
   {
-   "id": 135,
-   "claim": "promptarena run accepts a --temperature flag",
+   "id": 193,
+   "claim": "Link /arena/reference/cli-commands/ exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 194,
+   "claim": "Command: promptarena config-inspect",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:209",
-    "arena/cmd/promptarena/run.go:227"
+    "arena/cmd/promptarena/config_inspect_interactive.go:19"
    ]
   },
   {
-   "id": 136,
-   "claim": "--temperature overrides the temperature for all providers at runtime",
-   "verdict": "dead",
-   "evidence": [
-    "arena/cmd/promptarena/run.go:218",
-    "arena/cmd/promptarena/run.go:227"
-   ]
-  },
-  {
-   "id": 137,
-   "claim": "promptarena run accepts a --max-tokens flag that overrides max tokens at runtime",
+   "id": 195,
+   "claim": "config-inspect prints a Providers (n) section",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:190",
-    "arena/cmd/promptarena/run.go:551"
+    "arena/inspect/render_providers.go:9"
    ]
   },
   {
-   "id": 138,
-   "claim": "Combined overrides --temperature 0.9 --max-tokens 4000 are accepted together",
+   "id": 196,
+   "claim": "Each provider line shows id, type, model and file",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:190",
-    "arena/cmd/promptarena/run.go:227"
-   ]
-  },
-  {
-   "id": 139,
-   "claim": "Command 'promptarena config-inspect' lists loaded providers",
-   "verdict": "true",
-   "evidence": [
-    "arena/inspect/render_providers.go:8"
-   ]
-  },
-  {
-   "id": 140,
-   "claim": "config-inspect output shows a Providers section listing each provider with its file path",
-   "verdict": "true",
-   "evidence": [
-    "arena/inspect/render_providers.go:53",
+    "arena/inspect/render_providers.go:52",
     "arena/inspect/render_providers.go:62"
    ]
   },
   {
-   "id": 141,
-   "claim": "promptarena run accepts a --verbose flag",
+   "id": 197,
+   "claim": "config-inspect accepts a --verbose flag",
+   "verdict": "true",
+   "evidence": [
+    "arena/cmd/promptarena/config_inspect_interactive.go:58",
+    "arena/inspect/render_providers.go:63"
+   ]
+  },
+  {
+   "id": 198,
+   "claim": "run accepts --provider <id> --verbose for auth debugging",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:191"
    ]
   },
   {
-   "id": 142,
-   "claim": "promptarena config-inspect accepts a --verbose flag",
-   "verdict": "true",
+   "id": 199,
+   "claim": "A file path in config.arena.yaml must match the file on disk or the provider is not found",
+   "verdict": "false",
    "evidence": [
-    "arena/cmd/promptarena/config_inspect_interactive.go"
+    "arena/arenaconfig/loader.go:681",
+    "arena/arenaconfig/loader.go:683"
    ]
   },
   {
-   "id": 143,
-   "claim": "promptarena run accepts a --concurrency flag",
+   "id": 200,
+   "claim": "promptarena run --concurrency 2 is a valid command to lower concurrency",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:168",
-    "arena/cmd/promptarena/run.go:276"
+    "arena/cmd/promptarena/run.go:168"
    ]
   },
   {
-   "id": 144,
-   "claim": "--concurrency 1 runs tests sequentially",
+   "id": 201,
+   "claim": "promptarena run --concurrency 1 runs sequentially",
    "verdict": "true",
    "evidence": [
-    "arena/cmd/promptarena/run.go:327",
-    "arena/cmd/promptarena/run_interactive.go:458"
+    "arena/engine/engine.go:995"
    ]
   },
   {
-   "id": 145,
-   "claim": "examples/customer-support/providers/ directory exists",
+   "id": 202,
+   "claim": "Link /arena/how-to/providers/use-mock-providers/ exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 203,
+   "claim": "Link /arena/how-to/scenarios/validate-outputs/ exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 204,
+   "claim": "Link /arena/how-to/interfaces/run-in-ci/ exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 205,
+   "claim": "Link /arena/reference/config-schema/ exists",
+   "verdict": "true",
+   "evidence": []
+  },
+  {
+   "id": 206,
+   "claim": "Directory examples/customer-support/providers/ exists with working provider files",
    "verdict": "true",
    "evidence": [
-    "examples/customer-support/providers/openai-gpt4o-mini.provider.yaml"
+    "examples/customer-support/providers/openai-gpt4o-mini.provider.yaml:1"
    ]
   },
   {
-   "id": 146,
-   "claim": "examples/mcp-chatbot/providers/ directory exists",
+   "id": 207,
+   "claim": "Directory examples/mcp-chatbot/providers/ exists with working provider files",
    "verdict": "true",
    "evidence": [
-    "examples/mcp-chatbot/providers/openai-gpt4o-mini.provider.yaml"
+    "examples/mcp-chatbot/providers/openai-gpt4o-mini.provider.yaml:1"
    ]
   },
   {
-   "id": 147,
-   "claim": "examples/ollama-local/providers/ directory exists and contains a local Ollama setup with Docker",
+   "id": 208,
+   "claim": "Directory examples/ollama-local/providers/ exists with working provider files",
    "verdict": "true",
    "evidence": [
-    "examples/ollama-local/docker-compose.yaml",
-    "examples/ollama-local/providers/ollama-llama.provider.yaml"
-   ]
-  },
-  {
-   "id": 9001,
-   "claim": "A provider file with a second YAML document after --- fails to load",
-   "verdict": "true",
-   "evidence": [
-    "arena/arenaconfig/loader.go:529",
-    "arena/arenaconfig/yamldocs.go:17"
-   ]
-  },
-  {
-   "id": 9601,
-   "claim": "",
-   "verdict": "true",
-   "evidence": [
-    "arena/engine/execution.go:308-312"
-   ]
-  },
-  {
-   "id": "9",
-   "claim": "init writes a .env.example file listing the API key variables to export",
-   "verdict": "true",
-   "evidence": [
-    "arena/templates/builtin/quick-start/template.yaml"
+    "examples/ollama-local/providers/ollama-llama.provider.yaml:1"
    ]
   }
  ]

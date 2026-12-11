@@ -2,31 +2,36 @@
 title: Configure LLM Providers
 description: Add OpenAI, Anthropic, Gemini, Claude Code, Azure, Ollama, vLLM and gateway providers to an arena, set credentials, and select providers per run.
 verified:
-  commit: 02ec7c860b978fcce24022d9ccb868d94208c751
+  commit: 2e1db7ebe66d24a4b2b02798e493101c33dcc3cd
   sources:
-    - arena/arenaconfig/ignored_fields.go
     - arena/arenaconfig/loader.go
     - arena/arenaconfig/types.go
     - arena/arenaconfig/yamldocs.go
     - arena/assertions/types.go
+    - arena/assertions/validate_params.go
     - arena/claudecode/cli.go
     - arena/claudecode/provider.go
+    - arena/claudecode/reply.go
     - arena/cmd/promptarena/config_inspect_interactive.go
     - arena/cmd/promptarena/init.go
+    - arena/cmd/promptarena/init_interactive.go
     - arena/cmd/promptarena/run.go
-    - arena/cmd/promptarena/run_interactive.go
+    - arena/configschema/configschema.go
     - arena/engine/builder_integration.go
-    - arena/engine/classify_registry.go
+    - arena/engine/engine.go
     - arena/engine/eval_orchestrator.go
     - arena/engine/execution.go
+    - arena/engine/inference_registry.go
     - arena/inspect/render_providers.go
     - arena/templates/builtin/quick-start/template.yaml
     - examples/customer-support/providers/openai-gpt4o-mini.provider.yaml
     - examples/mcp-chatbot/providers/openai-gpt4o-mini.provider.yaml
     - examples/ollama-local/docker-compose.yaml
+    - examples/ollama-local/providers/ollama-k8s.provider.yaml
     - examples/ollama-local/providers/ollama-llama.provider.yaml
     - schemas/v1alpha1/arena.json
     - schemas/v1alpha1/provider.json
+    - schemas/v1alpha1/scenario.json
 ---
 Add LLM providers to an arena and give each one credentials.
 
@@ -41,11 +46,11 @@ Add LLM providers to an arena and give each one credentials.
 promptarena init my-test --quick --provider openai
 ```
 
-`--provider` accepts `mock`, `openai`, `claude` and `gemini`. Without it, `init` prompts for the provider. The generator writes `providers/<name>.provider.yaml` with `id`, `type` and `model`, and a `.env.example` file that lists the API key variables to export (skip it with `--no-env`).
+`--provider` accepts `mock`, `openai`, `claude` and `gemini`. With `--quick` and no `--provider`, the generator uses `mock`. Without `--quick`, `init` prompts for the provider. The generator writes `providers/<name>.provider.yaml` with `id`, `type` and `model`, and a `.env.example` file that lists the API key variables to export (skip it with `--no-env`).
 
 ## Write a provider file
 
-Create one file per provider under `providers/`. Only `spec.type` is required; add `model` in practice.
+Create one file per provider under `providers/`. The file needs `apiVersion`, `kind` and `spec`. Inside `spec` only `type` is required; add `model` in practice. `claude-code` also requires `spec.model`.
 
 ```yaml
 # providers/openai.yaml
@@ -64,16 +69,9 @@ spec:
 
 A provider file holds one YAML document: a file with a second document after a `---` separator fails to load. Put each provider in its own file. The provider id is `spec.id`, or `metadata.name` when `spec.id` is absent.
 
-`capabilities` is a list of free strings. A scenario that sets `required_capabilities` runs only against providers that list all of them, and is skipped when none does. The filter applies to the default and `provider_group` selection, not to a scenario that lists `spec.providers`. See [capabilities](/arena/reference/config-schema/#capabilities) for the values and [Write Scenarios](/arena/how-to/scenarios/write-scenarios/) for the scenario side.
+`capabilities` filters providers for scenarios that set `required_capabilities`. The filter applies to the default and `provider_group` selection, not to a scenario that lists `spec.providers`. See [capabilities](/arena/reference/config-schema/#capabilities) for the values and filter rules, and [Write Scenarios](/arena/how-to/scenarios/write-scenarios/) for the scenario side.
 
-Declare fewer capabilities for limited models:
-
-```yaml
-spec:
-  type: ollama
-  model: llama3.2:3b
-  capabilities: [text, streaming, tools, json]  # no vision below 11B
-```
+Declare fewer capabilities for limited models, for example `capabilities: [text, streaming, tools, json]` for a small Ollama model without vision.
 
 ## Configure a provider type
 
@@ -130,16 +128,11 @@ The `claude-code` type runs each call through the Claude Code CLI (`claude -p`),
 
 `effort` is passed to `claude --effort`. Without it, the CLI's default applies. Claude Code's own tools, settings, hooks and MCP servers are turned off for each call.
 
-It differs from `type: claude` in these ways:
+For how `claude-code` differs from `type: claude`, see [Provider Comparison Guide](/arena/explanation/provider-comparison/#claude-code).
 
-- Messages are sent as text. Images, audio and documents in a message are dropped.
-- The scenario's tools are described in the system prompt, and the model replies with a JSON object naming the calls it wants. The provider returns those as ordinary tool calls, so tool assertions work as they do with other providers.
-- The CLI returns a reply only when it is complete, so a streaming turn receives it as a single chunk.
-- `defaults` such as `temperature` and `max_tokens` are not applied.
-- The reported cost is the figure Claude Code gives at list price. On a subscription you are not billed per call, so treat it as notional.
-- A subscription has usage limits. For a large run, lower `--concurrency`.
+A subscription has usage limits. For a large run, lower `--concurrency`.
 
-To see exactly what the model was sent, set `PROMPTARENA_CLAUDE_CODE_DUMP` to a directory. Each call then writes a file there with its system prompt, schema, prompt and the CLI's raw output.
+To see exactly what the model was sent, set `PROMPTARENA_CLAUDE_CODE_DUMP` to a directory. The directory must already exist. Each successful call writes a file there with its system prompt, schema, prompt and the CLI's raw output. Failed calls write nothing.
 
 ### Azure OpenAI
 
@@ -222,7 +215,7 @@ OpenRouter, Groq, Together AI, LiteLLM and self-hosted proxies work with `type: 
 # providers/openrouter.yaml
 spec:
   type: openai
-  model: anthropic/claude-sonnet-4-20250514
+  model: anthropic/claude-sonnet-5.5
   base_url: https://openrouter.ai/api/v1
   headers:
     HTTP-Referer: https://myapp.com   # recommended by OpenRouter
@@ -231,41 +224,19 @@ spec:
     credential_env: OPENROUTER_API_KEY
 ```
 
-Other gateways differ only in `base_url`, `model` and the key variable:
+Other gateways use the same shape with these values:
 
-```yaml
-# providers/groq.yaml
-spec:
-  type: openai
-  model: llama-3.3-70b-versatile
-  base_url: https://api.groq.com/openai/v1
-  credential:
-    credential_env: GROQ_API_KEY
-```
+| Gateway | `model` example | `base_url` | Key variable |
+|---|---|---|---|
+| Groq | `llama-3.3-70b-versatile` | `https://api.groq.com/openai/v1` | `GROQ_API_KEY` |
+| Together AI | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` |
+| LiteLLM | whatever LiteLLM routes the name to | `http://litellm.internal:4000` | the variable holding your LiteLLM key |
 
-```yaml
-# providers/together.yaml
-spec:
-  type: openai
-  model: meta-llama/Llama-3.3-70B-Instruct-Turbo
-  base_url: https://api.together.xyz/v1
-  credential:
-    credential_env: TOGETHER_API_KEY
-```
-
-```yaml
-# providers/litellm.yaml
-spec:
-  type: openai
-  model: gpt-5.4-mini      # whatever LiteLLM routes this name to
-  base_url: http://litellm.internal:4000
-  headers:
-    X-Internal-Auth: shared-gateway-token
-```
+Set the key variable through `credential.credential_env`.
 
 ### Inference providers
 
-Providers with `role: inference` back the classifier and embedding handlers (for example `audio_emotion`) and do not join the LLM run matrix.
+Providers with `role: inference` back classifier checks (for example `audio_emotion`) and do not join the LLM run matrix.
 
 ```yaml
 # providers/hf.yaml
@@ -310,29 +281,7 @@ A 503 "model is loading" response records the assertion as skipped. See [Inferen
 
 ## Tune streaming and connections
 
-All of these are optional.
-
-```yaml
-spec:
-  type: openai
-  model: gpt-5.4
-  request_timeout: "60s"        # non-streaming call timeout
-  stream_idle_timeout: "30s"    # abort a silent stream
-  stream_max_concurrent: 50     # 0 = unlimited
-  stream_retry:
-    enabled: true
-    max_attempts: 2             # initial request + 1 retry
-    retry_window: pre_first_chunk   # or `always`: also retries mid-stream and re-bills tokens
-    budget:
-      rate_per_sec: 5
-      burst: 10
-  http_transport:
-    max_conns_per_host: 250     # default 0 (unlimited)
-    max_idle_conns_per_host: 250   # default 100
-    idle_conn_timeout: "90s"
-```
-
-The concurrent-stream ceiling is `max_conns_per_host` times the upstream's HTTP/2 concurrent-stream limit. The `promptkit_http_conns_in_use` gauge tracks pool pressure.
+Set `request_timeout`, `stream_idle_timeout`, `stream_retry`, `stream_max_concurrent` or `http_transport` on the provider's `spec`. See [Streaming and connection tuning](/arena/reference/config-schema/#streaming-and-connection-tuning) for every option.
 
 ## Reference providers from the arena
 
@@ -406,7 +355,7 @@ The `Providers (n)` section lists each provider's id, type, model and file. Add 
 | Symptom | Check |
 |---|---|
 | Authentication error | `echo $OPENAI_API_KEY` prints a key; run with `--provider <id> --verbose`. |
-| Provider not found | `config-inspect --verbose`; the `file` path in `config.arena.yaml` matches the file on disk. |
+| `failed to load provider providers/<name>.yaml: ... no such file or directory` | The `file` path in `config.arena.yaml` matches the file on disk. |
 | Rate limiting | Lower concurrency: `promptarena run --concurrency 2`, or `--concurrency 1` for sequential runs. |
 
 ## Related pages

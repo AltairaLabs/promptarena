@@ -1305,6 +1305,48 @@ Honoured for sampling parameters (`temperature`, `top_p`) on both the Chat Compl
 
 Free-form provider-specific settings. This is where thinking and reasoning controls live — `thinking_level`, `thinking_budget`, `reasoning_effort`, `api_mode`. Each provider names these differently and a wrong key usually yields an empty trace rather than an error; see [Enable Model Reasoning](/arena/how-to/providers/enable-reasoning/).
 
+#### Streaming and connection tuning
+
+All fields are optional.
+
+| Field | Type | Default | Description |
+|---|---|---|---|
+| `request_timeout` | duration string | `60s` | Timeout for non-streaming calls. Not applied to streams. An invalid duration is logged and ignored. |
+| `stream_idle_timeout` | duration string | `30s` | Aborts a stream that sends nothing for this long. |
+| `stream_retry.enabled` | bool | `false` | Retries a failed stream. |
+| `stream_retry.max_attempts` | integer | `2` | Total attempts, including the first request. `2` means one retry. |
+| `stream_retry.initial_delay` | duration string | `250ms` | Base delay before the first retry. Later retries use exponential backoff with full jitter. |
+| `stream_retry.max_delay` | duration string | `2s` | Caps the backoff delay of each retry. |
+| `stream_retry.retry_window` | string | `pre_first_chunk` | `pre_first_chunk` retries only before the first chunk arrives. `always` also retries mid-stream, emits a reset chunk and reissues the full request, which bills the tokens again. Other values log a warning and fall back to `pre_first_chunk`. |
+| `stream_retry.budget.rate_per_sec` | number | none | Retry budget rate per second. Built only when `stream_retry.enabled` is `true`. |
+| `stream_retry.budget.burst` | integer | none | Retry budget burst size. |
+| `stream_max_concurrent` | integer | `0` | Maximum concurrent streams. `0` means unlimited. |
+| `http_transport.max_conns_per_host` | integer | `0` | Maximum connections per host. `0` means unlimited. |
+| `http_transport.max_idle_conns_per_host` | integer | `100` | Maximum idle connections kept per host. |
+| `http_transport.idle_conn_timeout` | duration string | `90s` | How long an idle connection stays open. |
+
+```yaml
+spec:
+  type: openai
+  model: gpt-5.4
+  request_timeout: "60s"
+  stream_idle_timeout: "30s"
+  stream_max_concurrent: 50
+  stream_retry:
+    enabled: true
+    max_attempts: 2
+    retry_window: pre_first_chunk
+    budget:
+      rate_per_sec: 5
+      burst: 10
+  http_transport:
+    max_conns_per_host: 250
+    max_idle_conns_per_host: 250
+    idle_conn_timeout: "90s"
+```
+
+The concurrent-stream ceiling is `max_conns_per_host` times the upstream's HTTP/2 concurrent-stream limit. The `promptkit_http_conns_in_use` gauge tracks pool pressure.
+
 ### Provider Groups and Judges
 
 - `providers[*].group` (optional): Logical group label; defaults to `default`.
