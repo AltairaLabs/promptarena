@@ -29,6 +29,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/adapters"
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/binding"
+	_ "github.com/AltairaLabs/promptarena/v2/arena/claudecode" // registers the claude-code provider factory
 	arenamcp "github.com/AltairaLabs/promptarena/v2/arena/mcp"
 	_ "github.com/AltairaLabs/promptarena/v2/arena/mcpsource/docker/register" // register docker MCPSource
 	"github.com/AltairaLabs/promptarena/v2/arena/promptrepo"
