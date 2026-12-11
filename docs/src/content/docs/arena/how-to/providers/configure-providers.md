@@ -1,6 +1,6 @@
 ---
 title: Configure LLM Providers
-description: Add OpenAI, Anthropic, Gemini, Azure, Ollama, vLLM and gateway providers to an arena, set credentials, and select providers per run.
+description: Add OpenAI, Anthropic, Gemini, Claude Code, Azure, Ollama, vLLM and gateway providers to an arena, set credentials, and select providers per run.
 verified:
   commit: 02ec7c860b978fcce24022d9ccb868d94208c751
   sources:
@@ -9,6 +9,8 @@ verified:
     - arena/arenaconfig/types.go
     - arena/arenaconfig/yamldocs.go
     - arena/assertions/types.go
+    - arena/claudecode/cli.go
+    - arena/claudecode/provider.go
     - arena/cmd/promptarena/config_inspect_interactive.go
     - arena/cmd/promptarena/init.go
     - arena/cmd/promptarena/run.go
@@ -31,7 +33,7 @@ Add LLM providers to an arena and give each one credentials.
 ## Prerequisites
 
 - A PromptArena project with a `config.arena.yaml` (`promptarena init` creates one).
-- An API key for each hosted provider you add, or a running Ollama or vLLM server for a local one.
+- An API key for each hosted provider you add, a running Ollama or vLLM server for a local one, or a signed-in Claude Code CLI for `claude-code`.
 
 ## Create a provider with the generator
 
@@ -113,6 +115,31 @@ spec:
 ```
 
 Credentials come from `GEMINI_API_KEY`, or `GOOGLE_API_KEY` when that is unset. Models include `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` and `gemini-3.1-pro-preview`.
+
+### Claude Code
+
+```yaml
+spec:
+  type: claude-code
+  model: claude-haiku-5-5
+  additional_config:
+    effort: medium   # optional
+```
+
+The `claude-code` type runs each call through the Claude Code CLI (`claude -p`), so a run uses the Claude subscription the CLI is signed in with, not an API key. Install Claude Code and sign in by running `claude` once. A provider of this type fails to load when `claude` is not on the `PATH`, and a call fails without a retry when the CLI is not signed in. The CLI runs without `ANTHROPIC_API_KEY`, `ANTHROPIC_AUTH_TOKEN` and `ANTHROPIC_BASE_URL` in its environment, so a key that happens to be set is never used.
+
+`effort` is passed to `claude --effort`. Without it, the CLI's default applies. Claude Code's own tools, settings, hooks and MCP servers are turned off for each call.
+
+It differs from `type: claude` in these ways:
+
+- Messages are sent as text. Images, audio and documents in a message are dropped.
+- The scenario's tools are described in the system prompt, and the model replies with a JSON object naming the calls it wants. The provider returns those as ordinary tool calls, so tool assertions work as they do with other providers.
+- The CLI returns a reply only when it is complete, so a streaming turn receives it as a single chunk.
+- `defaults` such as `temperature` and `max_tokens` are not applied.
+- The reported cost is the figure Claude Code gives at list price. On a subscription you are not billed per call, so treat it as notional.
+- A subscription has usage limits. For a large run, lower `--concurrency`.
+
+To see exactly what the model was sent, set `PROMPTARENA_CLAUDE_CODE_DUMP` to a directory. Each call then writes a file there with its system prompt, schema, prompt and the CLI's raw output.
 
 ### Azure OpenAI
 
