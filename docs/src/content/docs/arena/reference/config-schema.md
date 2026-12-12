@@ -1418,9 +1418,9 @@ Mock provider for testing without API calls. Returns predefined responses.
 Credentials can be configured in multiple ways with the following resolution order:
 
 1. **`api_key`**: Direct API key value
-2. **`credential_file`**: Read API key from a file
+2. **`credential_file`**: Read API key from a file. A relative path is relative to the arena config's directory.
 3. **`credential_env`**: Read from specified environment variable
-4. **Default env vars**: Fall back to standard env vars (OPENAI_API_KEY, etc.)
+4. **Default env vars**: Fall back to standard env vars (OPENAI_API_KEY, etc.). Only when `base_url` is empty or on the vendor's host (`api.openai.com`, `api.anthropic.com`, `googleapis.com`); a provider pointed anywhere else gets no key unless it has a `credential` block.
 
 **Example - Per-Provider Credentials:**
 ```yaml

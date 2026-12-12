@@ -112,7 +112,7 @@ The `templates` commands take `--index` and `--cache-dir`; `init` takes `--templ
    export OPENAI_API_KEY=sk-...
    ```
 
-   Claude reads `ANTHROPIC_API_KEY` or `CLAUDE_API_KEY`. Gemini reads `GEMINI_API_KEY` or `GOOGLE_API_KEY`. The mock provider needs no key.
+   Claude reads `ANTHROPIC_API_KEY` (`CLAUDE_API_KEY` is still accepted). Gemini reads `GEMINI_API_KEY` or `GOOGLE_API_KEY`. The mock provider needs no key.
 
 3. Run the tests:
 

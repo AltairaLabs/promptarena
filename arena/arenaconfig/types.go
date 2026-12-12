@@ -233,6 +233,10 @@ type Config struct {
 	LoadedPersonas           map[string]*UserPersonaPack  `yaml:"-" json:"loaded_personas,omitempty"`
 	LoadedPack               *prompt.Pack                 `yaml:"-" json:"loaded_pack,omitempty"`
 
+	// providerFiles maps each provider id to the file that declared it, so a
+	// second file claiming the same id is an error instead of a silent replace.
+	providerFiles map[string]string
+
 	// Pack eval settings (set by CLI flags, not serialized)
 	SkipPackEvals  bool     `yaml:"-" json:"-"` // Disable pack eval execution
 	EvalTypeFilter []string `yaml:"-" json:"-"` // Filter to specific eval types

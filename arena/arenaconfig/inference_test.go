@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
+	"github.com/stretchr/testify/assert"
 )
 
 // freshInferenceConfig returns a Config with LoadedInferenceProviders
@@ -90,4 +91,25 @@ func TestValidateInferenceDefaults_UnknownIDRejected(t *testing.T) {
 			}
 		})
 	}
+}
+
+// The per-task keys read as if each task had its own default, but the
+// registry holds one. The first key set wins for every task; the others are
+// reported so the config does not silently mean something else.
+func TestInferenceDefaultID_FirstKeyWinsAndOthersAreReported(t *testing.T) {
+	d := &config.InferenceDefaults{
+		AudioClassifier: "audio-hf",
+		TextClassifier:  "text-hf",
+		ImageClassifier: "audio-hf",
+		Embedder:        "text-hf",
+	}
+	assert.Equal(t, "text-hf", InferenceDefaultID(d))
+	assert.Equal(t, []string{"audio-hf"}, ignoredInferenceDefaults(d))
+}
+
+func TestInferenceDefaultID_OneProviderEverywhereIgnoresNothing(t *testing.T) {
+	d := &config.InferenceDefaults{AudioClassifier: "hf", TextClassifier: "hf", Embedder: "hf"}
+	assert.Equal(t, "hf", InferenceDefaultID(d))
+	assert.Empty(t, ignoredInferenceDefaults(d))
+	assert.Equal(t, "", InferenceDefaultID(nil))
 }
