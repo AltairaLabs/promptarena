@@ -5,6 +5,7 @@ import (
 	"maps"
 	"os"
 	"path/filepath"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
@@ -71,6 +72,21 @@ func loadResources[T any](
 		}
 		dest[getID(resource)] = resource
 	}
+	return nil
+}
+
+// claimProviderID records that path declares provider id. Provider ids are one
+// namespace across every provider slot, so two different files declaring the
+// same id is an error: the later one used to replace the earlier silently. The
+// same file listed twice (say under providers: and image_providers:) is fine.
+func (c *Config) claimProviderID(id, path string) error {
+	if c.providerFiles == nil {
+		c.providerFiles = make(map[string]string)
+	}
+	if prev, ok := c.providerFiles[id]; ok && prev != path {
+		return fmt.Errorf("provider id %q is declared by both %s and %s; provider ids must be unique", id, prev, path)
+	}
+	c.providerFiles[id] = path
 	return nil
 }
 
@@ -686,6 +702,9 @@ func (c *Config) loadProviders(configPath string) error {
 		if err := provider.ValidateRole(); err != nil {
 			return fmt.Errorf("provider %s: %w", provider.ID, err)
 		}
+		if err := c.claimProviderID(provider.ID, fullPath); err != nil {
+			return err
+		}
 		role := provider.GetRole()
 		switch role {
 		case config.RoleLLM, config.RoleImage:
@@ -746,6 +765,9 @@ func (c *Config) loadTTSProviders(configPath string) error {
 		if err != nil {
 			return fmt.Errorf("loading tts_providers[%s]: %w", ref.File, err)
 		}
+		if err := c.claimProviderID(provider.ID, fullPath); err != nil {
+			return fmt.Errorf("tts_providers[%s]: %w", ref.File, err)
+		}
 		if err := provider.ValidateRole(); err != nil {
 			return fmt.Errorf("tts_providers[%s]: %w", ref.File, err)
 		}
@@ -767,6 +789,9 @@ func (c *Config) loadSTTProviders(configPath string) error {
 		if err != nil {
 			return fmt.Errorf("loading stt_providers[%s]: %w", ref.File, err)
 		}
+		if err := c.claimProviderID(provider.ID, fullPath); err != nil {
+			return fmt.Errorf("stt_providers[%s]: %w", ref.File, err)
+		}
 		if err := provider.ValidateRole(); err != nil {
 			return fmt.Errorf("stt_providers[%s]: %w", ref.File, err)
 		}
@@ -787,6 +812,9 @@ func (c *Config) loadEmbeddingProviders(configPath string) error {
 		provider, err := loadProvider(fullPath)
 		if err != nil {
 			return fmt.Errorf("loading embedding_providers[%s]: %w", ref.File, err)
+		}
+		if err := c.claimProviderID(provider.ID, fullPath); err != nil {
+			return fmt.Errorf("embedding_providers[%s]: %w", ref.File, err)
 		}
 		if err := provider.ValidateRole(); err != nil {
 			return fmt.Errorf("embedding_providers[%s]: %w", ref.File, err)
@@ -826,7 +854,51 @@ func (c *Config) validateInferenceDefaults() error {
 				label, id)
 		}
 	}
+	c.warnOnSplitInferenceDefaults()
 	return nil
+}
+
+// InferenceDefaultID returns the provider a classifier-backed check that names
+// none resolves to. The inference registry holds a single default, so the
+// first per-task key set wins, in the order text, audio, image, video,
+// embedder; the keys do not select a provider per task.
+func InferenceDefaultID(d *config.InferenceDefaults) string {
+	if d == nil {
+		return ""
+	}
+	for _, id := range []string{d.TextClassifier, d.AudioClassifier, d.ImageClassifier, d.VideoClassifier, d.Embedder} {
+		if id != "" {
+			return id
+		}
+	}
+	return ""
+}
+
+// warnOnSplitInferenceDefaults says so when defaults.inference names different
+// providers for different tasks: only one of them is used, for every task.
+func (c *Config) warnOnSplitInferenceDefaults() {
+	winner := InferenceDefaultID(c.Defaults.Inference)
+	for _, id := range ignoredInferenceDefaults(c.Defaults.Inference) {
+		logger.Warn("defaults.inference names more than one provider, but one default serves every task; "+
+			"name the provider on each check that needs another",
+			"default", winner, "ignored", id)
+	}
+}
+
+// ignoredInferenceDefaults lists, once each and in key order, the providers
+// defaults.inference names that are not the default InferenceDefaultID picks.
+func ignoredInferenceDefaults(d *config.InferenceDefaults) []string {
+	winner := InferenceDefaultID(d)
+	if winner == "" {
+		return nil
+	}
+	var ignored []string
+	for _, id := range []string{d.TextClassifier, d.AudioClassifier, d.ImageClassifier, d.VideoClassifier, d.Embedder} {
+		if id != "" && id != winner && !slices.Contains(ignored, id) {
+			ignored = append(ignored, id)
+		}
+	}
+	return ignored
 }
 
 // loadImageProviders loads all referenced image providers and validates that
@@ -837,6 +909,9 @@ func (c *Config) loadImageProviders(configPath string) error {
 		provider, err := loadProvider(fullPath)
 		if err != nil {
 			return fmt.Errorf("loading image_providers[%s]: %w", ref.File, err)
+		}
+		if err := c.claimProviderID(provider.ID, fullPath); err != nil {
+			return fmt.Errorf("image_providers[%s]: %w", ref.File, err)
 		}
 		if err := provider.ValidateRole(); err != nil {
 			return fmt.Errorf("image_providers[%s]: %w", ref.File, err)

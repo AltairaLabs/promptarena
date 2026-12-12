@@ -52,7 +52,7 @@ func buildInferenceRegistry(cfg *arenaconfig.Config) (*inference.Registry, error
 			errs = append(errs, err)
 		}
 	}
-	if def := defaultInferenceID(cfg.Defaults.Inference); def != "" {
+	if def := arenaconfig.InferenceDefaultID(cfg.Defaults.Inference); def != "" {
 		if err := reg.SetDefault(def); err != nil {
 			errs = append(errs, fmt.Errorf("defaults.inference: %w", err))
 		}
@@ -107,25 +107,11 @@ func buildInferenceProvider(configDir, id string, p *config.Provider) (inference
 	return inference.Instrument(built, id, p.Type), nil
 }
 
-// defaultInferenceID picks the provider a check that names none resolves to.
-// The registry holds one default, so the first per-task default set wins.
-func defaultInferenceID(d *config.InferenceDefaults) string {
-	if d == nil {
-		return ""
-	}
-	for _, id := range []string{d.TextClassifier, d.AudioClassifier, d.ImageClassifier, d.VideoClassifier, d.Embedder} {
-		if id != "" {
-			return id
-		}
-	}
-	return ""
-}
-
 // vendorKeyHosts lists, for types whose default key env var belongs to one
 // vendor, the hosts that key may be sent to. Kept in step with the SDK.
 var vendorKeyHosts = map[string][]string{
-	"openai":      {"api.openai.com"},
-	"huggingface": {"huggingface.co", "huggingface.cloud"},
+	providerTypeOpenAI: {openAIKeyHost},
+	"huggingface":      {"huggingface.co", "huggingface.cloud"},
 }
 
 // envKeyAllowedFor reports whether a type's default key env var may be used for
@@ -133,7 +119,14 @@ var vendorKeyHosts = map[string][]string{
 // default), never for another host. A gateway or self-hosted classifier gets an
 // explicit credential or none, so OPENAI_API_KEY is never sent to a local NIM.
 func envKeyAllowedFor(providerType, baseURL string) bool {
-	hosts, ok := vendorKeyHosts[providerType]
+	return keyHostAllowed(vendorKeyHosts, providerType, baseURL)
+}
+
+// keyHostAllowed reports whether baseURL is empty or on one of the hosts
+// listed for providerType (a subdomain counts). A type not in the map is
+// always allowed, and an unparseable URL never is.
+func keyHostAllowed(hostsByType map[string][]string, providerType, baseURL string) bool {
+	hosts, ok := hostsByType[providerType]
 	if !ok || strings.TrimSpace(baseURL) == "" {
 		return true
 	}

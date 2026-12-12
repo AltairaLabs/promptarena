@@ -232,7 +232,7 @@ Other gateways use the same shape with these values:
 | Together AI | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` |
 | LiteLLM | whatever LiteLLM routes the name to | `http://litellm.internal:4000` | the variable holding your LiteLLM key |
 
-Set the key variable through `credential.credential_env`.
+Set the key variable through `credential.credential_env`. Without a `credential` block, a provider whose `base_url` is not its vendor's host sends no key: `OPENAI_API_KEY` goes only to `api.openai.com`, `ANTHROPIC_API_KEY` only to `api.anthropic.com`, and the Google keys only to `googleapis.com`. If a gateway does take your vendor key, name it with `credential_env: OPENAI_API_KEY`.
 
 ### Inference providers
 
@@ -263,6 +263,8 @@ spec:
       video_classifier: hf
       embedder: hf
 ```
+
+The keys hold one default between them. If they name different providers, the first one set (in the order `text_classifier`, `audio_classifier`, `image_classifier`, `video_classifier`, `embedder`) serves every task, and loading the config logs a warning. Give a check that needs another provider its own `provider`.
 
 Use it in a scenario by wrapping the handler in `type: assertion`:
 

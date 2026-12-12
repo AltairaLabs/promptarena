@@ -757,3 +757,38 @@ func TestValidateProviderFlag(t *testing.T) {
 	noOptions := &templates.Template{Spec: templates.TemplateSpec{Variables: []templates.Variable{{Name: "provider"}}}}
 	assert.NoError(t, validateProviderFlag(noOptions), "a free-form provider variable accepts anything")
 }
+
+// Interactive init used to ask for every variable and ignore --provider and
+// --no-env. A template whose only questions those flags answer must now finish
+// without prompting, carrying the flag values.
+func TestCollectInteractiveVariables_FlagsAnswerTheirQuestions(t *testing.T) {
+	initProvider, initNoEnv = "claude", true
+	t.Cleanup(func() { initProvider, initNoEnv = "", false })
+
+	tmpl := &templates.Template{}
+	tmpl.Metadata.Name = "quick-start"
+	tmpl.Spec.Variables = []templates.Variable{
+		{Name: "provider", Type: "select", Options: []string{"mock", "openai", "claude"}},
+		{Name: "include_env", Type: "boolean"},
+	}
+	config := &templates.TemplateConfig{Variables: map[string]interface{}{}}
+
+	got, err := collectInteractiveVariables(config, tmpl)
+	require.NoError(t, err)
+	assert.Equal(t, "claude", got.Variables["provider"])
+	assert.Equal(t, false, got.Variables["include_env"])
+}
+
+func TestCollectInteractiveVariables_RejectsUnofferedProvider(t *testing.T) {
+	initProvider = "anthropic"
+	t.Cleanup(func() { initProvider = "" })
+
+	tmpl := &templates.Template{}
+	tmpl.Metadata.Name = "quick-start"
+	tmpl.Spec.Variables = []templates.Variable{
+		{Name: "provider", Type: "select", Options: []string{"mock", "claude"}},
+	}
+	_, err := collectInteractiveVariables(&templates.TemplateConfig{Variables: map[string]interface{}{}}, tmpl)
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `--provider "anthropic" is not offered`)
+}

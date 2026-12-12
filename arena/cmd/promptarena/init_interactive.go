@@ -12,6 +12,13 @@ import (
 func collectInteractiveVariables(
 	config *templates.TemplateConfig, tmpl *templates.Template,
 ) (*templates.TemplateConfig, error) {
+	if err := validateProviderFlag(tmpl); err != nil {
+		return nil, err
+	}
+	// --provider and --no-env answer their questions already: apply them and
+	// don't ask again.
+	applyCommandLineOverrides(config)
+
 	fmt.Println("🏟️  Welcome to PromptArena!")
 	fmt.Println()
 	fmt.Println("Let's set up your testing project.")
@@ -20,6 +27,9 @@ func collectInteractiveVariables(
 	for i := range tmpl.Spec.Variables {
 		v := &tmpl.Spec.Variables[i]
 		if v.Name == projectNameVar {
+			continue
+		}
+		if _, preset := config.Variables[v.Name]; preset {
 			continue
 		}
 

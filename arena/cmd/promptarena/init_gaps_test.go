@@ -72,6 +72,18 @@ func TestInit_WritesEnvExampleNotEnv(t *testing.T) {
 	assert.Contains(t, string(data), "does not load this file")
 }
 
+// The claude quick start named CLAUDE_API_KEY, the legacy alias, instead of
+// the variable Anthropic's own tools read.
+func TestInit_ClaudeEnvExampleNamesAnthropicKey(t *testing.T) {
+	dir := t.TempDir()
+	runInitForTest(t, dir, "--provider", "claude")
+
+	data, err := os.ReadFile(filepath.Join(dir, "kit", ".env.example"))
+	require.NoError(t, err)
+	assert.Contains(t, string(data), "ANTHROPIC_API_KEY=")
+	assert.NotContains(t, string(data), "CLAUDE_API_KEY")
+}
+
 // --no-git never did anything. It is kept (so scripts passing it still work)
 // but deprecated, which also hides it from --help.
 func TestInit_NoGitFlagIsDeprecated(t *testing.T) {
