@@ -225,6 +225,7 @@ Fields under `spec`:
 | `metadata` | object |  | — |
 | `model_overrides` | object |  | — |
 | `parameters` | object |  | — |
+| `provider` | string |  | — |
 | `system_template` | string | ✓ | — |
 | `task_type` | string | ✓ | — |
 | `template_engine` | object |  | — |

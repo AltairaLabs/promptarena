@@ -2,6 +2,7 @@ package compiler
 
 import (
 	"encoding/json"
+	"strings"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -243,4 +244,29 @@ func TestResolvePackRequires_CallSitesAndPackEvals(t *testing.T) {
 		{Key: "drafter", Role: "llm"},
 		{Key: "screener", Role: "inference"},
 	}, pack.Requires.Providers)
+}
+
+// A prompt config's own provider (RFC 0017) reaches the compiled prompt, and
+// its key is declared in requires with the role the kit binds it to.
+func TestCompile_PromptConfigProvider(t *testing.T) {
+	dir := t.TempDir()
+	writeFixture(t, dir, "prompts/greeting.yaml",
+		strings.Replace(minimalPromptYAML, "spec:\n", "spec:\n  provider: drafter\n", 1))
+	writeFixture(t, dir, "providers/agent.yaml", providerYAML("agent", ""))
+	writeFixture(t, dir, "providers/drafter.yaml", providerYAML("drafter", ""))
+	arena := strings.Replace(minimalArenaConfig("prompts/greeting.yaml"), "  providers: []\n",
+		"  providers:\n    - file: providers/agent.yaml\n    - file: providers/drafter.yaml\n      group: aux\n", 1)
+	configFile := writeFixture(t, dir, "config.arena.yaml", arena)
+
+	result, err := Compile(configFile, WithPackID("p"), WithSkipSchemaValidation())
+	require.NoError(t, err)
+
+	require.Contains(t, result.Pack.Prompts, "greeting")
+	assert.Equal(t, "drafter", result.Pack.Prompts["greeting"].Provider)
+	require.NotNil(t, result.Pack.Requires)
+	var keys []string
+	for _, p := range result.Pack.Requires.Providers {
+		keys = append(keys, p.Key)
+	}
+	assert.Equal(t, []string{"drafter"}, keys)
 }

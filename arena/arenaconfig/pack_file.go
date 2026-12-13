@@ -53,12 +53,15 @@ func (c *Config) applyLoadedPack() error {
 	}
 	c.LoadedEvalDefs = defs
 
+	// The config's own prompt configs win: a task they set keeps its key.
 	for _, task := range tasks {
 		if pp := p.Prompts[task]; pp != nil && pp.Provider != "" {
 			if c.LoadedPromptProviders == nil {
 				c.LoadedPromptProviders = map[string]string{}
 			}
-			c.LoadedPromptProviders[task] = pp.Provider
+			if _, own := c.LoadedPromptProviders[task]; !own {
+				c.LoadedPromptProviders[task] = pp.Provider
+			}
 		}
 	}
 	return nil
