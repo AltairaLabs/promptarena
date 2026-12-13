@@ -9,6 +9,7 @@ import (
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
+	"gopkg.in/yaml.v3"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
@@ -24,9 +25,10 @@ import (
 )
 
 // TestBuildProviderSpec_RequestTimeout covers how a provider's
-// request_timeout becomes a time.Duration on providers.ProviderSpec. Invalid
-// or non-positive input must log and yield zero so the provider falls back to
-// its built-in default.
+// request_timeout becomes a time.Duration on providers.ProviderSpec. An
+// explicit zero turns the timeout off (providers.DurationOff); empty, invalid
+// or negative input yields zero, so the provider falls back to its built-in
+// default.
 func TestBuildProviderSpec_RequestTimeout(t *testing.T) {
 	tests := []struct {
 		name  string
@@ -40,7 +42,8 @@ func TestBuildProviderSpec_RequestTimeout(t *testing.T) {
 		{"valid hours", "2h", 2 * time.Hour},
 		{"malformed", "garbage", 0},
 		{"missing unit", "90", 0},
-		{"zero duration", "0s", 0},
+		{"zero duration turns the timeout off", "0s", providers.DurationOff},
+		{"bare zero turns the timeout off", "0", providers.DurationOff},
 		{"negative duration", "-5s", 0},
 	}
 	for _, tt := range tests {
@@ -788,4 +791,26 @@ func TestDiscoverSkills_StateGlobMatchesWithRelativeConfigDir(t *testing.T) {
 	_, execErr := entry.Executor.Execute(t.Context(), entry.Descriptor, json.RawMessage(`{"name":"pci-compliance"}`))
 	require.NoError(t, execErr, "a skills glob must match under a relative ConfigDir")
 	assert.Equal(t, []string{"pci-compliance"}, rt.activeSet.Names())
+}
+
+// TestBuildProviderSpec_ExplicitZeroSampling pins that a provider file's
+// explicit temperature: 0 and top_p: 0 reach the spec as set, so the runtime
+// sends 0 rather than dropping it as "no default". Unset keys stay unset.
+func TestBuildProviderSpec_ExplicitZeroSampling(t *testing.T) {
+	load := func(t *testing.T, defaults string) providers.ProviderDefaults {
+		t.Helper()
+		var p config.Provider
+		require.NoError(t, yaml.Unmarshal([]byte("id: p\ntype: openai\nmodel: m\n"+defaults), &p))
+		return buildProviderSpec(&p, nil, "", nil).Defaults
+	}
+
+	zeros := load(t, "defaults:\n  temperature: 0\n  top_p: 0\n  max_tokens: 64\n")
+	assert.True(t, zeros.TemperatureSet, "temperature: 0 must be sent as 0")
+	assert.True(t, zeros.TopPSet, "top_p: 0 must be sent as 0")
+	assert.Zero(t, zeros.Temperature)
+	assert.Equal(t, 64, zeros.MaxTokens)
+
+	unset := load(t, "defaults:\n  max_tokens: 64\n")
+	assert.False(t, unset.TemperatureSet)
+	assert.False(t, unset.TopPSet)
 }
