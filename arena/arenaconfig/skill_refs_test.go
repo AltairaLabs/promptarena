@@ -66,6 +66,24 @@ func TestLoadConfig_SkillRefPrefersProjectInstallBesideConfig(t *testing.T) {
 	assert.Equal(t, want, got)
 }
 
+// A skills entry may be a bare string, the spec's shorthand for a path. The
+// arena schema used to reject it, though the loader resolves it.
+func TestLoadConfig_SkillShorthandStrings(t *testing.T) {
+	t.Setenv("PROMPTKIT_SCHEMA_SOURCE", "local")
+	home := t.TempDir()
+	t.Setenv("XDG_CONFIG_HOME", home)
+	t.Chdir(t.TempDir())
+	installed := writeInstalledSkill(t, filepath.Join(home, "promptkit", "skills"), "acme", "pdf")
+
+	dir := t.TempDir()
+	local := writeInstalledSkill(t, dir, "skills", "notes")
+	cfg, err := LoadConfig(writeSkillRefConfig(t, dir, "    - \"@acme/pdf\"\n    - skills/notes\n"))
+	require.NoError(t, err)
+	require.Len(t, cfg.LoadedSkillSources, 2)
+	assert.Equal(t, installed, prompt.SkillPath(&cfg.LoadedSkillSources[0]))
+	assert.Equal(t, local, prompt.SkillPath(&cfg.LoadedSkillSources[1]))
+}
+
 func TestLoadConfig_SkillRefNotInstalled(t *testing.T) {
 	t.Setenv("PROMPTKIT_SCHEMA_SOURCE", "local")
 	t.Setenv("XDG_CONFIG_HOME", t.TempDir())

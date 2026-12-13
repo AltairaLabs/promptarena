@@ -19,6 +19,8 @@ import (
 var specShorthandDefs = map[string]string{
 	// pack_requires.providers entries: "judge" is a required llm requirement.
 	"ProviderRequirement": "/$defs/ProviderRequirement",
+	// skills entries: "./skills" or "@org/name" is a skill path.
+	"SkillSource": "/$defs/SkillSource",
 }
 
 // applySpecShorthands turns each definition in specShorthandDefs into a oneOf

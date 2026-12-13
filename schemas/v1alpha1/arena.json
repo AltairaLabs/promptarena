@@ -4097,25 +4097,33 @@
       "description": "SelfPlayRoleGroup defines user LLM configuration for self-play"
     },
     "SkillSource": {
-      "properties": {
-        "description": {
-          "type": "string"
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "Path to a skill directory/file or a package reference (e.g., './skills', '@acme/billing-skills')."
         },
-        "instructions": {
-          "type": "string"
-        },
-        "name": {
-          "type": "string"
-        },
-        "path": {
-          "type": "string"
-        },
-        "preload": {
-          "type": "boolean"
+        {
+          "properties": {
+            "description": {
+              "type": "string"
+            },
+            "instructions": {
+              "type": "string"
+            },
+            "name": {
+              "type": "string"
+            },
+            "path": {
+              "type": "string"
+            },
+            "preload": {
+              "type": "boolean"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
         }
-      },
-      "additionalProperties": false,
-      "type": "object"
+      ]
     },
     "SkillsConfig": {
       "properties": {
