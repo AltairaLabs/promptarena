@@ -15,7 +15,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/toolset"
@@ -205,9 +204,9 @@ type ConversationRequest struct {
 	// nil for states that are not composition-orchestrated.
 	ActiveCompositionResolver func() *composition.Composition
 
-	// CallPack is the pack composition steps are routed against (RFC 0017);
-	// see turnexecutors.TurnRequest.CallPack.
-	CallPack *prompt.Pack
+	// PromptProviders maps a prompt task to the provider key composition steps
+	// running it use (RFC 0017); see turnexecutors.TurnRequest.PromptProviders.
+	PromptProviders map[string]string
 
 	// CompositionRecorder is the per-run recorder for RFC 0010 testability. When
 	// non-nil it is stamped onto every TurnRequest so buildStagePipeline can pass

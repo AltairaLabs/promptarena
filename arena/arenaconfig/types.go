@@ -188,8 +188,8 @@ type Config struct {
 	// SelfPlay configures self-play: personas and roles that drive the user side
 	// of a conversation.
 	SelfPlay *SelfPlayConfig `yaml:"self_play,omitempty" json:"self_play,omitempty"`
-	// PackFile is the path to a pre-compiled pack (*.pack.json) to deploy instead
-	// of compiling from this config.
+	// PackFile is the path to a compiled pack (*.pack.json) whose evals and
+	// compositions a run uses alongside this config's own.
 	PackFile string `yaml:"pack_file,omitempty" json:"pack_file,omitempty"`
 
 	// Inline resource specs (alternative to file refs, merged into LoadedX during load)
@@ -238,6 +238,23 @@ type Config struct {
 	LoadedSkillSources       []prompt.SkillSourceConfig   `yaml:"-" json:"loaded_skill_sources,omitempty"`
 	LoadedPersonas           map[string]*UserPersonaPack  `yaml:"-" json:"loaded_personas,omitempty"`
 	LoadedPack               *prompt.Pack                 `yaml:"-" json:"loaded_pack,omitempty"`
+
+	// The fields below are what a run takes from a pack. The pack_file
+	// loader fills them from LoadedPack, and a Go caller can set them
+	// directly; the engine reads these and never LoadedPack itself.
+
+	// LoadedCompositions are compositions a run can use besides the
+	// config's own compositions, which win on a shared name.
+	LoadedCompositions map[string]*composition.Composition `yaml:"-" json:"loaded_compositions,omitempty"`
+	// LoadedEvalDefs are eval definitions that run alongside pack_evals,
+	// as written, without pack_evals' structural checks. pack_evals wins
+	// on a shared id.
+	LoadedEvalDefs []evals.EvalDef `yaml:"-" json:"loaded_eval_defs,omitempty"`
+	// LoadedPackID tags the eval results of a run, when set.
+	LoadedPackID string `yaml:"-" json:"loaded_pack_id,omitempty"`
+	// LoadedPromptProviders maps a prompt task to the provider key that runs
+	// it (RFC 0017), for composition steps that name no provider of their own.
+	LoadedPromptProviders map[string]string `yaml:"-" json:"loaded_prompt_providers,omitempty"`
 
 	// providerFiles maps each provider id to the file that declared it, so a
 	// second file claiming the same id is an error instead of a silent replace.

@@ -103,54 +103,21 @@ func (e *Engine) initWorkflow() error {
 	e.workflowSpec = spec
 	e.workflowTransExec = transExec
 
-	// RFC 0010: parse inline compositions from the arena config and merge
-	// them into LoadedPack.Compositions so buildCompositionResolver can find
-	// them at turn time. This mirrors the packc compile-time path but avoids
-	// requiring a compiled pack for arena testing.
-	if err := e.mergeInlineCompositions(); err != nil {
-		return err
-	}
 	return e.checkCallSiteProviders()
 }
 
-// mergeInlineCompositions merges inline compositions declared on the arena
-// config into LoadedPack.Compositions so buildCompositionResolver can find them
-// at turn time (RFC 0010). No-op when none are declared.
-func (e *Engine) mergeInlineCompositions() error {
-	comps := e.config.CompositionSpecs
-	if len(comps) == 0 {
-		return nil
-	}
-	if e.config.LoadedPack == nil {
-		e.config.LoadedPack = &prompt.Pack{}
-	}
-	if e.config.LoadedPack.Compositions == nil {
-		e.config.LoadedPack.Compositions = make(map[string]*composition.Composition)
-	}
-	for name, comp := range comps {
-		e.config.LoadedPack.Compositions[name] = comp
-	}
-	return nil
-}
-
-// checkCallSiteProviders fails the run before it starts when a prompt or
-// composition step names a provider key (RFC 0017) that the pack does not
-// declare, that this config binds nothing to, or that is bound to something
-// that cannot run the call, as sdk.Open does. Without it the step would fail
-// at the turn that reaches it, or, before steps were routed by key, run on the
-// scenario's provider without a word.
+// checkCallSiteProviders fails the run before it starts when a composition
+// step names a provider key (RFC 0017) that this config binds nothing to, or
+// binds to something that cannot run the call. Without it the step would fail
+// at the turn that reaches it.
+//
+// It checks the config's own wiring and nothing else. A loaded pack's
+// requires.providers is the pack's business, and the pack_file loader checked
+// the pack against it.
 func (e *Engine) checkCallSiteProviders() error {
-	sites := prompt.CallSites(e.config.LoadedPack)
+	sites := arenaconfig.CompositionCallSites(e.config.RunCompositions(), e.config.LoadedPromptProviders)
 	if len(sites) == 0 {
 		return nil
-	}
-	reqs, err := prompt.ResolveRequirements(e.config.LoadedPack)
-	if err != nil {
-		return err
-	}
-	declared := make(map[string]prompt.ResolvedRequirement, len(reqs))
-	for _, r := range reqs {
-		declared[r.Key] = r
 	}
 	var binding evals.ProviderBinding
 	if e.evalOrchestrator != nil {
@@ -158,30 +125,19 @@ func (e *Engine) checkCallSiteProviders() error {
 	}
 	var problems []string
 	for _, site := range sites {
-		if msg := checkCallSite(site, declared, binding); msg != "" {
+		if msg := checkCallSite(site, binding); msg != "" {
 			problems = append(problems, msg)
 		}
 	}
 	if len(problems) > 0 {
-		return fmt.Errorf("pack call sites cannot resolve their providers:\n  - %s",
+		return fmt.Errorf("composition steps cannot resolve their providers:\n  - %s",
 			strings.Join(problems, "\n  - "))
 	}
 	return nil
 }
 
 // checkCallSite returns what is wrong with one call site's key, or "".
-func checkCallSite(
-	site prompt.CallSite, declared map[string]prompt.ResolvedRequirement, binding evals.ProviderBinding,
-) string {
-	req, ok := declared[site.Key]
-	if !ok {
-		return fmt.Sprintf("%s names provider %q, which the pack does not declare in requires.providers",
-			site.Site, site.Key)
-	}
-	if req.Role != prompt.RequirementRoleLLM {
-		return fmt.Sprintf("%s names provider %q, which the pack declares with role %q; "+
-			"a prompt or step runs on an llm provider", site.Site, site.Key, req.Role)
-	}
+func checkCallSite(site prompt.CallSite, binding evals.ProviderBinding) string {
 	if binding == nil {
 		return fmt.Sprintf("%s names provider %q and this config wires no providers to bind it to",
 			site.Site, site.Key)
@@ -390,7 +346,7 @@ func (e *Engine) wireWorkflowHooks(req *ConversationRequest, runID string) {
 		req.workflowPromptVars = r.turnPromptVars
 	}
 	req.ActiveCompositionResolver = e.buildCompositionResolver(runID)
-	req.CallPack = e.config.LoadedPack
+	req.PromptProviders = e.config.LoadedPromptProviders
 	// RFC 0010 Task 5: thread the per-run composition recorder so that
 	// buildTurnRequest can stamp it onto every TurnRequest, enabling
 	// NewCompositionStageWithRecorder to record step outputs per turn.
@@ -456,11 +412,12 @@ func (e *Engine) stampCurrentWorkflowState(conversationID string, meta map[strin
 // buildCompositionResolver returns a function that resolves the active
 // *composition.Composition for the current workflow state of the given run.
 // Returns nil when the current state does not have orchestration: composition,
-// or when no pack/compositions are loaded.
+// or when the config has no compositions.
 func (e *Engine) buildCompositionResolver(runID string) func() *composition.Composition {
+	comps := e.config.RunCompositions()
 	return func() *composition.Composition {
-		if e.config.LoadedPack == nil || len(e.config.LoadedPack.Compositions) == 0 {
-			logger.Debug("buildCompositionResolver: no LoadedPack compositions")
+		if len(comps) == 0 {
+			logger.Debug("buildCompositionResolver: no compositions")
 			return nil
 		}
 		sm := e.workflowTransExec.StateMachine(runID)
@@ -474,7 +431,7 @@ func (e *Engine) buildCompositionResolver(runID string) func() *composition.Comp
 			return nil
 		}
 		compName := state.Composition
-		comp, ok := e.config.LoadedPack.Compositions[compName]
+		comp, ok := comps[compName]
 		if !ok || comp == nil {
 			logger.Warn("composition state references unknown composition",
 				"state", stateName, "composition", compName)

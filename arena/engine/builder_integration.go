@@ -759,18 +759,10 @@ func newConversationExecutor(
 	return NewCompositeConversationExecutor(defaultExecutor, duplexExecutor, evalExecutor), adapterRegistry, nil
 }
 
-// buildEvalOrchestrator creates an EvalOrchestrator from the arena
-// config plus (optionally) a loaded compiled pack. Eval defs are
-// collected from three sources, in this priority order:
-//
-//  1. The compiled pack's prompt-level evals (override pack-level by ID)
-//  2. The compiled pack's pack-level evals
-//  3. The arena config's top-level pack_evals: block — this lets evals
-//     run during arena testing the same way they would after packc
-//     compilation, closing the "can't test pack evals without compiling"
-//     gap.
-//
-// The same handler registry validates all of them.
+// buildEvalOrchestrator creates an EvalOrchestrator from the arena config.
+// Eval defs come from LoadedEvalDefs (a loaded pack's, prompt-level over
+// pack-level, or a Go caller's) and then the config's pack_evals block,
+// which wins on a shared id. The same handler registry validates all of them.
 func buildEvalOrchestrator(
 	cfg *arenaconfig.Config, skipEvals bool, evalTypeFilter []string,
 ) (*EvalOrchestrator, error) {
@@ -785,8 +777,8 @@ func buildEvalOrchestrator(
 	registerExecEvals(registry, cfg)
 
 	// Structural checks on the defs the arena config declares (ids, trigger,
-	// sample_percentage, metric name/type/range/labels). A loaded compiled
-	// pack's defs are not checked here: the runtime runs them as they are, and
+	// sample_percentage, metric name/type/range/labels). LoadedEvalDefs are
+	// not checked here: the runtime runs a pack's evals as they are, and
 	// rejecting a pack it accepts would be Arena-only strictness.
 	if defErrs := evals.ValidateEvals(cfg.PackEvals, "pack_evals"); len(defErrs) > 0 {
 		return nil, fmt.Errorf("invalid pack_evals:\n  %s", strings.Join(defErrs, "\n  "))
@@ -832,35 +824,14 @@ func resolveEvalCommand(configDir, command string) string {
 	return filepath.Join(configDir, command)
 }
 
-// collectAllEvalDefs merges eval definitions from a loaded compiled
-// pack (when present) with the arena config's pack_evals block. This
-// lets arena fire pack-level evals during testing without going
-// through a packc compile step first.
+// collectAllEvalDefs returns the config's RunEvalDefs (LoadedEvalDefs, a
+// loaded pack's or a Go caller's, with pack_evals over them), so pack-level
+// evals run during testing without a packc compile step first.
 //
-// Returns (defs, packID). packID is empty when no compiled pack is
-// loaded — orchestrator code that emits pack-id-tagged events can
-// fall back to a sensible default.
+// Returns (defs, packID). packID is LoadedPackID, empty when none is set;
+// orchestrator code that emits pack-id-tagged events falls back to a default.
 func collectAllEvalDefs(cfg *arenaconfig.Config) (defs []evals.EvalDef, packID string) {
-	if cfg.LoadedPack != nil {
-		pack := cfg.LoadedPack
-		// The generated pack types hold evals as pointers; ResolveEvals works
-		// on values, so flatten both sides through evals.Values.
-		defs = evals.Values(pack.Evals)
-		// Prompt-level evals override pack-level by ID.
-		for _, pp := range pack.Prompts {
-			if len(pp.Evals) > 0 {
-				defs = evals.ResolveEvals(defs, evals.Values(pp.Evals))
-			}
-		}
-		packID = pack.ID
-	}
-	// Arena-config pack_evals merge in: they're authored at the same
-	// layer the pack would publish them from. ResolveEvals dedups by
-	// ID, so authoring an eval in both places (rare) keeps the latter.
-	if len(cfg.PackEvals) > 0 {
-		defs = evals.ResolveEvals(defs, cfg.PackEvals)
-	}
-	return defs, packID
+	return cfg.RunEvalDefs(), cfg.LoadedPackID
 }
 
 // buildEvalOnlyOrchestrator creates a EvalOrchestrator with an empty defs list and a fresh registry.
@@ -1015,7 +986,7 @@ func discoverSkills(cfg *arenaconfig.Config, toolRegistry *tools.Registry) (*Ski
 	if abs, err := filepath.Abs(skillsConfigDir); err == nil {
 		skillsConfigDir = abs
 	}
-	packTools := packToolNames(cfg, toolRegistry)
+	packTools := packToolNames(toolRegistry)
 
 	execCfg := skills.ExecutorConfig{
 		Registry:  reg,

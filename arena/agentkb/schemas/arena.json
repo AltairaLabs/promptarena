@@ -761,7 +761,7 @@
         },
         "pack_file": {
           "type": "string",
-          "description": "PackFile is the path to a pre-compiled pack (*.pack.json) to deploy instead\nof compiling from this config."
+          "description": "PackFile is the path to a compiled pack (*.pack.json) whose evals and\ncompositions a run uses alongside this config's own."
         },
         "provider_specs": {
           "additionalProperties": {
