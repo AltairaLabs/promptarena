@@ -264,7 +264,7 @@ spec:
       embedder: hf
 ```
 
-The keys hold one default between them. If they name different providers, the first one set (in the order `text_classifier`, `audio_classifier`, `image_classifier`, `video_classifier`, `embedder`) serves every task, and loading the config logs a warning. Give a check that needs another provider its own `provider`.
+The keys hold one default between them. If they name different providers, the first one set (in the order `text_classifier`, `audio_classifier`, `image_classifier`, `video_classifier`, `embedder`) serves every task. `promptarena validate` and every run warn when that happens, and name the provider that serves. Give a check that needs another provider its own `provider`.
 
 Use it in a scenario by wrapping the handler in `type: assertion`:
 

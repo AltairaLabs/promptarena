@@ -298,6 +298,9 @@ func LoadConfig(filename string) (*Config, error) {
 	for _, w := range cfg.ignoredRuntimeFieldWarnings() {
 		logger.Warn(w)
 	}
+	if w := cfg.splitInferenceDefaultsWarning(); w != "" {
+		logger.Warn(w)
+	}
 	cfg.recordIgnoredFields()
 
 	return cfg, nil
@@ -875,7 +878,6 @@ func (c *Config) validateInferenceDefaults() error {
 				label, id)
 		}
 	}
-	c.warnOnSplitInferenceDefaults()
 	return nil
 }
 
@@ -895,15 +897,19 @@ func InferenceDefaultID(d *config.InferenceDefaults) string {
 	return ""
 }
 
-// warnOnSplitInferenceDefaults says so when defaults.inference names different
-// providers for different tasks: only one of them is used, for every task.
-func (c *Config) warnOnSplitInferenceDefaults() {
-	winner := InferenceDefaultID(c.Defaults.Inference)
-	for _, id := range ignoredInferenceDefaults(c.Defaults.Inference) {
-		logger.Warn("defaults.inference names more than one provider, but one default serves every task; "+
-			"name the provider on each check that needs another",
-			"default", winner, "ignored", id)
+// splitInferenceDefaultsWarning says so when defaults.inference names different
+// providers for different tasks: only one of them is used, for every task. It
+// returns "" when the keys name one provider or none.
+func (c *Config) splitInferenceDefaultsWarning() string {
+	ignored := ignoredInferenceDefaults(c.Defaults.Inference)
+	if len(ignored) == 0 {
+		return ""
 	}
+	winner := InferenceDefaultID(c.Defaults.Inference)
+	return fmt.Sprintf(
+		"defaults.inference names more than one provider (%s), but one default serves every task: %s; "+
+			"set provider on each check that needs another",
+		strings.Join(append([]string{winner}, ignored...), ", "), winner)
 }
 
 // ignoredInferenceDefaults lists, once each and in key order, the providers
