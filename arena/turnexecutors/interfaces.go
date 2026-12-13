@@ -169,10 +169,11 @@ type TurnRequest struct {
 	// turn.
 	ContextBuilder *ConversationContextBuilder
 
-	// CallPack is the pack a composition turn's steps are routed against
-	// (RFC 0017): a step's `provider`, else its prompt's, names the requires
-	// key that runs it. Nil routes every step on Provider.
-	CallPack *prompt.Pack
+	// PromptProviders maps a prompt task to the provider key that runs it
+	// (RFC 0017). A composition step's own `provider`, else its prompt task's
+	// entry here, names the key that runs the step; a step with neither runs
+	// on Provider. See arenaconfig.StepProviderKey.
+	PromptProviders map[string]string
 
 	// Toolset, when non-nil, is the run's session toolset: the provider stage
 	// offers and runs tools from it alone (stage.ProviderConfig.Toolset), and

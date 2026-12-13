@@ -443,7 +443,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		ActiveComposition:     activeComposition,
 		CompositionRecorder:   req.CompositionRecorder,
 		ContextBuilder:        req.contextBuilder,
-		CallPack:              req.CallPack,
+		PromptProviders:       req.PromptProviders,
 		Toolset:               req.Toolset,
 		ToolCatalog:           req.ToolCatalog,
 		ToolScope:             req.ToolScope,

@@ -121,9 +121,7 @@ func buildRequest(cmd *cobra.Command, source generate.SessionSourceAdapter) (gen
 		if cfgErr != nil {
 			return generate.Request{}, fmt.Errorf("loading %s: %w", configPath, cfgErr)
 		}
-		if cfg.LoadedPack != nil {
-			req.Pack = &cfg.LoadedPack.Pack
-		}
+		req.EvalDefs = cfg.RunEvalDefs()
 	}
 	return req, nil
 }

@@ -10,7 +10,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
-	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 )
 
 const (
@@ -31,9 +31,9 @@ type Request struct {
 	Convert ConvertOptions
 	// Dedup drops sessions with the same failure fingerprint, keeping the first.
 	Dedup bool
-	// Pack, when set, supplies params and declared thresholds for recorded
-	// evals whose source did not record them (matched by eval ID).
-	Pack *packspec.Pack
+	// EvalDefs supply params and declared thresholds for recorded evals whose
+	// source did not record them (matched by eval ID).
+	EvalDefs []evals.EvalDef
 }
 
 // Skipped names a session that produced no scenario and why.
@@ -86,7 +86,7 @@ func Generate(ctx context.Context, req Request) (*Result, error) {
 			})
 			continue
 		}
-		enrichFromPack(detail, req.Pack)
+		enrichFromEvalDefs(detail, req.EvalDefs)
 		sessions = append(sessions, detail)
 	}
 
@@ -109,17 +109,15 @@ func Generate(ctx context.Context, req Request) (*Result, error) {
 	return res, nil
 }
 
-// enrichFromPack fills Params and Threshold on evals the source recorded
-// without them, from the pack's eval of the same ID. Recorded values win.
-func enrichFromPack(detail *SessionDetail, pack *packspec.Pack) {
-	if pack == nil || detail == nil {
+// enrichFromEvalDefs fills Params and Threshold on evals the source recorded
+// without them, from the eval definition of the same ID. Recorded values win.
+func enrichFromEvalDefs(detail *SessionDetail, defs []evals.EvalDef) {
+	if len(defs) == 0 || detail == nil {
 		return
 	}
-	byID := make(map[string]*packspec.Eval, len(pack.Evals))
-	for _, e := range pack.Evals {
-		if e != nil {
-			byID[e.ID] = e
-		}
+	byID := make(map[string]*evals.EvalDef, len(defs))
+	for i := range defs {
+		byID[defs[i].ID] = &defs[i]
 	}
 	for i := range detail.Evals {
 		def, ok := byID[detail.Evals[i].ID]

@@ -1081,17 +1081,6 @@ func (c *Config) loadSkills(configPath string) error {
 	return nil
 }
 
-// loadPackFile loads a .pack.json file and stores the result in LoadedPack.
-func (c *Config) loadPackFile(configPath string) error {
-	fullPath := config.ResolveFilePath(configPath, c.PackFile)
-	pack, err := prompt.LoadPack(fullPath)
-	if err != nil {
-		return fmt.Errorf("failed to load pack file %s: %w", c.PackFile, err)
-	}
-	c.LoadedPack = pack
-	return nil
-}
-
 // loadSelfPlayResources loads personas and validates self-play provider references
 func (c *Config) loadSelfPlayResources(configPath string) error {
 	// Load personas

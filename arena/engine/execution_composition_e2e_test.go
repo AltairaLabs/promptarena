@@ -2,7 +2,7 @@ package engine
 
 // TestExecuteRun_CompositionState is an end-to-end Arena integration test
 // (RFC 0010 Task 4): verifies that when the workflow entry state has
-// orchestration: composition, Arena resolves the composition from LoadedPack,
+// orchestration: composition, Arena resolves the composition from the config,
 // stamps ActiveComposition on the TurnRequest, and the turn executes the
 // composition rather than an LLM provider call.
 //
@@ -24,7 +24,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
@@ -85,16 +84,7 @@ func TestExecuteRun_CompositionState(t *testing.T) {
 	}))
 	reg.RegisterExecutor(&echoE2EExecutor{})
 
-	// --- 4. Build a LoadedPack carrying the composition.
-	pack := &prompt.Pack{Pack: packspec.Pack{
-		ID:       "composition-test-pack",
-		Workflow: wfSpec,
-		Compositions: map[string]*composition.Composition{
-			"my-comp": comp,
-		},
-	}}
-
-	// --- 5. Wire the Arena engine manually.
+	// --- 4. Wire the Arena engine manually.
 	//        We use a mock provider for registration (it is never called because
 	//        CompositionStage replaces ProviderStage entirely).
 	mockProv := mock.NewProvider("mock-comp", "test-model", false)
@@ -111,7 +101,7 @@ func TestExecuteRun_CompositionState(t *testing.T) {
 
 	e := &Engine{
 		config: &arenaconfig.Config{
-			LoadedPack: pack,
+			CompositionSpecs: map[string]*composition.Composition{"my-comp": comp},
 		},
 		scenarios: map[string]*arenaconfig.Scenario{
 			"comp-scenario": {

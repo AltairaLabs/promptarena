@@ -435,13 +435,11 @@ func TestNewConversationExecutor_WithSelfPlay(t *testing.T) {
 
 func TestBuildEvalOrchestrator_UnknownEvalType(t *testing.T) {
 	cfg := &arenaconfig.Config{
-		LoadedPack: &prompt.Pack{Pack: packspec.Pack{
-			ID: "test-pack",
-			Evals: []*evals.EvalDef{
-				{ID: "good", Type: "contains", Trigger: evals.TriggerEveryTurn},
-				{ID: "bad", Type: "contians", Trigger: evals.TriggerEveryTurn},
-			},
-		}},
+		LoadedPackID: "test-pack",
+		LoadedEvalDefs: []evals.EvalDef{
+			{ID: "good", Type: "contains", Trigger: evals.TriggerEveryTurn},
+			{ID: "bad", Type: "contians", Trigger: evals.TriggerEveryTurn},
+		},
 	}
 
 	hook, err := buildEvalOrchestrator(cfg, false, nil)
@@ -473,12 +471,10 @@ func TestBuildEvalOrchestrator_InvalidPackEvals(t *testing.T) {
 
 func TestBuildEvalOrchestrator_AllKnownTypes(t *testing.T) {
 	cfg := &arenaconfig.Config{
-		LoadedPack: &prompt.Pack{Pack: packspec.Pack{
-			ID: "test-pack",
-			Evals: []*evals.EvalDef{
-				{ID: "check", Type: "contains", Trigger: evals.TriggerEveryTurn},
-			},
-		}},
+		LoadedPackID: "test-pack",
+		LoadedEvalDefs: []evals.EvalDef{
+			{ID: "check", Type: "contains", Trigger: evals.TriggerEveryTurn},
+		},
 	}
 
 	hook, err := buildEvalOrchestrator(cfg, false, nil)
@@ -491,11 +487,7 @@ func TestBuildEvalOrchestrator_AllKnownTypes(t *testing.T) {
 }
 
 func TestBuildEvalOrchestrator_EmptyEvalsReturnsNil(t *testing.T) {
-	cfg := &arenaconfig.Config{
-		LoadedPack: &prompt.Pack{Pack: packspec.Pack{
-			ID: "test-pack",
-		}},
-	}
+	cfg := &arenaconfig.Config{LoadedPackID: "test-pack"}
 
 	hook, err := buildEvalOrchestrator(cfg, false, nil)
 	require.NoError(t, err)
@@ -516,12 +508,10 @@ func TestNewEngineFromConfig_UnknownEvalTypeError(t *testing.T) {
 				},
 			},
 		},
-		LoadedPack: &prompt.Pack{Pack: packspec.Pack{
-			ID: "test-pack",
-			Evals: []*evals.EvalDef{
-				{ID: "bad", Type: "nonexistent_type", Trigger: evals.TriggerEveryTurn},
-			},
-		}},
+		LoadedPackID: "test-pack",
+		LoadedEvalDefs: []evals.EvalDef{
+			{ID: "bad", Type: "nonexistent_type", Trigger: evals.TriggerEveryTurn},
+		},
 	}
 
 	eng, err := NewEngineFromConfig(cfg)
@@ -545,12 +535,10 @@ func TestBuildEngineComponents_UnknownEvalTypeError(t *testing.T) {
 				},
 			},
 		},
-		LoadedPack: &prompt.Pack{Pack: packspec.Pack{
-			ID: "test-pack",
-			Evals: []*evals.EvalDef{
-				{ID: "bad", Type: "nonexistent_type", Trigger: evals.TriggerEveryTurn},
-			},
-		}},
+		LoadedPackID: "test-pack",
+		LoadedEvalDefs: []evals.EvalDef{
+			{ID: "bad", Type: "nonexistent_type", Trigger: evals.TriggerEveryTurn},
+		},
 	}
 
 	_, _, _, _, _, _, _, _, err := BuildEngineComponents(cfg, nil)

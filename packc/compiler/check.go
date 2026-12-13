@@ -158,69 +158,62 @@ func (r *CheckResult) addAll(isErr bool, stage, source string, msgs []string) {
 func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string) {
 	r.addAll(true, StageSkills, configFile, ValidateSkillErrors(pack, configDir))
 
+	// reported holds every message a stage below reports, so the pack stage
+	// does not report it again (see structuralFindings).
+	reported := map[string]bool{}
+	report := func(stage string, errs, warnings []string) {
+		r.addAll(true, stage, configFile, errs)
+		r.addAll(false, stage, configFile, warnings)
+		for _, list := range [][]string{errs, warnings} {
+			for _, m := range list {
+				reported[m] = true
+			}
+		}
+	}
+
 	wf := pack.ValidateWorkflow()
-	r.addAll(true, StageWorkflow, configFile, wf.Errors)
-	r.addAll(false, StageWorkflow, configFile, wf.Warnings)
+	report(StageWorkflow, wf.Errors, wf.Warnings)
 
 	if len(pack.Compositions) > 0 {
 		c := pack.ValidateCompositions()
-		r.addAll(true, StageCompositions, configFile, c.Errors)
-		r.addAll(false, StageCompositions, configFile, c.Warnings)
+		report(StageCompositions, c.Errors, c.Warnings)
 	}
 
-	var agentErrs, agentWarnings []string
 	if pack.Agents != nil {
-		agentErrs, agentWarnings = pack.ValidateAgents()
-		r.addAll(true, StageAgents, configFile, agentErrs)
-		r.addAll(false, StageAgents, configFile, agentWarnings)
+		agentErrs, agentWarnings := pack.ValidateAgents()
+		report(StageAgents, agentErrs, agentWarnings)
 	}
 
 	// An obligation or review naming an eval, validator, field or obligation
 	// the pack does not declare is an error; an undeclared vocabulary prefix
 	// is only a warning.
 	gov := pack.ValidateGovernance()
-	r.addAll(true, StageGovernance, configFile, gov.Errors)
-	r.addAll(false, StageGovernance, configFile, gov.Warnings)
+	report(StageGovernance, gov.Errors, gov.Warnings)
 
 	// Deprecated limits are warnings, never errors. They are read off the whole
 	// pack, so the workflow budget is included, and reported once here.
-	deprecated := pack.DeprecatedFields()
-	for _, d := range deprecated {
+	for _, d := range pack.DeprecatedFields() {
 		// PromptKit's Message starts with the path; Problem carries the path
 		// separately, so drop it here or String() prints it twice.
 		msg := strings.TrimPrefix(d.Message, d.Path+" is ")
 		r.add(false, Problem{Stage: StageDeprecated, Source: configFile, Path: d.Path, Message: msg})
+		reported[d.Message] = true
 	}
 
-	structural := structuralFindings(pack, gov, deprecated)
+	structural := structuralFindings(pack, reported)
 	r.addAll(true, StagePack, configFile, structural.Errors)
 	r.addAll(false, StagePack, configFile, structural.Warnings)
 }
 
 // structuralFindings returns what pack.ValidateDetailed finds about the pack's
-// own structure, split by severity, without the workflow, agent and governance
-// findings checkPack has already reported under their own stages.
+// own structure, split by severity, without what checkPack has already
+// reported under its own stages.
 //
-// ValidateDetailed re-runs those validators. So it runs on a shallow copy with
-// no workflow and no agents, which it then skips entirely. Governance stays,
-// because pack-level governance can reference anything; its findings are
-// dropped by text.
-func structuralFindings(
-	pack *prompt.Pack, gov *prompt.GovernanceValidationResult, deprecated []prompt.DeprecatedField,
-) *prompt.PackValidationResult {
-	structural := *pack
-	structural.Workflow = nil
-	structural.Agents = nil
-
-	reported := map[string]bool{}
-	for _, list := range [][]string{gov.Errors, gov.Warnings} {
-		for _, m := range list {
-			reported[m] = true
-		}
-	}
-	for _, d := range deprecated {
-		reported[d.Message] = true
-	}
+// ValidateDetailed re-runs the workflow, composition, agent and governance
+// validators, so their findings are dropped by text. It runs on the whole
+// pack: removing the workflow to skip its validator also made the
+// composition check report every composition as unreferenced.
+func structuralFindings(pack *prompt.Pack, reported map[string]bool) *prompt.PackValidationResult {
 	unreported := func(msgs []string) []string {
 		var out []string
 		for _, m := range msgs {
@@ -230,7 +223,7 @@ func structuralFindings(
 		}
 		return out
 	}
-	found := structural.ValidateDetailed()
+	found := pack.ValidateDetailed()
 	return &prompt.PackValidationResult{
 		Errors:   unreported(found.Errors),
 		Warnings: unreported(found.Warnings),

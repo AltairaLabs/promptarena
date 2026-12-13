@@ -1,8 +1,6 @@
 package engine
 
 import (
-	"encoding/json"
-	"fmt"
 	"testing"
 
 	"github.com/stretchr/testify/assert"
@@ -10,8 +8,8 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 )
@@ -35,44 +33,40 @@ func (b callSiteBinding) LLM(key string) (providers.Provider, error) {
 
 func (b callSiteBinding) Classifier(string) (any, error) { return nil, evals.ErrUnboundKey }
 
-func callSiteEngine(t *testing.T, packJSON string, binding evals.ProviderBinding) *Engine {
-	t.Helper()
-	var pack prompt.Pack
-	require.NoError(t, json.Unmarshal([]byte(packJSON), &pack))
+// callSiteEngine is an engine whose config has one composition "c" with one
+// step "s" of the given kind naming key, and no pack at all.
+func callSiteEngine(kind composition.StepKind, key string, binding evals.ProviderBinding) *Engine {
 	return &Engine{
-		config:           &arenaconfig.Config{LoadedPack: &pack},
+		config: &arenaconfig.Config{CompositionSpecs: map[string]*composition.Composition{
+			"c": {Version: 1, Steps: []*composition.Step{{ID: "s", Kind: kind, PromptTask: "q", Provider: key}}},
+		}},
 		evalOrchestrator: &EvalOrchestrator{providerBinding: binding},
 	}
 }
 
-// A composition step whose key the pack does not declare, this config binds
-// nothing to, or binds to the wrong kind fails the run before it starts, as
-// sdk.Open does (promptarena#298).
+// A composition step whose key this config binds nothing to, or binds to the
+// wrong kind, fails the run before it starts, as sdk.Open does
+// (promptarena#298). The config's wiring is the whole check: a kit declares
+// no requires block, and needs none to run a step on a provider it wires.
 func TestCheckCallSiteProviders(t *testing.T) {
-	const pack = `{"id":"p","name":"p","version":"1",
-		"requires":{"providers":["judge","unbound","wrongkind",{"key":"ranker","role":"inference"}]},
-		"prompts":{"q":{"id":"q","name":"q","version":"1","system_template":"q"}},
-		"compositions":{"c":{"version":1,"steps":[
-			{"id":"%s","kind":"%s","prompt_task":"q","provider":"%s"}]}}}`
 	textOnly := mock.NewProvider("judge-model", "m", false)
 	tools := mock.NewToolProvider("tool-model", "m", false, nil)
 	binding := callSiteBinding{llm: map[string]providers.Provider{"judge": textOnly, "agentic": tools}, wrong: "wrongkind"}
 
 	cases := []struct {
-		kind, key string
-		want      string // "" passes
+		kind composition.StepKind
+		key  string
+		want string // "" passes
 	}{
-		{"prompt", "judge", ""},
-		{"prompt", "undeclared", "does not declare"},
-		{"prompt", "unbound", "binds nothing to"},
-		{"prompt", "wrongkind", "inference provider"},
-		{"prompt", "ranker", `role "inference"`},
-		{"agent", "judge", "without tool support"},
+		{composition.KindPrompt, "judge", ""},
+		{composition.KindAgent, "agentic", ""},
+		{composition.KindPrompt, "unbound", "binds nothing to"},
+		{composition.KindPrompt, "wrongkind", "inference provider"},
+		{composition.KindAgent, "judge", "without tool support"},
 	}
 	for _, tc := range cases {
-		t.Run(tc.kind+"/"+tc.key, func(t *testing.T) {
-			e := callSiteEngine(t, sprintfPack(pack, tc.kind, tc.key), binding)
-			err := e.checkCallSiteProviders()
+		t.Run(string(tc.kind)+"/"+tc.key, func(t *testing.T) {
+			err := callSiteEngine(tc.kind, tc.key, binding).checkCallSiteProviders()
 			if tc.want == "" {
 				assert.NoError(t, err)
 				return
@@ -83,12 +77,19 @@ func TestCheckCallSiteProviders(t *testing.T) {
 		})
 	}
 
-	assert.ErrorContains(t, callSiteEngine(t, sprintfPack(pack, "prompt", "judge"), nil).checkCallSiteProviders(),
+	assert.ErrorContains(t, callSiteEngine(composition.KindPrompt, "judge", nil).checkCallSiteProviders(),
 		"wires no providers")
-	assert.NoError(t, callSiteEngine(t, `{"id":"p","name":"p","version":"1","prompts":{}}`, nil).checkCallSiteProviders(),
-		"a pack naming no key needs no binding")
+	assert.NoError(t, callSiteEngine(composition.KindPrompt, "", nil).checkCallSiteProviders(),
+		"a step naming no key runs on the default and needs no binding")
 }
 
-func sprintfPack(format, kind, key string) string {
-	return fmt.Sprintf(format, "s", kind, key)
+// A step that names no key of its own takes its prompt task's key from
+// LoadedPromptProviders, and is checked against the binding on that key.
+func TestCheckCallSiteProviders_PromptProviderKey(t *testing.T) {
+	e := callSiteEngine(composition.KindPrompt, "", callSiteBinding{})
+	e.config.LoadedPromptProviders = map[string]string{"q": "writer"}
+
+	err := e.checkCallSiteProviders()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `composition "c" step "s" names provider "writer"`)
 }

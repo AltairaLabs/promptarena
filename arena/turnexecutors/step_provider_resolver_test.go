@@ -2,7 +2,6 @@ package turnexecutors
 
 import (
 	"context"
-	"encoding/json"
 	"sync/atomic"
 	"testing"
 
@@ -15,7 +14,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
@@ -42,14 +40,11 @@ func TestStepProviderResolver_RoutesByKey(t *testing.T) {
 	judge := mock.NewProvider("judge-model", "m", false)
 	writer := mock.NewProvider("writer-model", "m", false)
 
-	var pack prompt.Pack
-	require.NoError(t, json.Unmarshal([]byte(`{"id":"p","name":"p","version":"1","prompts":{
-		"draft":{"id":"draft","name":"d","version":"1","system_template":"d","provider":"writer"},
-		"plain":{"id":"plain","name":"p","version":"1","system_template":"p"}}}`), &pack))
-
 	e := NewPipelineExecutor(nil, nil)
 	e.SetProviderBinding(keyBinding{"judge": judge, "writer": writer})
-	resolve := e.stepProviderResolver(&TurnRequest{Provider: scenario, CallPack: &pack})
+	resolve := e.stepProviderResolver(&TurnRequest{
+		Provider: scenario, PromptProviders: map[string]string{"draft": "writer"},
+	})
 
 	got, err := resolve(&composition.Step{ID: "s", PromptTask: "plain", Provider: "judge"})
 	require.NoError(t, err)

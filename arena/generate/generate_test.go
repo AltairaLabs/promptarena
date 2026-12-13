@@ -12,6 +12,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -175,19 +176,19 @@ func TestGenerate_ConvertExpectationsDoNotSelect(t *testing.T) {
 	assert.Empty(t, res.Skipped)
 }
 
-// A pack supplies params and the declared threshold for evals the source
-// recorded without them (Omnia does not store eval params).
-func TestGenerate_PackEnrichesEvals(t *testing.T) {
+// Eval definitions supply params and the declared threshold for evals the
+// source recorded without them (Omnia does not store eval params).
+func TestGenerate_EvalDefsEnrichEvals(t *testing.T) {
 	src := &fakeSource{
 		summaries: []SessionSummary{{ID: "a"}},
 		details:   map[string]*SessionDetail{"a": session("a", "hi", EvalResult{ID: "faith", Type: "faithfulness", Kind: "eval", Score: f(0.3)})},
 	}
 	v := 0.8
-	pack := &packspec.Pack{Evals: []*packspec.Eval{{
+	defs := []evals.EvalDef{{
 		ID: "faith", Type: "faithfulness", Params: map[string]any{"judge": "default"},
 		Threshold: &packspec.EvalThreshold{Operator: "gte", Value: &v},
-	}}}
-	res, err := Generate(context.Background(), Request{Source: src, Pack: pack})
+	}}
+	res, err := Generate(context.Background(), Request{Source: src, EvalDefs: defs})
 	require.NoError(t, err)
 	require.Len(t, res.Scenarios[0].Spec.ConversationAssertions, 1)
 	ac := res.Scenarios[0].Spec.ConversationAssertions[0]

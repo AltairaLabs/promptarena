@@ -150,6 +150,7 @@ The tools execute for real. Only the LLM's decision-making is mocked.
 - **This covers executors, not just descriptors.** `RegisterExecutor` keys by `Name()`, so registering a per-run executor replaces the one every other in-flight run is using. Memory did exactly this and wrote one run's memories into another's scope. Per-run tool state lives in the run's toolset inputs, set up in `run_tools.go`: the skills `ActiveSet`, the memory scope and the run's own HTTP executor (its response budget is per instance). `TestExecutorRegistrationIsConfinedToInit`, `TestDescriptorRegistrationIsConfinedToInit`, `TestRunToolsRegistersNothing` and `TestPerRunFunctionsDoNotRegisterExecutors` enforce this.
 - **`runIDFromContext` is the single answer to "which run is asking".** Don't add a second context key carrying the same identity; the workflow scenario-ID key was one and has been collapsed into it. It remains for the workflow bookkeeping, which keeps its per-run state in a run-keyed map.
 - **Don't mutate shared EvalOrchestrator** — always Clone() for concurrent runs
+- **Never read a pack outside the `pack_file` loader, and never build one.** Everything a run uses must be settable on `arenaconfig.Config` from Go; a pack is one way to fill those fields. The engine once built a stand-in pack from a kit's config to reuse a pack check, and a kit failed on a provider it wired because the stand-in had no `requires` block. See "Packs are input, not configuration" in the repo's AGENTS.md; `TestOnlyThePackLoaderReadsPacks` enforces it.
 
 ## Testing
 

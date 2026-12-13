@@ -36,7 +36,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
@@ -154,14 +153,7 @@ func TestExecuteRun_CompositionRecorder(t *testing.T) {
 	}))
 	reg.RegisterExecutor(&echoRecorderExecutor{name: "echo-rec"})
 
-	// --- 4. Pack carrying the composition.
-	pack := &prompt.Pack{Pack: packspec.Pack{
-		ID:       "recorder-test-pack",
-		Workflow: wfSpec,
-		Compositions: map[string]*composition.Composition{
-			"rec-comp": comp,
-		},
-	}}
+	// --- 4. (The composition goes on the config below; no pack is involved.)
 
 	// --- 5. EvalOrchestrator with the full default registry (includes
 	//        composition_* handlers, assertion wrapper, etc.).
@@ -230,7 +222,7 @@ func TestExecuteRun_CompositionRecorder(t *testing.T) {
 
 	e := &Engine{
 		config: &arenaconfig.Config{
-			LoadedPack: pack,
+			CompositionSpecs: map[string]*composition.Composition{"rec-comp": comp},
 		},
 		scenarios: map[string]*arenaconfig.Scenario{
 			"recorder-scenario": scenario,

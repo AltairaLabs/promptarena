@@ -585,11 +585,11 @@ func (e *PipelineExecutor) appendPromptContextStages(
 
 // stepProviderResolver picks the provider each composition prompt/agent step
 // runs on (RFC 0017), by the same rule as the SDK: the key
-// prompt.CallProviderKey names, bound through the run's provider binding. The
-// default key runs on the scenario's provider, as every step did before.
+// arenaconfig.StepProviderKey names, bound through the run's provider binding.
+// The default key runs on the scenario's provider, as every step did before.
 func (e *PipelineExecutor) stepProviderResolver(req *TurnRequest) func(*composition.Step) (providers.Provider, error) {
 	return func(step *composition.Step) (providers.Provider, error) {
-		key := prompt.CallProviderKey(req.CallPack, step.PromptTask, step.Provider)
+		key := arenaconfig.StepProviderKey(req.PromptProviders, step)
 		if !prompt.IsNamedProviderKey(key) {
 			return req.Provider, nil
 		}

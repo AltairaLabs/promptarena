@@ -63,6 +63,26 @@ described behaviour — then updating those docs belongs in that issue's accepta
 criteria. That is what keeps them accurate: the docs change ships with the fix,
 rather than waiting for someone to notice the drift later.
 
+## Packs are input, not configuration
+Everything Arena runs must be configurable from Go, through PromptKit and `arenaconfig.Config`,
+with no pack file involved. A PromptPack is one convenient way to write that configuration down,
+nothing more. So:
+
+- **Only loaders read packs.** The `pack_file` loader (`arena/arenaconfig/pack_file.go`) copies
+  what a run uses (evals, compositions, pack id, prompt provider keys) into the config's own
+  fields. The engine, the turn executors and every command read those fields, never
+  `Config.LoadedPack`, a `prompt.Pack` or a function that takes one.
+- **Never build a pack to get at a behaviour.** If engine code needs something a pack carries,
+  add a config field a Go caller can set and have the loader fill it. Assembling a stand-in
+  pack from a kit's config to reuse a pack-shaped check is the mistake this rule exists for:
+  it made a kit fail on a provider it wired, because the stand-in had no `requires` block.
+- **Check what the run has, not what a pack declares.** A pack's declarations are checked
+  against the pack, at load. At run time, check the thing itself: the providers the config
+  binds, the tools the registry holds.
+
+`TestOnlyThePackLoaderReadsPacks` (`arena/arenaconfig/pack_loader_guard_test.go`) enforces the
+first point. If it fails, move the value onto the config; don't add your file to its allowlist.
+
 ## Don't
 - Don't re-introduce a dependency on `PromptKit/tools/*` — those paths were the source of
   this repo and no longer exist upstream.

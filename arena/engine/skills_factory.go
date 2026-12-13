@@ -3,8 +3,6 @@ package engine
 import (
 	"sort"
 
-	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
-
 	"github.com/AltairaLabs/PromptKit/runtime/v2/a2a/agenttools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/skills"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
@@ -25,18 +23,13 @@ type SkillsFactory struct {
 }
 
 // packToolNames returns the tools a skill's allowed-tools may grant besides
-// MCP tools: the pack's own. In an arena config those are the config's
-// `tools:` entries, which the loader parses into the tool registry, and a
-// compiled pack's tools when the config names one. The tools the config's MCP
-// servers and A2A agents list are not pack tools; a skill grants an MCP tool by
-// its mcp__ name, which the runtime accepts separately.
-func packToolNames(cfg *arenaconfig.Config, toolRegistry *tools.Registry) []string {
+// MCP tools: the config's own `tools:` entries, which the loader parses into
+// the tool registry. A grant is a ceiling on what the run can execute, so it
+// comes from the registry and nowhere else. The tools the config's MCP servers
+// and A2A agents list are not pack tools; a skill grants an MCP tool by its
+// mcp__ name, which the runtime accepts separately.
+func packToolNames(toolRegistry *tools.Registry) []string {
 	names := map[string]bool{}
-	if cfg.LoadedPack != nil {
-		for name := range cfg.LoadedPack.Tools {
-			names[name] = true
-		}
-	}
 	if toolRegistry != nil {
 		for name, d := range toolRegistry.GetTools() {
 			if d != nil && d.Mode != mcpToolMode && d.Mode != agenttools.ToolMode {

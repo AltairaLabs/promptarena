@@ -2,6 +2,7 @@ package main
 
 import (
 	"context"
+	"os"
 	"path/filepath"
 	"testing"
 
@@ -86,7 +87,39 @@ func TestBuildRequest_Defaults(t *testing.T) {
 	assert.Empty(t, req.List.Expectations)
 	assert.True(t, req.Dedup)
 	assert.Equal(t, "", req.Convert.TaskType)
-	assert.Nil(t, req.Pack)
+	assert.Empty(t, req.EvalDefs)
+}
+
+// --config supplies the config's eval definitions, its own pack_evals
+// included, so a kit with no compiled pack still enriches recorded evals.
+func TestBuildRequest_ConfigSuppliesEvalDefs(t *testing.T) {
+	t.Setenv("PROMPTKIT_SCHEMA_SOURCE", "local")
+	dir := t.TempDir()
+	cfgPath := filepath.Join(dir, "config.arena.yaml")
+	require.NoError(t, os.WriteFile(cfgPath, []byte(`apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: t
+spec:
+  providers: []
+  defaults:
+    concurrency: 1
+  pack_evals:
+    - id: faith
+      type: contains
+      trigger: every_turn
+      params:
+        patterns: [ok]
+`), 0o600))
+
+	cmd := newGenerateTestCmd()
+	require.NoError(t, cmd.Flags().Set("from-recordings", "*.json"))
+	require.NoError(t, cmd.Flags().Set("config", cfgPath))
+	req, err := buildRequestFromFlags(t, cmd)
+	require.NoError(t, err)
+	require.Len(t, req.EvalDefs, 1)
+	assert.Equal(t, "faith", req.EvalDefs[0].ID)
+	assert.Equal(t, []any{"ok"}, req.EvalDefs[0].Params["patterns"])
 }
 
 func TestBuildRequest_Flags(t *testing.T) {
