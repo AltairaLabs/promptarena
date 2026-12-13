@@ -208,6 +208,11 @@ type ConversationRequest struct {
 	// running it use (RFC 0017); see turnexecutors.TurnRequest.PromptProviders.
 	PromptProviders map[string]string
 
+	// PromptCallProviders maps a prompt task to the provider every call to that
+	// prompt runs on, when the prompt names a provider key (RFC 0017). A task
+	// absent here runs on Provider, the run's own.
+	PromptCallProviders map[string]providers.Provider
+
 	// CompositionRecorder is the per-run recorder for RFC 0010 testability. When
 	// non-nil it is stamped onto every TurnRequest so buildStagePipeline can pass
 	// it to NewCompositionStageWithRecorder. Reset() is called per turn so stale

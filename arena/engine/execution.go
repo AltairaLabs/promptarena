@@ -767,6 +767,8 @@ func (e *Engine) buildConversationRequest(
 		RecordingConfig:  e.recordingConfig,
 		EventStore:       e.eventStore,
 		AudioRouter:      audioRouter,
+
+		PromptCallProviders: e.promptCallProviders,
 	}
 	// Wire deferred workflow transition commit and per-run skill filtering
 	if e.workflowTransExec != nil {

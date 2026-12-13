@@ -591,7 +591,7 @@ func (e *PipelineExecutor) stepProviderResolver(req *TurnRequest) func(*composit
 	return func(step *composition.Step) (providers.Provider, error) {
 		key := arenaconfig.StepProviderKey(req.PromptProviders, step)
 		if !prompt.IsNamedProviderKey(key) {
-			return req.Provider, nil
+			return req.runProvider(), nil
 		}
 		if e.providerBinding == nil {
 			return nil, fmt.Errorf("provider %q: %w", key, evals.ErrNoBinding)
@@ -831,7 +831,8 @@ func (e *PipelineExecutor) buildProviderStage(
 	// state. Without it the machine still advances, but the destination does
 	// not speak until some later scripted turn arrives.
 	if req.WorkflowStateResolver != nil {
-		ps.SetWorkflowStateResolver(resolverForTurn(req.WorkflowStateResolver, turnState))
+		resolver := resolverForTurn(req.WorkflowStateResolver, turnState)
+		ps.SetWorkflowStateResolver(withStateProviders(resolver, req, providerConfig.CallParams()))
 	}
 	return ps
 }
@@ -1113,7 +1114,8 @@ func (e *PipelineExecutor) appendStreamingProviderStage(
 	// Workflow runs: the same resolver the hooks path binds, so this turn's
 	// tool calls are counted and its transitions take effect in the turn.
 	if req.WorkflowStateResolver != nil {
-		ps.SetWorkflowStateResolver(resolverForTurn(req.WorkflowStateResolver, turnState))
+		resolver := resolverForTurn(req.WorkflowStateResolver, turnState)
+		ps.SetWorkflowStateResolver(withStateProviders(resolver, req, providerConfig.CallParams()))
 	}
 	return append(stages, ps), nil
 }

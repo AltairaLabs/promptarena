@@ -92,20 +92,24 @@ type Engine struct {
 	evalOrchestrator     *EvalOrchestrator            // Orchestrates eval and assertion execution during runs
 	workflowSpec         *workflow.Spec               // Optional workflow spec (set if config.WorkflowSpec != nil)
 	workflowTransExec    *workflowTransitionExecutor  // Optional transition executor (set if config.WorkflowSpec != nil)
-	skillsFactory        *SkillsFactory               // Optional — set when skills are configured
-	memoryStore          *memory.InMemoryStore        // Optional memory store (set if config.Memory != nil)
-	recordingConfig      *stage.RecordingStageConfig  // Optional — enables RecordingStage in pipelines
-	audioMonitorOpts     *arenaaudio.Options          // Optional — enables audio monitoring on duplex runs
-	audioMonitorHooks    []AudioMonitorHook           // Subscribers fired when a per-run AudioRouter is built
-	audioMonitorMu       sync.RWMutex                 // Guards audioMonitorHooks
-	runCompletedHooks    []RunCompletedHook           // Subscribers fired when each run finishes
-	trialsSkippedHooks   []TrialsSkippedHook          // Subscribers fired when a trial budget skips trials
-	quietOnce            sync.Once                    // Builds quietOrch on first RunCheck
-	quietOrch            *EvalOrchestrator            // evalOrchestrator without eval events, for RunCheck
-	runCompletedMu       sync.RWMutex                 // Guards runCompletedHooks and trialsSkippedHooks
-	sessionHooks         *hooks.Registry              // Optional — fires SessionHook lifecycle per run
-	outputDir            string                       // Resolved report output dir; exposes per-run artifacts base
-	artifactStore        artifacts.Store              // Persists per-run report artifacts (default: local backend)
+	// promptCallProviders maps a prompt task to the provider its named key
+	// binds to (RFC 0017), resolved once by initPromptProviders. A task
+	// absent here runs on the run's provider.
+	promptCallProviders map[string]providers.Provider
+	skillsFactory       *SkillsFactory              // Optional — set when skills are configured
+	memoryStore         *memory.InMemoryStore       // Optional memory store (set if config.Memory != nil)
+	recordingConfig     *stage.RecordingStageConfig // Optional — enables RecordingStage in pipelines
+	audioMonitorOpts    *arenaaudio.Options         // Optional — enables audio monitoring on duplex runs
+	audioMonitorHooks   []AudioMonitorHook          // Subscribers fired when a per-run AudioRouter is built
+	audioMonitorMu      sync.RWMutex                // Guards audioMonitorHooks
+	runCompletedHooks   []RunCompletedHook          // Subscribers fired when each run finishes
+	trialsSkippedHooks  []TrialsSkippedHook         // Subscribers fired when a trial budget skips trials
+	quietOnce           sync.Once                   // Builds quietOrch on first RunCheck
+	quietOrch           *EvalOrchestrator           // evalOrchestrator without eval events, for RunCheck
+	runCompletedMu      sync.RWMutex                // Guards runCompletedHooks and trialsSkippedHooks
+	sessionHooks        *hooks.Registry             // Optional — fires SessionHook lifecycle per run
+	outputDir           string                      // Resolved report output dir; exposes per-run artifacts base
+	artifactStore       artifacts.Store             // Persists per-run report artifacts (default: local backend)
 	// mockProviderMode records that EnableMockProviderMode replaced every
 	// provider with a mock. Mocks claim every capability, so capability
 	// questions (see VoiceProviderIDs) must not take their word for it.
@@ -327,6 +331,14 @@ func NewEngineFromConfig(cfg *arenaconfig.Config, providerFilter ...string) (*En
 			a2aCleanup()
 		}
 		return nil, fmt.Errorf("failed to initialize workflow: %w", err)
+	}
+
+	// Bind each prompt that names a provider key to the provider it runs on.
+	if err := eng.initPromptProviders(); err != nil {
+		if a2aCleanup != nil {
+			a2aCleanup()
+		}
+		return nil, err
 	}
 
 	// Initialize memory subsystem if configured

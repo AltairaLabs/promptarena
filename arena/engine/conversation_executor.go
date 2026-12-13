@@ -414,7 +414,9 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 	activeComposition := resolveActiveComposition(req)
 
 	return turnexecutors.TurnRequest{
-		Provider:              req.Provider,
+		Provider:              turnProvider(&req),
+		RunProvider:           req.Provider,
+		PromptCallProviders:   req.PromptCallProviders,
 		Scenario:              req.Scenario,
 		PromptRegistry:        ce.promptRegistry,
 		WorkflowStateResolver: req.WorkflowStateResolver,
@@ -456,6 +458,18 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		SelfPlayTrial:         req.TrialIndex,
 		SelfPlayRunSeed:       req.Config.Defaults.Seed,
 	}
+}
+
+// turnProvider returns the provider a turn runs on: the one its prompt's
+// provider key binds to (RFC 0017), else the run's own. In a workflow the
+// task is the current state's prompt, so each state runs on its prompt's.
+func turnProvider(req *ConversationRequest) providers.Provider {
+	if req.Scenario != nil {
+		if p := req.PromptCallProviders[req.Scenario.TaskType]; p != nil {
+			return p
+		}
+	}
+	return req.Provider
 }
 
 // resolveTurnTemperature determines the temperature for a turn: a per-request

@@ -112,3 +112,15 @@ func TestCompositionTurn_RunsStepOnItsBoundProvider(t *testing.T) {
 	assert.Equal(t, int32(1), judge.calls.Load(), "the step ran on the provider bound to its key")
 	assert.Zero(t, scenario.calls.Load(), "not on the scenario's provider")
 }
+
+// A turn that starts on its prompt's provider still runs default-key steps on
+// the run's provider: the default key means the run's, not the turn's.
+func TestStepProviderResolver_DefaultKeyUsesTheRunsProvider(t *testing.T) {
+	run := mock.NewProvider("run", "m", false)
+	drafter := mock.NewProvider("drafter-model", "m", false)
+
+	resolve := NewPipelineExecutor(nil, nil).stepProviderResolver(&TurnRequest{Provider: drafter, RunProvider: run})
+	got, err := resolve(&composition.Step{ID: "s", PromptTask: "plain"})
+	require.NoError(t, err)
+	assert.Same(t, run, got)
+}
