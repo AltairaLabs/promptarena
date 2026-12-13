@@ -34,7 +34,10 @@ func (e *Engine) initPromptProviders() error {
 		if !prompt.IsNamedProviderKey(key) {
 			continue
 		}
-		site := prompt.CallSite{Site: fmt.Sprintf("prompt %q", task), Key: key}
+		site := prompt.CallSite{
+			Site: fmt.Sprintf("prompt %q", task), Key: key,
+			NeedsTools: e.promptNeedsTools(task),
+		}
 		if msg := checkCallSite(site, binding); msg != "" {
 			problems = append(problems, msg)
 			continue
@@ -52,4 +55,23 @@ func (e *Engine) initPromptProviders() error {
 		e.promptCallProviders = resolved
 	}
 	return nil
+}
+
+// promptNeedsTools reports whether a call to task's prompt can be offered
+// tools, by PromptKit's rule for a call site (prompt.CallSites): the prompt
+// declares allowed tools, or a workflow state runs it, which is offered the
+// transition tool and reached by a handoff with that call in its history.
+func (e *Engine) promptNeedsTools(task string) bool {
+	if spec := e.config.WorkflowSpec; spec != nil {
+		for _, state := range spec.States {
+			if state != nil && state.PromptTask == task {
+				return true
+			}
+		}
+	}
+	if e.promptRegistry == nil {
+		return false
+	}
+	cfg, err := e.promptRegistry.LoadConfig(task)
+	return err == nil && cfg != nil && len(cfg.Spec.AllowedTools) > 0
 }

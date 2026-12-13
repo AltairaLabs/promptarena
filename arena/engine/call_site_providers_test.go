@@ -12,6 +12,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 )
 
 // callSiteBinding binds keys to providers; wrong names a key bound to an
@@ -92,4 +93,27 @@ func TestCheckCallSiteProviders_PromptProviderKey(t *testing.T) {
 	err := e.checkCallSiteProviders()
 	require.Error(t, err)
 	assert.Contains(t, err.Error(), `composition "c" step "s" names provider "writer"`)
+}
+
+// A prompt that a workflow state runs needs a provider with tool support, by
+// PromptKit's call-site rule: the state is offered the transition tool. A
+// prompt no state runs, declaring no tools, does not.
+func TestInitPromptProviders_StatePromptNeedsTools(t *testing.T) {
+	textOnly := mock.NewProvider("text-model", "m", false)
+	binding := callSiteBinding{llm: map[string]providers.Provider{"drafter": textOnly}}
+	engine := func(states map[string]*workflow.State) *Engine {
+		cfg := &arenaconfig.Config{LoadedPromptProviders: map[string]string{"reply": "drafter"}}
+		if states != nil {
+			cfg.WorkflowSpec = &workflow.Spec{Version: 1, Entry: "s", States: states}
+		}
+		return &Engine{config: cfg, evalOrchestrator: &EvalOrchestrator{providerBinding: binding}}
+	}
+
+	plain := engine(nil)
+	require.NoError(t, plain.initPromptProviders())
+	assert.Same(t, textOnly, plain.promptCallProviders["reply"])
+
+	err := engine(map[string]*workflow.State{"s": {PromptTask: "reply"}}).initPromptProviders()
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), `prompt "reply" uses tools and names provider "drafter"`)
 }

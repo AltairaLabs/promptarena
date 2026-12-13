@@ -127,3 +127,26 @@ func TestCompositionCallSites(t *testing.T) {
 		{Site: `composition "z" step "agent"`, Key: "writer", NeedsTools: true},
 	}, sites)
 }
+
+// A kit's own prompt config names its prompt's provider, and that wins over a
+// loaded pack's; the pack fills only tasks the kit leaves unset.
+func TestPromptProviders_KitPromptConfigWinsOverPack(t *testing.T) {
+	dir := t.TempDir()
+	writePack(t, dir, `{"id":"shop","name":"shop","version":"1.0.0",
+		"requires":{"providers":["writer","drafter"]},
+		"prompts":{
+		  "draft":{"id":"draft","name":"d","version":"1.0.0","system_template":"d","provider":"writer"},
+		  "reply":{"id":"reply","name":"r","version":"1.0.0","system_template":"r","provider":"writer"}}}`)
+
+	kitPrompt := &prompt.Config{}
+	kitPrompt.Spec.TaskType = "reply"
+	kitPrompt.Spec.Provider = "drafter"
+	cfg := &Config{
+		PackFile:            "p.pack.json",
+		LoadedPromptConfigs: map[string]*PromptConfigData{"reply": {Config: kitPrompt}, "none": {Config: &prompt.Config{}}},
+	}
+	cfg.collectPromptProviders()
+	require.NoError(t, cfg.loadPackFile(filepath.Join(dir, "config.arena.yaml")))
+
+	assert.Equal(t, map[string]string{"reply": "drafter", "draft": "writer"}, cfg.LoadedPromptProviders)
+}

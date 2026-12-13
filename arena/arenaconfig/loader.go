@@ -279,6 +279,7 @@ func LoadConfig(filename string) (*Config, error) {
 	if err := cfg.resolveJudgeParams(); err != nil {
 		return nil, err
 	}
+	cfg.collectPromptProviders()
 
 	// Load pack file if specified
 	if cfg.PackFile != "" {
@@ -611,6 +612,26 @@ func LoadEval(filename string) (*Eval, error) {
 }
 
 // loadPromptConfigs loads and parses all referenced prompt configurations
+// collectPromptProviders records each loaded prompt config's provider key
+// (RFC 0017 `provider`) in LoadedPromptProviders by task type, so every call
+// to that prompt runs on the provider the key binds to. A pack_file loaded
+// afterwards fills only the tasks left unset here.
+func (c *Config) collectPromptProviders() {
+	for _, pc := range c.LoadedPromptConfigs {
+		if pc == nil {
+			continue
+		}
+		parsed, ok := pc.Config.(*prompt.Config)
+		if !ok || parsed == nil || parsed.Spec.Provider == "" {
+			continue
+		}
+		if c.LoadedPromptProviders == nil {
+			c.LoadedPromptProviders = map[string]string{}
+		}
+		c.LoadedPromptProviders[parsed.Spec.TaskType] = parsed.Spec.Provider
+	}
+}
+
 func (c *Config) loadPromptConfigs(configPath string) error {
 	for _, ref := range c.PromptConfigs {
 		if ref.File == "" {

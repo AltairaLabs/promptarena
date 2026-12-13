@@ -743,6 +743,9 @@
         },
         "extensions": {
           "type": "object"
+        },
+        "provider": {
+          "type": "string"
         }
       },
       "additionalProperties": false,

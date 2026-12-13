@@ -252,8 +252,11 @@ type Config struct {
 	LoadedEvalDefs []evals.EvalDef `yaml:"-" json:"loaded_eval_defs,omitempty"`
 	// LoadedPackID tags the eval results of a run, when set.
 	LoadedPackID string `yaml:"-" json:"loaded_pack_id,omitempty"`
-	// LoadedPromptProviders maps a prompt task to the provider key that runs
-	// it (RFC 0017), for composition steps that name no provider of their own.
+	// LoadedPromptProviders maps a prompt task to the provider key every call
+	// to that prompt runs on (RFC 0017): its turns, the workflow states that
+	// run it, and composition steps naming no provider of their own. The
+	// loader fills it from each prompt config's provider, then from a
+	// pack_file for tasks those leave unset.
 	LoadedPromptProviders map[string]string `yaml:"-" json:"loaded_prompt_providers,omitempty"`
 
 	// providerFiles maps each provider id to the file that declared it, so a

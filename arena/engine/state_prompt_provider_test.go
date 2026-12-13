@@ -129,15 +129,17 @@ func loadStatePromptProviderKit(t *testing.T, edit func(name, body string) strin
 	return cfg
 }
 
-// authorsByState runs the kit with promptProviders set on the config, from Go,
-// and returns the text of each assistant message keyed by the workflow state
+// authorsByState runs the kit with promptProviders set on the config, from Go
+// (nil leaves what the loader read), and returns the text of each assistant message keyed by the workflow state
 // it was written in ("" outside a workflow).
 func authorsByState(
 	t *testing.T, promptProviders map[string]string, edit func(name, body string) string,
 ) map[string][]string {
 	t.Helper()
 	cfg := loadStatePromptProviderKit(t, edit)
-	cfg.LoadedPromptProviders = promptProviders
+	if promptProviders != nil {
+		cfg.LoadedPromptProviders = promptProviders
+	}
 
 	eng, err := NewEngineFromConfig(cfg)
 	require.NoError(t, err)
@@ -221,6 +223,27 @@ func TestScenarioPrompt_RunsOnItsPromptsProvider(t *testing.T) {
 
 	require.Len(t, got[""], 2, "two turns, no workflow state")
 	for _, text := range got[""] {
+		assert.Equal(t, "written by drafter", text)
+	}
+}
+
+// A kit names a prompt's provider in the prompt config itself (spec.provider),
+// with nothing set from Go: reply's prompt runs on drafter, as when the key
+// comes from a pack or a Go caller.
+func TestKitPromptConfig_ProviderRoutesItsWorkflowState(t *testing.T) {
+	withProvider := func(name, body string) string {
+		if name == "refund_reply.prompt.yaml" {
+			return strings.Replace(body, "  task_type: refund_reply\n", "  task_type: refund_reply\n  provider: drafter\n", 1)
+		}
+		return body
+	}
+	cfg := loadStatePromptProviderKit(t, withProvider)
+	require.Equal(t, map[string]string{"refund_reply": "drafter"}, cfg.LoadedPromptProviders,
+		"the loader reads the prompt config's provider")
+
+	got := authorsByState(t, nil, withProvider)
+	require.Len(t, got["reply"], 2)
+	for _, text := range got["reply"] {
 		assert.Equal(t, "written by drafter", text)
 	}
 }
