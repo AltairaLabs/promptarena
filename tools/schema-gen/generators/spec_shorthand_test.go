@@ -26,7 +26,7 @@ func TestSpecShorthandsAcceptTheStringForm(t *testing.T) {
 		if str["type"] != "string" || obj["type"] != "object" {
 			t.Errorf("$defs/%s: want [string, object] branches, got %v, %v", defName, str["type"], obj["type"])
 		}
-		if _, ok := obj["properties"].(map[string]interface{})["key"]; !ok {
+		if props, _ := obj["properties"].(map[string]interface{}); len(props) == 0 {
 			t.Errorf("$defs/%s: object form lost its properties", defName)
 		}
 	}

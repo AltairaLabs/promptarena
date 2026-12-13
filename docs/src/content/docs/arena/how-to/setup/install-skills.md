@@ -112,6 +112,8 @@ In an Arena config (`spec.skills`) and in packs that `packc` compiles, a skill e
 }
 ```
 
+An entry that sets nothing but `path` can be written as the path alone, so `"@acme/pci-compliance"` is the same as the first entry above.
+
 An `@org/name` reference resolves to the first installed copy in `.promptkit/skills/` beside the config file, then `.promptkit/skills/` in the current directory, then the user directory. A reference that is not installed fails with `skills: skill <org>/<name> is not installed (install it with: promptarena skill install @<org>/<name>)`. `packc` keeps the `@org/name` reference in the compiled pack, so the pack's consumer resolves it against its own installed skills; the PromptKit SDK's skills registry does that, see the [Skills Reference](https://promptkit.altairalabs.ai/reference/skills).
 
 A directory path must stay inside the config directory. Install a skill there with `--into` to vendor it with the config.
