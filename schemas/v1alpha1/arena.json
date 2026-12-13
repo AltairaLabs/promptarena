@@ -725,6 +725,10 @@
           "$ref": "#/$defs/PackMetadata",
           "description": "PackMetadata describes the pack this config compiles to: domain,\nlanguage, tags, cost_estimate and governance."
         },
+        "pack_requires": {
+          "$ref": "#/$defs/PackRequires",
+          "description": "PackRequires adds to the requires block of the compiled pack. packc\nalready declares each provider name the pack's checks and call sites\nuse, taking the role from the provider this config binds the name to.\nAn entry here sets its description, capabilities, required or role on\ntop of that, by key, or declares a slot nothing in the config uses."
+        },
         "deploy": {
           "$ref": "#/$defs/DeployConfig",
           "description": "Deploy configures `promptarena deploy`: the target provider plus base and\nper-environment adapter config."
@@ -2583,6 +2587,18 @@
       "additionalProperties": false,
       "type": "object"
     },
+    "PackRequires": {
+      "properties": {
+        "providers": {
+          "items": {
+            "$ref": "#/$defs/ProviderRequirement"
+          },
+          "type": "array"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
     "PackTemplateEngine": {
       "properties": {
         "features": {
@@ -3259,6 +3275,30 @@
         "type"
       ]
     },
+    "ProviderCapabilities": {
+      "properties": {
+        "embedding_dimensions": {
+          "type": "integer"
+        },
+        "min_context_tokens": {
+          "type": "integer"
+        },
+        "modalities": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array"
+        },
+        "structured_output": {
+          "type": "boolean"
+        },
+        "tool_use": {
+          "type": "boolean"
+        }
+      },
+      "additionalProperties": true,
+      "type": "object"
+    },
     "ProviderDefaults": {
       "properties": {
         "temperature": {
@@ -3292,6 +3332,35 @@
         "file"
       ],
       "description": "ProviderRef references a provider configuration file"
+    },
+    "ProviderRequirement": {
+      "oneOf": [
+        {
+          "type": "string",
+          "description": "Shorthand: the requirement key. Expands to a required 'llm' requirement with that key (role 'llm', required true)."
+        },
+        {
+          "properties": {
+            "capabilities": {
+              "$ref": "#/$defs/ProviderCapabilities"
+            },
+            "description": {
+              "type": "string"
+            },
+            "key": {
+              "type": "string"
+            },
+            "required": {
+              "type": "boolean"
+            },
+            "role": {
+              "type": "string"
+            }
+          },
+          "additionalProperties": false,
+          "type": "object"
+        }
+      ]
     },
     "RateLimit": {
       "properties": {

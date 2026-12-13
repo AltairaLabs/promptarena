@@ -166,6 +166,12 @@ type Config struct {
 	// PackMetadata describes the pack this config compiles to: domain,
 	// language, tags, cost_estimate and governance.
 	PackMetadata *prompt.Metadata `yaml:"pack_metadata,omitempty" json:"pack_metadata,omitempty"`
+	// PackRequires adds to the requires block of the compiled pack. packc
+	// already declares each provider name the pack's checks and call sites
+	// use, taking the role from the provider this config binds the name to.
+	// An entry here sets its description, capabilities, required or role on
+	// top of that, by key, or declares a slot nothing in the config uses.
+	PackRequires *prompt.Requires `yaml:"pack_requires,omitempty" json:"pack_requires,omitempty"`
 	// Deploy configures `promptarena deploy`: the target provider plus base and
 	// per-environment adapter config.
 	Deploy *DeployConfig `yaml:"deploy,omitempty" json:"deploy,omitempty"`

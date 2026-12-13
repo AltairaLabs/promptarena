@@ -159,6 +159,11 @@ func compilePack(cfg *arenaconfig.Config, configFile string, options compileOpti
 	// CompileOption for it — so the block has to be settled here.
 	warnings = append(warnings, resolvePackMetadata(cfg, pack)...)
 
+	// Nor does it set requires: the slots come from the kit's provider wiring.
+	if err := resolvePackRequires(cfg, pack); err != nil {
+		return nil, nil, err
+	}
+
 	return pack, warnings, nil
 }
 

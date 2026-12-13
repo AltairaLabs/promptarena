@@ -184,6 +184,11 @@ func Generate(cfg *SchemaConfig) (interface{}, error) {
 	if err := applySpecDeprecations(schema, rename); err != nil {
 		return nil, fmt.Errorf("apply spec deprecations to %s: %w", cfg.Filename, err)
 	}
+	// Last: it moves a definition's properties into a oneOf branch, where the
+	// passes above, which look for them on the definition, would miss them.
+	if err := applySpecShorthands(schema); err != nil {
+		return nil, fmt.Errorf("apply spec shorthands to %s: %w", cfg.Filename, err)
+	}
 
 	return schema, nil
 }

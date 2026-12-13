@@ -73,6 +73,7 @@ The pack-level parts come from the arena config:
 | `spec.skills` | `skills`; directory paths are made relative to the config's directory, however `-c` is written; an `@org/name` installed-skill reference stays a reference |
 | `spec.pack_evals` | `evals` |
 | `spec.pack_metadata` | `metadata` |
+| provider names used by checks and calls, and `spec.pack_requires` | `requires.providers` |
 
 The workflow, agents and compositions blocks are typed as the generated PromptPack types in the arena config, so the compiler copies them without conversion. A tool file that fails to load fails the compile, since dropping the tool would only move the error to run time.
 
@@ -89,6 +90,12 @@ The workflow, agents and compositions blocks are typed as the generated PromptPa
 ### Metadata from prompt configs
 
 If the arena config has a `pack_metadata` block, it becomes the pack's `metadata`, and any prompt's `spec.metadata` is ignored with a warning. If there is no `pack_metadata`, the compiler takes `spec.metadata` from the first prompt that has one, ordered by `prompt_configs` id, and warns that it did so. It names every other prompt whose metadata it passed over. Promoting one prompt's metadata to the whole pack is a guess, so the compiler reports it instead of doing it silently.
+
+### Provider requirements
+
+A pack names providers by logical key, such as a check's `params.provider: judge`, and the host running the pack binds each key to a real provider. The pack's `requires.providers` tells the host which keys it must bind. The arena config already binds every key it runs with, so the compiler reads each slot's role from that binding: a `judges:` entry or an LLM provider gives `llm`, a `role: inference` provider gives `inference`. Only the key and role reach the pack. The provider and model behind them belong to the kit, and another host is free to bind something else.
+
+`pack_requires` adds what the wiring cannot say: a description, capabilities, whether the slot is optional, or a slot that nothing in the kit uses yet. A key that nothing binds and `pack_requires` gives no role fails the compile, because the compiler cannot say what kind of provider it is. A pack that names no provider gets no `requires` block, so its digest does not change.
 
 ### Media and fragments
 
