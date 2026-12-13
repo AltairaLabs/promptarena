@@ -474,7 +474,11 @@ func buildProviderSpec(
 		Defaults: providers.ProviderDefaults{
 			Temperature: provider.Defaults.Temperature,
 			TopP:        provider.Defaults.TopP,
-			MaxTokens:   provider.Defaults.MaxTokens,
+			// A provider file's explicit temperature: 0 or top_p: 0 is sent
+			// as 0, not read as "no default".
+			TemperatureSet: provider.Defaults.TemperatureSet,
+			TopPSet:        provider.Defaults.TopPSet,
+			MaxTokens:      provider.Defaults.MaxTokens,
 			Pricing: providers.Pricing{
 				InputCostPer1K:  provider.Pricing.InputCostPer1K,
 				OutputCostPer1K: provider.Pricing.OutputCostPer1K,

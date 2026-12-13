@@ -1398,10 +1398,10 @@ All fields are optional.
 
 | Field | Type | Default | Description |
 |---|---|---|---|
-| `request_timeout` | duration string | `60s` | Timeout for non-streaming calls. Not applied to streams. An invalid duration is logged and ignored. |
-| `stream_idle_timeout` | duration string | `30s` | Aborts a stream that sends nothing for this long. |
+| `request_timeout` | duration string | `60s` | Timeout for non-streaming calls. Not applied to streams. `"0s"` turns the timeout off. An invalid or negative duration is logged and ignored. |
+| `stream_idle_timeout` | duration string | `30s` | Aborts a stream that sends nothing for this long. `"0s"` turns the timeout off. |
 | `stream_retry.enabled` | bool | `false` | Retries a failed stream. |
-| `stream_retry.max_attempts` | integer | `2` | Total attempts, including the first request. `2` means one retry. |
+| `stream_retry.max_attempts` | integer | `2` | Total attempts, including the first request. `2` means one retry; `1`, or any value below it, means no retry. |
 | `stream_retry.initial_delay` | duration string | `250ms` | Base delay before the first retry. Later retries use exponential backoff with full jitter. |
 | `stream_retry.max_delay` | duration string | `2s` | Caps the backoff delay of each retry. |
 | `stream_retry.retry_window` | string | `pre_first_chunk` | `pre_first_chunk` retries only before the first chunk arrives. `always` also retries mid-stream, emits a reset chunk and reissues the full request, which bills the tokens again. Other values log a warning and fall back to `pre_first_chunk`. |
