@@ -506,7 +506,8 @@ func resolveTurnMaxTokens(req ConversationRequest) int {
 // buildTurnPromptVars builds the template vars for a turn: arena.yaml
 // prompt-config vars (matched by task_type) overlaid with the scenario's own
 // Variables block (scenario wins), with a workflow run's artifacts and brief
-// layered on as the handoff binds them. Issue #1292: Scenario.Variables was
+// layered on as the handoff binds them, all over the run's clock variables
+// (current_date and the rest; see clockVariables). Issue #1292: Scenario.Variables was
 // previously ignored here. Values are copied into a fresh map so the shared
 // LoadedPromptConfigs vars are never mutated.
 func buildTurnPromptVars(req ConversationRequest) map[string]string {
@@ -522,7 +523,7 @@ func buildTurnPromptVars(req ConversationRequest) map[string]string {
 	if req.workflowPromptVars != nil {
 		promptVars = req.workflowPromptVars(promptVars)
 	}
-	return promptVars
+	return withClockVariables(req.Config, req.Scenario, promptVars)
 }
 
 // promptConfigVarsForTask returns a fresh copy of the arena.yaml prompt-config

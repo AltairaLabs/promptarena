@@ -308,6 +308,7 @@ Fields under `spec`:
 | `labels` | object |  | Labels are key/value tags copied from the scenario manifest's metadata.labels (K8s-style). Used for stratified reporting in arena. Populated by LoadScenario; not read from the spec body itself. |
 | `limits` | object |  | Limits sets the spend limits runs of this scenario execute under: tool rounds, retries and the workflow budget. Unset fields use the runtime defaults. |
 | `mode` | string |  | — |
+| `now` | string |  | Now pins the clock this scenario's prompts read through the current_date, current_time, current_year, current_month, current_weekday and current_hour template variables, as an RFC 3339 timestamp (e.g. "2025-03-14T09:30:00Z"). It overrides spec.defaults.now. A key set in variables wins over the clock. |
 | `provider_group` | string |  | — |
 | `providers` | array |  | ProvidersOverride: If empty, uses all arena providers. |
 | `required_capabilities` | array |  | RequiredCapabilities filters providers to only those supporting all listed capabilities. Valid values: text, streaming, vision, tools, json, audio, video, documents |

@@ -53,12 +53,14 @@ func TestResolveTurnMaxTokens(t *testing.T) {
 }
 
 func TestBuildTurnPromptVars(t *testing.T) {
-	t.Run("nil when no config vars and no scenario vars", func(t *testing.T) {
+	t.Run("only the clock when no config vars and no scenario vars", func(t *testing.T) {
 		req := ConversationRequest{
 			Config:   &arenaconfig.Config{},
 			Scenario: &arenaconfig.Scenario{TaskType: "task"},
 		}
-		assert.Nil(t, buildTurnPromptVars(req))
+		got := buildTurnPromptVars(req)
+		assert.Nil(t, withoutClockVars(got))
+		assert.Len(t, got, len(clockVarNames))
 	})
 
 	t.Run("matches config vars by task type", func(t *testing.T) {

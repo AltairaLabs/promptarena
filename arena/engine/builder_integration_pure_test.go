@@ -73,9 +73,10 @@ func TestResolveMockFilePaths(t *testing.T) {
 func TestBuildMergedVariables(t *testing.T) {
 	de := &DuplexConversationExecutor{}
 
-	t.Run("empty when no region or metadata", func(t *testing.T) {
+	t.Run("only the clock when no region or metadata", func(t *testing.T) {
 		got := de.buildMergedVariables(&ConversationRequest{})
-		assert.Empty(t, got)
+		assert.Nil(t, withoutClockVars(got))
+		assert.Len(t, got, len(clockVarNames))
 	})
 
 	t.Run("includes region and metadata", func(t *testing.T) {

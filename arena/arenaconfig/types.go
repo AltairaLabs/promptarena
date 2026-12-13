@@ -500,8 +500,14 @@ type Defaults struct {
 	Seed        int     `yaml:"seed,omitempty" json:"seed,omitempty"`
 	Concurrency int     `yaml:"concurrency,omitempty" json:"concurrency,omitempty"`
 	// RunTimeout is the per-run timeout duration (e.g. "5m", "30s"). Defaults to 5m.
-	RunTimeout string       `yaml:"run_timeout,omitempty" json:"run_timeout,omitempty"`
-	Output     OutputConfig `yaml:"output,omitempty" json:"output,omitempty"`
+	RunTimeout string `yaml:"run_timeout,omitempty" json:"run_timeout,omitempty"`
+	// Now pins the clock prompts read through the current_date, current_time,
+	// current_year, current_month, current_weekday and current_hour template
+	// variables, as an RFC 3339 timestamp (e.g. "2025-03-14T09:30:00Z"). The
+	// values keep the timestamp's offset. Unset, they come from the wall clock
+	// at each turn. A scenario's own now overrides it.
+	Now    *time.Time   `yaml:"now,omitempty" json:"now,omitempty"`
+	Output OutputConfig `yaml:"output,omitempty" json:"output,omitempty"`
 	// ConfigDir is the base directory for all config files (prompts, providers, scenarios, tools).
 	// If not set, defaults to the directory containing the main config file.
 	// If the main config file path is not known, defaults to current working directory.
@@ -777,6 +783,12 @@ type Scenario struct {
 
 	// Variables are injected into the pack's template variables.
 	Variables map[string]string `json:"variables,omitempty" yaml:"variables,omitempty" jsonschema:"description=Template variables to inject into the pack"` //nolint:lll
+	// Now pins the clock this scenario's prompts read through the current_date,
+	// current_time, current_year, current_month, current_weekday and
+	// current_hour template variables, as an RFC 3339 timestamp (e.g.
+	// "2025-03-14T09:30:00Z"). It overrides spec.defaults.now. A key set in
+	// variables wins over the clock.
+	Now *time.Time `json:"now,omitempty" yaml:"now,omitempty"`
 	// Trials is the number of times to execute this scenario for statistical evaluation.
 	// When > 1, assertion results are aggregated across trials using pass rates and flakiness scores.
 	Trials int `json:"trials,omitempty" yaml:"trials,omitempty" jsonschema:"description=Number of times to run this scenario for statistical evaluation"` //nolint:lll

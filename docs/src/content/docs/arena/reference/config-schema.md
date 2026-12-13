@@ -217,6 +217,7 @@ spec:
     # Execution settings
     run_timeout: 5m                 # Default: 5m (per run); reported as max_execution_time
     concurrency: 3                  # Default: 6; `run -j` overrides it
+    now: "2025-03-14T09:30:00Z"     # Optional: pins {{current_date}} and the other clock variables
 
     # Output configuration
     output:
@@ -260,7 +261,8 @@ Array of prompt configuration references.
 Variables flow through three levels with the following precedence (highest to lowest):
 1. **Scenario variables** - Defined in the scenario's `variables` block
 2. **Arena configuration** - Defined in `prompt_configs[].vars`. Values must be strings.
-3. **Prompt defaults** - Defined in PromptConfig's `variables` array (for non-required variables)
+3. **Clock variables** - `current_date` and the others listed under [`defaults.now`](#defaultsnow)
+4. **Prompt defaults** - Defined in PromptConfig's `variables` array (for non-required variables)
 
 **Example**:
 
@@ -709,6 +711,31 @@ pack_requires:
 A pack that uses no provider name and has no `pack_requires` gets no
 `requires` block.
 
+#### `defaults.now`
+
+The prompts under test can read the clock through these template variables:
+
+| Variable | Example |
+|---|---|
+| `current_date` | `2025-03-14` |
+| `current_time` | `2025-03-14T09:30:00Z` (RFC 3339) |
+| `current_year` | `2025` |
+| `current_month` | `March` |
+| `current_weekday` | `Friday` |
+| `current_hour` | `09` (24-hour) |
+
+They are set for scripted and self-play turns, workflow state prompts, duplex (voice) runs and interactive sessions. A self-play persona's own `system_template` does not get them. By default they come from the machine's clock when the prompt is rendered, in its local time zone.
+
+`now` (RFC 3339 timestamp, optional) pins that clock, so a date-dependent scenario renders the same prompt on every run and on every machine. The values use the timestamp's own offset: `2025-03-14T23:30:00-05:00` renders `current_date` as `2025-03-14`. A scenario's [`now`](#now) overrides it. A value that is not an RFC 3339 timestamp fails the load.
+
+```yaml
+spec:
+  defaults:
+    now: "2025-03-14T09:30:00Z"
+```
+
+A variable of the same name set in a scenario's `variables` or in `prompt_configs[].vars` wins over the clock.
+
 #### `defaults.output`
 
 Output configuration for test results.
@@ -1091,6 +1118,16 @@ assertions:
     params:
       param1: value1
     message: "Human-readable description"
+```
+
+#### `now`
+
+An RFC 3339 timestamp (optional) that pins the clock this scenario's prompts read through `{{current_date}}`, `{{current_time}}` and the other [clock variables](#defaultsnow). It overrides the arena's `defaults.now`.
+
+```yaml
+spec:
+  task_type: support
+  now: "2024-02-29T23:15:00Z"   # a leap day, whatever the date of the run
 ```
 
 #### `context` and `context_metadata`

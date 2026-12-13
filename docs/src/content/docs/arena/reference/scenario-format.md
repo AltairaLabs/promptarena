@@ -66,6 +66,7 @@ spec:
 | `description` | string | What the scenario tests. Required. |
 | `turns` | list | Conversation turns. See [Turn fields](#turn-fields). |
 | `variables` | map | Template variables injected into the pack. |
+| `now` | string | RFC 3339 timestamp that pins `{{current_date}}`, `{{current_time}}` and the other [clock variables](/arena/reference/config-schema/#defaultsnow) for this scenario. Overrides the arena's `defaults.now`. |
 | `conversation_assertions` | list | Assertions evaluated after the whole conversation completes. |
 | `providers` | list | Provider ids to run against. Empty means the providers in `provider_group` (default `default`), or every provider when none is in that group. |
 | `provider_group` | string | Provider group to run against. |

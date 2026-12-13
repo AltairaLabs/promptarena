@@ -706,6 +706,11 @@
           "type": "object",
           "description": "Template variables to inject into the pack"
         },
+        "now": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Now pins the clock this scenario's prompts read through the current_date,\ncurrent_time, current_year, current_month, current_weekday and\ncurrent_hour template variables, as an RFC 3339 timestamp (e.g.\n\"2025-03-14T09:30:00Z\"). It overrides spec.defaults.now. A key set in\nvariables wins over the clock."
+        },
         "trials": {
           "type": "integer",
           "description": "Number of times to run this scenario for statistical evaluation"
