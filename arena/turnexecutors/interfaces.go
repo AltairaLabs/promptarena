@@ -69,13 +69,22 @@ type MessageStreamChunk struct {
 
 // TurnRequest contains all information needed to execute a turn
 type TurnRequest struct {
-	// Provider and configuration
-	Provider    providers.Provider
-	Scenario    *arenaconfig.Scenario
-	Temperature float64
-	MaxTokens   int
-	Seed        *int
-	Metadata    map[string]interface{} // Optional execution metadata (e.g., judge targets/defaults)
+	// Provider and configuration. Provider is what the turn starts on: the
+	// provider its prompt's key binds to (RFC 0017), else the run's.
+	Provider providers.Provider
+	// RunProvider is the run's own provider, which a call on the default
+	// provider key runs on: a composition step, or a handoff into a state
+	// whose prompt names no provider. Nil means Provider.
+	RunProvider providers.Provider
+	// PromptCallProviders maps a prompt task to the provider every call to it
+	// runs on, for prompts that name a provider key. A handoff into a state
+	// whose prompt is listed switches the turn to that provider.
+	PromptCallProviders map[string]providers.Provider
+	Scenario            *arenaconfig.Scenario
+	Temperature         float64
+	MaxTokens           int
+	Seed                *int
+	Metadata            map[string]interface{} // Optional execution metadata (e.g., judge targets/defaults)
 
 	// Prompt assembly (moved to pipeline)
 	PromptRegistry *prompt.Registry

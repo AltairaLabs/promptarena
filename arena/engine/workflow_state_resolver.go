@@ -352,6 +352,10 @@ func (r *workflowStateResolver) resolveWith(
 		Valid:        true,
 		SystemPrompt: systemPrompt,
 		AllowedTools: allowedTools,
+		// As the SDK's resolver reports it: provider hooks see the prompt
+		// now running, and the turn's provider follows it (RFC 0017; see
+		// turnexecutors.withStateProviders).
+		PromptTask: current.PromptTask,
 	}, nil
 }
 
