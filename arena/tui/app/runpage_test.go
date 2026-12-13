@@ -13,6 +13,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
+	"github.com/AltairaLabs/promptarena/v2/arena/tui"
 )
 
 // msgSink is a thread-safe collector for the messages a RunPage delivers via
@@ -77,6 +78,24 @@ func waitForFinish(t *testing.T, p *RunPage) {
 	t.Fatal("run did not finish within timeout")
 }
 
+// waitForRunCompletedMsg polls sink until the run's RunCompletedMsg has been
+// delivered. ExecuteRuns can return before the event bus's worker pool has
+// handed its trailing events to the sink, so a fixed sleep is not enough on a
+// loaded runner.
+func waitForRunCompletedMsg(t *testing.T, sink *msgSink) {
+	t.Helper()
+	deadline := time.Now().Add(10 * time.Second)
+	for time.Now().Before(deadline) {
+		for _, m := range sink.snapshot() {
+			if _, ok := m.(tui.RunCompletedMsg); ok {
+				return
+			}
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("RunCompletedMsg not delivered to the sink within timeout")
+}
+
 // TestRunPage_Title verifies Title returns "Run".
 func TestRunPage_Title(t *testing.T) {
 	ctx, eng, plan := newRunFixtureContext(t)
@@ -101,9 +120,7 @@ func TestRunPage_Activate_RunsToCompletion(t *testing.T) {
 	}
 
 	waitForFinish(t, p)
-
-	// Give the event bus a moment to drain any trailing messages into the sink.
-	time.Sleep(50 * time.Millisecond)
+	waitForRunCompletedMsg(t, sink)
 
 	// Replay every captured message through Update, exactly as the App would
 	// forward them to the top page.
@@ -179,7 +196,7 @@ func TestRunPage_SelectRunPushesConversation(t *testing.T) {
 	sink := &msgSink{}
 	_ = p.Activate(sink.send)
 	waitForFinish(t, p)
-	time.Sleep(50 * time.Millisecond)
+	waitForRunCompletedMsg(t, sink)
 	for _, msg := range sink.snapshot() {
 		p.Update(msg)
 	}
