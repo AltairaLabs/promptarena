@@ -12,7 +12,6 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/selfplay"
 	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
-	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
@@ -994,7 +993,15 @@ func attachJudgeMetadata(metadata map[string]interface{}, cfg *arenaconfig.Confi
 			if jt == nil || jt.Provider == nil {
 				continue
 			}
-			targets[name] = providerSpecFromConfig(jt.Provider, cfg.ConfigDir)
+			spec, err := resolvedProviderSpec(cfg.ConfigDir, jt.Provider)
+			if err != nil {
+				// Without its credential the judge would call its vendor
+				// unauthenticated; leaving it out reports the judge as missing.
+				logger.Warn("judge provider could not be resolved; llm_judge checks cannot use it",
+					"judge", name, "provider", jt.Provider.ID, "error", err)
+				continue
+			}
+			targets[name] = spec
 		}
 		if len(targets) > 0 {
 			metadata["judge_targets"] = targets
@@ -1006,35 +1013,6 @@ func attachJudgeMetadata(metadata map[string]interface{}, cfg *arenaconfig.Confi
 			"prompt_registry": cfg.JudgeDefaults.PromptRegistry,
 		}
 	}
-}
-
-// providerSpecFromConfig converts config.Provider to providers.ProviderSpec.
-// baseDir is the arena config directory; a relative mock_config resolves
-// against it rather than the working directory.
-// Tuning fields go through config.ApplyProviderTuning, as they do for the
-// providers under test, so a judge honors the same provider file settings.
-func providerSpecFromConfig(p *config.Provider, baseDir string) providers.ProviderSpec {
-	spec := providers.ProviderSpec{
-		BaseDir:          baseDir,
-		ID:               p.ID,
-		Type:             p.Type,
-		Model:            p.Model,
-		BaseURL:          p.BaseURL,
-		Headers:          p.Headers,
-		IncludeRawOutput: p.IncludeRawOutput,
-		AdditionalConfig: p.AdditionalConfig,
-		Defaults: providers.ProviderDefaults{
-			Temperature: p.Defaults.Temperature,
-			TopP:        p.Defaults.TopP,
-			MaxTokens:   p.Defaults.MaxTokens,
-			Pricing: providers.Pricing{
-				InputCostPer1K:  p.Pricing.InputCostPer1K,
-				OutputCostPer1K: p.Pricing.OutputCostPer1K,
-			},
-		},
-	}
-	config.ApplyProviderTuning(&spec, p)
-	return spec
 }
 
 // fireSessionUpdate emits a hooks.SessionEvent for the completed turn if a

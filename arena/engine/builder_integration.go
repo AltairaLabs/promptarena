@@ -339,8 +339,32 @@ func resolveProviderFilePath(configDir string, provider *config.Provider) {
 func createProviderImpl(configDir string, provider *config.Provider) (providers.Provider, error) {
 	resolveProviderFilePath(configDir, provider)
 
-	// Resolve credential using the credential chain
-	ctx := context.Background()
+	spec, err := resolvedProviderSpec(configDir, provider)
+	if err != nil {
+		return nil, err
+	}
+	providerImpl, err := providers.CreateProviderFromSpec(spec)
+	if err != nil {
+		return nil, err
+	}
+	// A config-loaded mock provider (e.g. `--provider mock-duplex`) builds its
+	// repository inside the runtime factory, so EnableMockProviderMode's audio
+	// decorator never sees it. Re-wire it here so agent turns without their own
+	// audio default to the built-in "mock assistant turn" clip — keyless mock
+	// runs are then audible on both sides with no per-turn config.
+	if provider.Type == providerTypeMock {
+		applyDefaultMockAgentAudio(providerImpl, provider.AdditionalConfig)
+	}
+	return providerImpl, nil
+}
+
+// resolvedProviderSpec builds the spec a provider is created from: its
+// platform applied and its credential resolved through the credential chain.
+// Every provider the engine builds goes through here, the providers under test
+// and self-play roles in the registry, and judges each time a check creates one
+// from its spec, so a judge on Azure, Bedrock or Vertex reaches the same host
+// with the same credential as the provider it names.
+func resolvedProviderSpec(configDir string, provider *config.Provider) (providers.ProviderSpec, error) {
 	resolverCfg := credentials.ResolverConfig{
 		ProviderType:     provider.Type,
 		CredentialConfig: provider.Credential,
@@ -349,7 +373,6 @@ func createProviderImpl(configDir string, provider *config.Provider) (providers.
 		ConfigDir: configDir,
 	}
 
-	// Handle platform configuration
 	var platformConfig *providers.PlatformConfig
 	var platform string
 	if provider.Platform != nil {
@@ -364,26 +387,14 @@ func createProviderImpl(configDir string, provider *config.Provider) (providers.
 		resolverCfg.PlatformConfig = provider.Platform
 	}
 
-	cred, err := resolveLLMCredential(ctx, resolverCfg, provider)
+	cred, err := resolveLLMCredential(context.Background(), resolverCfg, provider)
 	if err != nil {
-		return nil, fmt.Errorf("failed to resolve credentials for provider %s: %w", provider.ID, err)
+		return providers.ProviderSpec{}, fmt.Errorf("failed to resolve credentials for provider %s: %w", provider.ID, err)
 	}
 
 	spec := buildProviderSpec(provider, cred, platform, platformConfig)
 	spec.BaseDir = configDir
-	providerImpl, err := providers.CreateProviderFromSpec(spec)
-	if err != nil {
-		return nil, err
-	}
-	// A config-loaded mock provider (e.g. `--provider mock-duplex`) builds its
-	// repository inside the runtime factory, so EnableMockProviderMode's audio
-	// decorator never sees it. Re-wire it here so agent turns without their own
-	// audio default to the built-in "mock assistant turn" clip — keyless mock
-	// runs are then audible on both sides with no per-turn config.
-	if provider.Type == providerTypeMock {
-		applyDefaultMockAgentAudio(providerImpl, provider.AdditionalConfig)
-	}
-	return providerImpl, nil
+	return spec, nil
 }
 
 // llmVendorKeyHosts lists, for each LLM provider type whose default key env

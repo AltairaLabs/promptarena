@@ -80,7 +80,10 @@ func specSearchJudge(cfg *arenaconfig.Config, name string) (handlers.JudgeProvid
 	if jt == nil || jt.Provider == nil {
 		return nil, fmt.Errorf("no judge %q in spec.judges", name)
 	}
-	spec := providerSpecFromConfig(jt.Provider, cfg.ConfigDir)
+	spec, err := resolvedProviderSpec(cfg.ConfigDir, jt.Provider)
+	if err != nil {
+		return nil, fmt.Errorf("judge %q: %w", name, err)
+	}
 	return handlers.NewSpecJudgeProvider(&spec), nil
 }
 

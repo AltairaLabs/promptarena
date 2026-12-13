@@ -1,6 +1,9 @@
 package engine
 
 import (
+	"context"
+	"net/http"
+	"net/http/httptest"
 	"os"
 	"path/filepath"
 	"testing"
@@ -332,10 +335,10 @@ func TestBuildStateStore_SelectsBackend(t *testing.T) {
 	})
 }
 
-// TestProviderSpecFromConfig_AppliesTuning pins that judge providers get the
+// TestResolvedProviderSpec_AppliesTuning pins that judge providers get the
 // same tuning as providers under test, so a provider file behaves the same
 // whether it is the system under test or the judge.
-func TestProviderSpecFromConfig_AppliesTuning(t *testing.T) {
+func TestResolvedProviderSpec_AppliesTuning(t *testing.T) {
 	p := &config.Provider{
 		ID:                  "judge",
 		RequestTimeout:      "2m",
@@ -344,7 +347,8 @@ func TestProviderSpecFromConfig_AppliesTuning(t *testing.T) {
 		HTTPTransport:       &config.HTTPTransportConfig{MaxConnsPerHost: 4},
 		Headers:             map[string]string{"X-Tenant": "acme"},
 	}
-	judge := providerSpecFromConfig(p, "")
+	judge, err := resolvedProviderSpec("", p)
+	require.NoError(t, err)
 	assert.Equal(t, 2*time.Minute, judge.RequestTimeout)
 	assert.Equal(t, 2, judge.StreamMaxConcurrent)
 	assert.True(t, judge.StreamRetry.Enabled)
@@ -390,4 +394,63 @@ func TestAttachJudgeMetadata_JudgeMockConfigResolvesAgainstConfigDir(t *testing.
 	_, err = providers.CreateProviderFromSpec(spec)
 	require.Error(t, err, "without BaseDir the relative path resolves against the working directory")
 	assert.Contains(t, err.Error(), "judge-mock.yaml")
+}
+
+// TestAttachJudgeMetadata_JudgeCarriesPlatformAndCredential pins that a judge's
+// spec carries its provider's platform and resolved credential. Without them
+// the runtime rebuilt a Bedrock, Vertex or Azure judge as plain OpenAI, called
+// api.openai.com with no key, and every llm_judge check scored 0.
+func TestAttachJudgeMetadata_JudgeCarriesPlatformAndCredential(t *testing.T) {
+	cfg := &arenaconfig.Config{
+		LoadedJudges: map[string]*arenaconfig.JudgeTarget{
+			"bedrock": {Provider: &config.Provider{
+				ID: "claude-bedrock", Type: "claude", Model: "claude-sonnet",
+				Platform: &config.PlatformConfig{Type: "bedrock", Region: "eu-west-1"},
+			}},
+			"keyed": {Provider: &config.Provider{
+				ID: "gpt-keyed", Type: "openai", Model: "gpt-4o",
+				Credential: &config.CredentialConfig{APIKey: "sk-judge"},
+			}},
+		},
+	}
+	metadata := map[string]interface{}{}
+	attachJudgeMetadata(metadata, cfg)
+
+	targets, ok := metadata["judge_targets"].(map[string]providers.ProviderSpec)
+	require.True(t, ok, "judge_targets missing")
+
+	bedrock := targets["bedrock"]
+	assert.Equal(t, "bedrock", bedrock.Platform)
+	require.NotNil(t, bedrock.PlatformConfig, "the judge's platform config was dropped")
+	assert.Equal(t, "bedrock", bedrock.PlatformConfig.Type)
+	assert.Equal(t, "eu-west-1", bedrock.PlatformConfig.Region)
+	require.NotNil(t, bedrock.Credential, "the judge's platform credential was dropped")
+	assert.Equal(t, "aws", bedrock.Credential.Type())
+
+	keyed := targets["keyed"]
+	require.NotNil(t, keyed.Credential, "the judge's credential was dropped")
+	req := httptest.NewRequest(http.MethodPost, "https://api.openai.com/v1/chat/completions", nil)
+	require.NoError(t, keyed.Credential.Apply(context.Background(), req))
+	assert.Equal(t, "Bearer sk-judge", req.Header.Get("Authorization"))
+}
+
+// TestAttachJudgeMetadata_UnresolvableJudgeIsLeftOut pins that a judge whose
+// credential cannot be resolved is not handed to the checks without one, where
+// it would call its vendor unauthenticated.
+func TestAttachJudgeMetadata_UnresolvableJudgeIsLeftOut(t *testing.T) {
+	cfg := &arenaconfig.Config{
+		LoadedJudges: map[string]*arenaconfig.JudgeTarget{
+			"broken": {Provider: &config.Provider{
+				ID: "gpt", Type: "openai", Model: "gpt-4o",
+				Credential: &config.CredentialConfig{CredentialEnv: "PROMPTARENA_TEST_UNSET_JUDGE_KEY"},
+			}},
+		},
+	}
+	metadata := map[string]interface{}{}
+	attachJudgeMetadata(metadata, cfg)
+	assert.NotContains(t, metadata, "judge_targets")
+
+	_, err := specSearchJudge(cfg, "broken")
+	require.Error(t, err)
+	assert.Contains(t, err.Error(), "PROMPTARENA_TEST_UNSET_JUDGE_KEY")
 }

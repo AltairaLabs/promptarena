@@ -48,7 +48,10 @@ func TestProviderSpecFromConfig_PromptCaching(t *testing.T) {
 				},
 			}
 
-			spec := providerSpecFromConfig(p, "")
+			spec, err := resolvedProviderSpec("", p)
+			if err != nil {
+				t.Fatalf("resolvedProviderSpec: %v", err)
+			}
 
 			if spec.Defaults.DisablePromptCaching != tt.wantDisablePromptCaching {
 				t.Errorf("DisablePromptCaching = %v, want %v (prompt_caching input: %v)",
@@ -63,7 +66,7 @@ func TestProviderSpecFromConfig_PromptCaching(t *testing.T) {
 func TestBuildArenaProvider_PromptCachingFalse(t *testing.T) {
 	// We test the Defaults translation directly without constructing a full provider
 	// (which would require a live provider type). The logic is in the same literal
-	// that providerSpecFromConfig tests cover.
+	// that resolvedProviderSpec tests cover.
 	disableCaching := boolPtr(false)
 	pd := providers.ProviderDefaults{
 		DisablePromptCaching: disableCaching != nil && !*disableCaching,
