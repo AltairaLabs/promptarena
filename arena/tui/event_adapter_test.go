@@ -231,16 +231,14 @@ func TestEventAdapter_Subscribe(t *testing.T) {
 		Data:      &events.ProviderCallStartedData{Provider: "test-provider", Model: "test-model"},
 	})
 
-	// Give the event a moment to process
-	time.Sleep(10 * time.Millisecond)
+	// The bus delivers through a worker pool, so poll rather than sleep a
+	// fixed time: delivery can be slow on a loaded runner.
+	require.Eventually(t, func() bool {
+		return len(model.Logs()) > 0
+	}, 5*time.Second, 5*time.Millisecond, "expected adapter to receive event after subscription")
 
-	// Verify the event was received by checking logs
-	model.mu.Lock()
-	logCount := len(model.logs)
-	model.mu.Unlock()
-	if logCount == 0 {
-		t.Error("expected adapter to receive event after subscription")
-	}
+	logs := model.Logs()
+	assert.Contains(t, logs[0].Message, "test-provider")
 }
 
 func TestEventAdapter_SubscribeNilBus(t *testing.T) {
