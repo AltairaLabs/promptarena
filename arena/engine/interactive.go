@@ -192,11 +192,18 @@ func (s *InteractiveSession) SystemPrompt() string {
 	if s == nil || s.engine == nil || s.engine.promptRegistry == nil {
 		return ""
 	}
-	assembled := s.engine.promptRegistry.LoadWithVars(s.taskType, s.promptVars, "")
+	assembled := s.engine.promptRegistry.LoadWithVars(s.taskType, s.turnVars(), "")
 	if assembled == nil {
 		return ""
 	}
 	return assembled.SystemPrompt
+}
+
+// turnVars returns the session's variables over the clock variables
+// (current_date and the rest), read now: the clock spec.defaults.now pins, else
+// the wall clock.
+func (s *InteractiveSession) turnVars() map[string]string {
+	return withClockVariables(s.engine.config, s.scenario, s.promptVars)
 }
 
 // ConversationID returns this session's persistence key.
@@ -231,7 +238,7 @@ func (s *InteractiveSession) SendUserMessage(
 		Seed:           seedOrNil(s.engine.config.Defaults.Seed),
 		PromptRegistry: s.engine.promptRegistry,
 		TaskType:       s.taskType,
-		PromptVars:     s.promptVars,
+		PromptVars:     s.turnVars(),
 		BaseDir:        s.engine.config.ConfigDir,
 		ConversationID: s.conversationID,
 		RunID:          s.conversationID,

@@ -126,6 +126,7 @@ func TestBuildTurnRequest_VarsLookup(t *testing.T) {
 
 			// Call buildTurnRequest
 			turnReq := executor.buildTurnRequest(req, scenarioTurn)
+			turnReq.PromptVars = withoutClockVars(turnReq.PromptVars)
 
 			// Verify PromptVars field
 			if tt.expectedVars == nil {
@@ -207,6 +208,7 @@ func TestBuildTurnRequest_VarsWithComplexValues(t *testing.T) {
 	}
 
 	turnReq := executor.buildTurnRequest(req, scenarioTurn)
+	turnReq.PromptVars = withoutClockVars(turnReq.PromptVars)
 
 	// Verify all complex values are preserved
 	expected := map[string]string{
@@ -434,6 +436,7 @@ func TestBuildTurnRequest_ScenarioVariablesMerged(t *testing.T) {
 			}
 
 			turnReq := executor.buildTurnRequest(req, arenaconfig.TurnDefinition{Role: "user", Content: "x"})
+			turnReq.PromptVars = withoutClockVars(turnReq.PromptVars)
 
 			if len(turnReq.PromptVars) != len(tt.expectedVars) {
 				t.Fatalf("expected %d vars, got %d (%v)", len(tt.expectedVars), len(turnReq.PromptVars), turnReq.PromptVars)

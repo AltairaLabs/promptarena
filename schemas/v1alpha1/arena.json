@@ -940,6 +940,11 @@
           "type": "string",
           "description": "RunTimeout is the per-run timeout duration (e.g. \"5m\", \"30s\"). Defaults to 5m."
         },
+        "now": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Now pins the clock prompts read through the current_date, current_time,\ncurrent_year, current_month, current_weekday and current_hour template\nvariables, as an RFC 3339 timestamp (e.g. \"2025-03-14T09:30:00Z\"). The\nvalues keep the timestamp's offset. Unset, they come from the wall clock\nat each turn. A scenario's own now overrides it."
+        },
         "output": {
           "$ref": "#/$defs/OutputConfig"
         },
@@ -3920,6 +3925,11 @@
           },
           "type": "object",
           "description": "Template variables to inject into the pack"
+        },
+        "now": {
+          "type": "string",
+          "format": "date-time",
+          "description": "Now pins the clock this scenario's prompts read through the current_date,\ncurrent_time, current_year, current_month, current_weekday and\ncurrent_hour template variables, as an RFC 3339 timestamp (e.g.\n\"2025-03-14T09:30:00Z\"). It overrides spec.defaults.now. A key set in\nvariables wins over the clock."
         },
         "trials": {
           "type": "integer",

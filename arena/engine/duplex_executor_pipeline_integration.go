@@ -723,9 +723,10 @@ func (de *DuplexConversationExecutor) applyScenarioVADConfig(
 }
 
 // buildMergedVariables builds the merged variables map for prompt assembly.
-// This is consistent with how non-duplex pipelines build variables.
+// This is consistent with how non-duplex pipelines build variables: the run's
+// clock variables (current_date and the rest) sit beneath everything else.
 func (de *DuplexConversationExecutor) buildMergedVariables(req *ConversationRequest) map[string]string {
-	mergedVars := make(map[string]string)
+	mergedVars := clockVariables(req.Config, req.Scenario)
 
 	// Add region if available
 	if req.Region != "" {
