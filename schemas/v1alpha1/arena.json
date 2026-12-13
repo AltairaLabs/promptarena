@@ -963,7 +963,7 @@
         },
         "inference": {
           "$ref": "#/$defs/InferenceDefaults",
-          "description": "Inference selects which configured inference client (under\nspec.inference) serves each task when an assertion or handler doesn't\npin one explicitly. IDs reference entries in cfg.Inference."
+          "description": "Inference names the inference provider (a providers entry with role:\ninference) that serves a classifier or embedding check which does not\nset its own provider. The per-task keys hold one default between them:\nthe first one set, in the order text_classifier, audio_classifier,\nimage_classifier, video_classifier, embedder, serves every task, and\nloading warns when the keys name different providers."
         },
         "html_report": {
           "type": "string",

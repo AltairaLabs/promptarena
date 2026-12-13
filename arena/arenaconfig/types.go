@@ -514,9 +514,12 @@ type Defaults struct {
 	// Monitor groups runtime-monitor configuration (audio, future surfaces).
 	Monitor *MonitorSection `yaml:"monitor,omitempty" json:"monitor,omitempty"`
 
-	// Inference selects which configured inference client (under
-	// spec.inference) serves each task when an assertion or handler doesn't
-	// pin one explicitly. IDs reference entries in cfg.Inference.
+	// Inference names the inference provider (a providers entry with role:
+	// inference) that serves a classifier or embedding check which does not
+	// set its own provider. The per-task keys hold one default between them:
+	// the first one set, in the order text_classifier, audio_classifier,
+	// image_classifier, video_classifier, embedder, serves every task, and
+	// loading warns when the keys name different providers.
 	Inference *config.InferenceDefaults `yaml:"inference,omitempty" json:"inference,omitempty"`
 
 	// Deprecated fields for backward compatibility (will be removed)

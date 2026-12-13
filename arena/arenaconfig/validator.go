@@ -69,6 +69,9 @@ func (v *ConfigValidator) Validate() error {
 	v.validateTaskTypeUsage()
 	v.validateWorkflow()
 	v.warns = append(v.warns, v.config.ignoredRuntimeFieldWarnings()...)
+	if w := v.config.splitInferenceDefaultsWarning(); w != "" {
+		v.warns = append(v.warns, w)
+	}
 
 	if len(v.errors) > 0 {
 		return fmt.Errorf("configuration validation failed with %d errors: %v", len(v.errors), v.errors)
