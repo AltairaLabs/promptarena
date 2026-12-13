@@ -54,6 +54,11 @@ var specOpenObjects = map[string]string{
 	// spec: it hosts the standardized `budget` alongside runtime-specific hints
 	// (timeout, concurrency, ...), which the generated type keeps in Extra.
 	"WorkflowConfigEngine": "/$defs/WorkflowConfig/properties/engine",
+
+	// packspec.ProviderCapabilities, a pack_requires entry's capabilities.
+	// Open in the spec (RFC 0012): a role may need capabilities the spec does
+	// not name, written as x- keys.
+	"ProviderCapabilities": "/$defs/ProviderCapabilities",
 }
 
 // applySpecOpenObjects opens the generated definitions that the PromptPack spec

@@ -26,6 +26,7 @@ Fields under `spec`:
 | `pack_evals` | array |  | PackEvals lists pack-level eval definitions. |
 | `pack_file` | string |  | PackFile is the path to a pre-compiled pack (*.pack.json) to deploy instead of compiling from this config. |
 | `pack_metadata` | object |  | PackMetadata describes the pack this config compiles to: domain, language, tags, cost_estimate and governance. |
+| `pack_requires` | object |  | PackRequires adds to the requires block of the compiled pack. packc already declares each provider name the pack's checks and call sites use, taking the role from the provider this config binds the name to. An entry here sets its description, capabilities, required or role on top of that, by key, or declares a slot nothing in the config uses. |
 | `prompt_configs` | array |  | PromptConfigs references prompt configuration files, each binding an id to a PromptConfig file (with optional per-file variable overrides). |
 | `prompt_specs` | object |  | — |
 | `provider_specs` | object |  | Inline resource specs (alternative to file refs, merged into LoadedX during load) |

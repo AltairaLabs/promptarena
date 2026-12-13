@@ -121,7 +121,8 @@ func TestApplySpecOpenObjectsFollowsSpecClosed(t *testing.T) {
 			"metadata": map[string]interface{}{"additionalProperties": false},
 		},
 		"$defs": map[string]interface{}{
-			"MetricDef": map[string]interface{}{"additionalProperties": false},
+			"MetricDef":            map[string]interface{}{"additionalProperties": false},
+			"ProviderCapabilities": map[string]interface{}{"additionalProperties": false},
 			"WorkflowConfig": map[string]interface{}{
 				"properties": map[string]interface{}{
 					"engine": map[string]interface{}{"additionalProperties": false},

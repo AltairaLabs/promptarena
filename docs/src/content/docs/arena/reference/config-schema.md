@@ -659,6 +659,56 @@ annotations that nothing in PromptArena or PromptKit interprets.
 The [mortgage underwriting example](/arena/examples/mortgage-underwriting/)
 carries a complete block.
 
+#### `pack_requires`
+
+Adds to the `requires.providers` block of the compiled pack, the logical
+providers a host must supply to run it. `packc compile` already declares a
+slot for every provider name the pack uses: a check's `params.provider` (or
+`params.eval_params.provider` inside an `assertion` or `guardrail`), and a
+prompt's or composition step's `provider`. Each slot's role is the role of
+the provider this config binds the name to:
+
+| The name is | Role |
+|---|---|
+| a `role: inference` provider's id | `inference` |
+| a `judges:` entry | the role of the provider the judge names |
+| a `providers:` entry's id | that provider's `role` (default `llm`) |
+| an `embedding_providers`, `tts_providers`, `stt_providers` or `image_providers` id | `embedding`, `tts`, `stt` or `image` |
+
+The pack carries only the key and role, never the provider or model behind
+them. A name the config binds to nothing fails the `compile` stage, unless a
+`pack_requires` entry gives its role.
+
+**Fields** (each entry in `providers`, or a bare key for an `llm` slot):
+- `key` (string, required): the slot's name
+- `role` (string): replaces the inferred role; required for a key the config
+  binds nothing to
+- `required` (bool): whether the pack can run without the slot (default `true`)
+- `description` (string): what the slot is for
+- `capabilities` (object): `modalities`, `min_context_tokens`, `tool_use`,
+  `structured_output`, `embedding_dimensions`, and `x-` keys of your own
+
+An entry for a key the pack uses sets these fields on top of the inferred
+slot. An entry for a key nothing uses declares that slot as written.
+
+```yaml
+judges:
+  - name: judge
+    provider: claude-grader
+pack_requires:
+  providers:
+    - key: judge
+      description: Grades replies for tone.
+      capabilities:
+        structured_output: true
+    - key: embeddings
+      role: embedding
+      required: false
+```
+
+A pack that uses no provider name and has no `pack_requires` gets no
+`requires` block.
+
 #### `defaults.output`
 
 Output configuration for test results.
