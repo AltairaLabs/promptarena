@@ -14,10 +14,16 @@ import (
 )
 
 // packLoaderFiles are the only Arena files allowed to use a pack: the
-// pack_file loader and the config field it fills.
+// pack_file loader and the config field it fills, plus the type of the
+// pack-typed request fields v2.10 exported. Those stay for API compatibility,
+// so they are deprecated and not to be extended: never add a file here to
+// reach a behaviour.
 var packLoaderFiles = map[string]bool{
-	filepath.Join("arenaconfig", "pack_file.go"): true,
-	filepath.Join("arenaconfig", "types.go"):     true,
+	filepath.Join("arenaconfig", "pack_file.go"):        true,
+	filepath.Join("arenaconfig", "types.go"):            true,
+	filepath.Join("engine", "deprecated_api.go"):        true,
+	filepath.Join("turnexecutors", "deprecated_api.go"): true,
+	filepath.Join("generate", "deprecated_api.go"):      true,
 }
 
 // packSelectors are the pack type and the PromptKit functions that take one.

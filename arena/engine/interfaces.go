@@ -213,6 +213,11 @@ type ConversationRequest struct {
 	// absent here runs on Provider, the run's own.
 	PromptCallProviders map[string]providers.Provider
 
+	// Deprecated: CallPack is ignored. Set PromptProviders and
+	// PromptCallProviders instead; it is kept only so code written against
+	// v2.10 still compiles.
+	CallPack *deprecatedPack
+
 	// CompositionRecorder is the per-run recorder for RFC 0010 testability. When
 	// non-nil it is stamped onto every TurnRequest so buildStagePipeline can pass
 	// it to NewCompositionStageWithRecorder. Reset() is called per turn so stale

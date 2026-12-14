@@ -80,11 +80,15 @@ type TurnRequest struct {
 	// runs on, for prompts that name a provider key. A handoff into a state
 	// whose prompt is listed switches the turn to that provider.
 	PromptCallProviders map[string]providers.Provider
-	Scenario            *arenaconfig.Scenario
-	Temperature         float64
-	MaxTokens           int
-	Seed                *int
-	Metadata            map[string]interface{} // Optional execution metadata (e.g., judge targets/defaults)
+	// Deprecated: CallPack is ignored. Set PromptProviders and
+	// PromptCallProviders instead; it is kept only so code written against
+	// v2.10 still compiles.
+	CallPack    *deprecatedPack
+	Scenario    *arenaconfig.Scenario
+	Temperature float64
+	MaxTokens   int
+	Seed        *int
+	Metadata    map[string]interface{} // Optional execution metadata (e.g., judge targets/defaults)
 
 	// Prompt assembly (moved to pipeline)
 	PromptRegistry *prompt.Registry
