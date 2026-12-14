@@ -198,161 +198,41 @@ jobs:
             dist/*.tar.gz
             dist/checksums.txt
 
+  # npm publishing lives in npm-publish.yml, the workflow every package's npm
+  # trusted publisher names (OIDC, no token). This job starts it and waits on
+  # it, so a failed publish still turns the release red. To retry, run
+  # npm-publish.yml by hand, not this job: it skips what already landed.
   npm-publish:
     name: npm publish
     needs: goreleaser
     runs-on: ubuntu-latest
     permissions:
-      contents: read
-      id-token: write   # Required for npm provenance (OIDC attestation)
+      actions: write   # dispatch npm-publish.yml
     steps:
-      - uses: actions/checkout@v7
-        with:
-          ref: ${{ inputs.version }}
-      - uses: actions/setup-node@v7
-        with:
-          node-version: '22'
-          registry-url: 'https://registry.npmjs.org'
-
-      # The binaries now ship as per-platform packages that the two main
-      # packages pull in as optionalDependencies. That replaced a `postinstall`
-      # downloader: npm 12 blocks dependency lifecycle scripts unless the
-      # consumer allowlists them, so the old postinstall silently never ran and
-      # every install produced a CLI that could not find its binary.
-      #
-      # Repacking goreleaser's own published archives keeps the bytes on npm
-      # byte-identical to the GitHub release and the Homebrew cask.
-      - name: Download release archives
-        run: |
-          mkdir -p release-archives
-          gh release download "${{ inputs.version }}" \
-            --repo "${{ github.repository }}" \
-            --dir release-archives \
-            --pattern '*.tar.gz' --pattern '*.zip'
-          ls -l release-archives
+      - name: Dispatch npm-publish.yml for ${{ inputs.version }}
         env:
-          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
-
-      - name: Build platform packages
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ inputs.version }}
         run: |
-          VERSION="${{ inputs.version }}"
-          node scripts/npm-platform-packages.mjs \
-            --version "${VERSION#v}" \
-            --archives release-archives \
-            --out dist/npm
-
-      # Order matters: the main packages pin their optionalDependencies to this
-      # exact version, so those must already resolve on the registry by the time
-      # the main package is published.
-      - name: Publish platform packages
-        run: |
-          VERSION="${{ inputs.version }}"
-          for dir in dist/npm/*/; do
-            name=$(node -p "require('./$dir/package.json').name")
-            # Versions are immutable on npm, so a retry after a partial failure
-            # must skip what already landed rather than dying on EPUBLISHCONFLICT.
-            if npm view "$name@${VERSION#v}" version >/dev/null 2>&1; then
-              echo "skip $name@${VERSION#v} (already published)"
-              continue
-            fi
-            echo "publishing $name"
-            npm publish "$dir" --access public --provenance
+          since=$(date -u +%Y-%m-%dT%H:%M:%SZ)
+          gh workflow run npm-publish.yml --repo "${{ github.repository }}" \
+            --ref "${{ github.ref_name }}" -f version="$VERSION"
+          # A dispatch returns no run id. Find the run by its run-name, created
+          # after the dispatch.
+          for _ in $(seq 1 30); do
+            id=$(gh run list --repo "${{ github.repository }}" --workflow npm-publish.yml \
+                   --event workflow_dispatch --created ">=$since" --limit 20 \
+                   --json databaseId,displayTitle \
+                   --jq "map(select(.displayTitle == \"npm publish $VERSION\"))[0].databaseId // empty")
+            [ -n "$id" ] && break
+            sleep 5
           done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      # `npm publish` succeeding is not the registry serving the package. v2.2.0
-      # published all twelve platform packages cleanly, and promptarena-linux-x64
-      # never appeared; the main package went out anyway, pinned to it, and every
-      # Linux x64 install got a CLI with no binary. Don't publish a main package
-      # until every platform package it pins resolves. If one never does, re-run
-      # the job: the platform step republishes only what is missing.
-      - name: Wait for every platform package to resolve
-        run: |
-          VERSION="${{ inputs.version }}"
-          # --prefer-online: the registry serves packuments with
-          # Cache-Control max-age=300 and npm caches them locally, so a plain
-          # `npm view` keeps answering from the copy fetched before publish for
-          # five minutes -- exactly this loop's old budget, which is why it
-          # timed out on releases whose packages had in fact landed.
-          missing=()
-          for dir in dist/npm/*/; do
-            name=$(node -p "require('./$dir/package.json').name")
-            for attempt in $(seq 1 60); do
-              npm view --prefer-online "$name@${VERSION#v}" version >/dev/null 2>&1 && break
-              if [ "$attempt" -eq 60 ]; then missing+=("$name"); break; fi
-              sleep 15
-            done
-          done
-          if [ ${#missing[@]} -gt 0 ]; then
-            echo "::error::published but not served after 15 minutes: ${missing[*]}"
-            echo "::error::The main packages were NOT published. Re-run this job."
+          if [ -z "$id" ]; then
+            echo "::error::dispatched npm-publish.yml but found no run for $VERSION"
             exit 1
           fi
-          echo "All platform packages resolve."
-
-      - name: Publish main packages
-        run: |
-          VERSION="${{ inputs.version }}"
-          for pkg in promptarena packc; do
-            # Skip on a re-run, as the platform step does: versions are immutable.
-            if npm view --prefer-online "@altairalabs/$pkg@${VERSION#v}" version >/dev/null 2>&1; then
-              echo "skip @altairalabs/$pkg@${VERSION#v} (already published)"
-              continue
-            fi
-            npm version "${VERSION#v}" --no-git-tag-version --allow-same-version \
-              --prefix "npm/$pkg"
-            # Pin the optionalDependency range to the version just published.
-            node -e '
-              const fs = require("fs");
-              const p = process.argv[1];
-              const v = process.argv[2];
-              const d = JSON.parse(fs.readFileSync(p, "utf8"));
-              for (const k of Object.keys(d.optionalDependencies ?? {})) {
-                d.optionalDependencies[k] = v;
-              }
-              fs.writeFileSync(p, JSON.stringify(d, null, 2) + "\n");
-            ' "npm/$pkg/package.json" "${VERSION#v}"
-            npm publish "./npm/$pkg" --access public --provenance
-          done
-        env:
-          NODE_AUTH_TOKEN: ${{ secrets.NPM_TOKEN }}
-
-      # A published main package whose platform dependency does not resolve is
-      # the exact failure this restructure exists to prevent, so prove the real
-      # thing from the real registry before the release is called done.
-      - name: Smoke test the published packages
-        run: |
-          VERSION="${{ inputs.version }}"
-          BARE="${VERSION#v}"
-          mkdir -p /tmp/npm-smoke && cd /tmp/npm-smoke
-          npm init -y >/dev/null
-
-          # Wait for the registry to serve what we just published. `npm publish`
-          # returning success does not mean the version is resolvable yet, and
-          # installing immediately gets ETARGET "No matching version found" --
-          # which reads as a failed publish when the publish was fine. It failed
-          # v1.6.3 exactly this way, after both packages had in fact landed.
-          # --prefer-online for the same reason as the platform wait above.
-          for attempt in $(seq 1 60); do
-            if npm view --prefer-online "@altairalabs/promptarena@${BARE}" version >/dev/null 2>&1 \
-               && npm view --prefer-online "@altairalabs/packc@${BARE}" version >/dev/null 2>&1; then
-              echo "Both packages resolvable after ${attempt} attempt(s)."
-              break
-            fi
-            if [ "$attempt" -eq 60 ]; then
-              echo "::error::@altairalabs/promptarena@${BARE} and/or packc did not"
-              echo "::error::become resolvable within 15 minutes. Check whether the"
-              echo "::error::publish step actually succeeded before assuming lag."
-              exit 1
-            fi
-            sleep 15
-          done
-
-          npm install --prefer-online "@altairalabs/promptarena@${BARE}" \
-                      "@altairalabs/packc@${BARE}" --no-audit --no-fund
-          ./node_modules/.bin/promptarena --version
-          ./node_modules/.bin/packc version
+          echo "npm-publish.yml run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/$id"
+          gh run watch "$id" --repo "${{ github.repository }}" --exit-status --interval 30
 
   major-tag:
     name: Update floating major tag (for @vN action refs)
