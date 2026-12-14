@@ -24,7 +24,7 @@ require (
 	go.opentelemetry.io/otel/trace v1.48.0
 	golang.org/x/term v0.49.0
 	gopkg.in/yaml.v3 v3.0.1
-	k8s.io/apimachinery v0.37.3
+	k8s.io/apimachinery v0.37.4
 )
 
 require (
