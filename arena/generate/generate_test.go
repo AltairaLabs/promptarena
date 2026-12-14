@@ -197,6 +197,36 @@ func TestGenerate_EvalDefsEnrichEvals(t *testing.T) {
 	assert.Equal(t, DecisionAssertedThreshold, res.Decisions[0].Outcome)
 }
 
+// The deprecated Pack field still enriches, as it did in v2.10, and EvalDefs
+// wins when both are set.
+func TestGenerate_DeprecatedPackEnrichesEvals(t *testing.T) {
+	newSrc := func() *fakeSource {
+		return &fakeSource{
+			summaries: []SessionSummary{{ID: "a"}},
+			details:   map[string]*SessionDetail{"a": session("a", "hi", EvalResult{ID: "faith", Type: "faithfulness", Kind: "eval", Score: f(0.3)})},
+		}
+	}
+	v := 0.8
+	pack := &packspec.Pack{Evals: []*packspec.Eval{{
+		ID: "faith", Type: "faithfulness", Params: map[string]any{"judge": "from-pack"},
+		Threshold: &packspec.EvalThreshold{Operator: "gte", Value: &v},
+	}}}
+
+	res, err := Generate(context.Background(), Request{Source: newSrc(), Pack: pack})
+	require.NoError(t, err)
+	require.Len(t, res.Scenarios[0].Spec.ConversationAssertions, 1)
+	assert.Equal(t, "from-pack", res.Scenarios[0].Spec.ConversationAssertions[0].Params["judge"])
+
+	defs := []evals.EvalDef{{
+		ID: "faith", Type: "faithfulness", Params: map[string]any{"judge": "from-defs"},
+		Threshold: &packspec.EvalThreshold{Operator: "gte", Value: &v},
+	}}
+	res, err = Generate(context.Background(), Request{Source: newSrc(), Pack: pack, EvalDefs: defs})
+	require.NoError(t, err)
+	require.Len(t, res.Scenarios[0].Spec.ConversationAssertions, 1)
+	assert.Equal(t, "from-defs", res.Scenarios[0].Spec.ConversationAssertions[0].Params["judge"])
+}
+
 func TestWriteScenarios(t *testing.T) {
 	dir := filepath.Join(t.TempDir(), "nested", "out")
 	c, err := Convert(session("write-me", "hi"), ConvertOptions{})

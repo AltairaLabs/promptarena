@@ -34,6 +34,9 @@ type Request struct {
 	// EvalDefs supply params and declared thresholds for recorded evals whose
 	// source did not record them (matched by eval ID).
 	EvalDefs []evals.EvalDef
+	// Deprecated: set EvalDefs. Pack's pack-level evals are used only when
+	// EvalDefs is empty.
+	Pack *deprecatedPack
 }
 
 // Skipped names a session that produced no scenario and why.
@@ -72,6 +75,7 @@ func Generate(ctx context.Context, req Request) (*Result, error) {
 	}
 
 	res := &Result{}
+	defs := req.evalDefsOf()
 	var sessions []*SessionDetail
 	for i := range summaries {
 		detail, getErr := req.Source.Get(ctx, summaries[i].ID)
@@ -86,7 +90,7 @@ func Generate(ctx context.Context, req Request) (*Result, error) {
 			})
 			continue
 		}
-		enrichFromEvalDefs(detail, req.EvalDefs)
+		enrichFromEvalDefs(detail, defs)
 		sessions = append(sessions, detail)
 	}
 
