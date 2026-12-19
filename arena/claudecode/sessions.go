@@ -24,36 +24,44 @@ import (
 // reply, a rewind) no longer matches, and the call starts a fresh session.
 type sessionStore struct {
 	mu    sync.Mutex
-	byKey map[string]string // conversation key → the session holding it
-	ids   map[string]bool   // every session started or continued, for Close
+	byKey map[string]heldSession // conversation key → the session holding it
+	ids   map[string]bool        // every session started or continued, for Close
+}
+
+// heldSession is a session and the cost Claude Code has reported for it so
+// far. A resumed call reports total_cost_usd for the whole session, not for
+// itself, so the call's own cost is its total less this.
+type heldSession struct {
+	id      string
+	costUSD float64
 }
 
 func newSessionStore() *sessionStore {
-	return &sessionStore{byKey: map[string]string{}, ids: map[string]bool{}}
+	return &sessionStore{byKey: map[string]heldSession{}, ids: map[string]bool{}}
 }
 
 // take returns the session that holds the conversation key names and forgets
 // it, so two calls that share a history (parallel trials of one scenario) can
 // never resume the same session: the second starts its own.
-func (s *sessionStore) take(key string) (string, bool) {
+func (s *sessionStore) take(key string) (heldSession, bool) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	id, ok := s.byKey[key]
+	h, ok := s.byKey[key]
 	if ok {
 		delete(s.byKey, key)
 	}
-	return id, ok
+	return h, ok
 }
 
-// put records that session id holds the conversation key names.
-func (s *sessionStore) put(key, id string) {
-	if id == "" {
+// put records that session h holds the conversation key names.
+func (s *sessionStore) put(key string, h heldSession) {
+	if h.id == "" {
 		return
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.byKey[key] = id
-	s.ids[id] = true
+	s.byKey[key] = h
+	s.ids[h.id] = true
 }
 
 // remove deletes the transcript file of every session this store saw. Claude
@@ -63,7 +71,7 @@ func (s *sessionStore) put(key, id string) {
 func (s *sessionStore) remove() {
 	s.mu.Lock()
 	ids := s.ids
-	s.ids, s.byKey = map[string]bool{}, map[string]string{}
+	s.ids, s.byKey = map[string]bool{}, map[string]heldSession{}
 	s.mu.Unlock()
 	home, err := os.UserHomeDir()
 	if err != nil {
