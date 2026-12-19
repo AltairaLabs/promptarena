@@ -101,9 +101,11 @@ func TestPredict_SendsPromptAndFlags(t *testing.T) {
 	assert.Equal(t, "", tools)
 	sources, _ := flagValue(c.args, "--setting-sources")
 	assert.Equal(t, "", sources)
-	for _, want := range []string{"-p", "--no-session-persistence", "--strict-mcp-config"} {
+	for _, want := range []string{"-p", "--strict-mcp-config"} {
 		assert.Contains(t, c.args, want)
 	}
+	assert.NotContains(t, c.args, "--no-session-persistence", "the session is kept for the next call to resume")
+	assert.NotContains(t, c.args, "--resume", "a first call has no session to resume")
 	assert.NotContains(t, c.args, "--effort", "effort is left to the CLI when the spec sets none")
 	assert.NotContains(t, c.args, "--json-schema")
 	assert.NotContains(t, c.args, "--bare", "--bare skips the keychain that subscription sign-in needs")
