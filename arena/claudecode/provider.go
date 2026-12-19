@@ -16,6 +16,7 @@ package claudecode
 
 import (
 	"context"
+	"errors"
 	"fmt"
 	"os/exec"
 	"time"
@@ -85,6 +86,7 @@ type Provider struct {
 	attempts int
 	backoff  func(attempt int) time.Duration
 	beat     time.Duration
+	sessions *sessionStore
 }
 
 // New builds a Provider that runs bin through run. effort may be empty, in
@@ -99,7 +101,14 @@ func New(id, model, effort, bin string, run runner) *Provider {
 		attempts:     defaultAttempts,
 		backoff:      func(attempt int) time.Duration { return time.Duration(attempt*attempt) * backoffUnit },
 		beat:         defaultHeartbeat,
+		sessions:     newSessionStore(),
 	}
+}
+
+// Close removes the Claude Code sessions this provider kept.
+func (p *Provider) Close() error {
+	p.sessions.remove()
+	return p.BaseProvider.Close()
 }
 
 // Model returns the model the CLI is asked to use.
@@ -170,11 +179,13 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 
 	start := time.Now()
 	stop := heartbeat(p.beat, func() { stage.ResetIdleFromContext(ctx) })
-	out, err := p.call(ctx, system, transcript(req.Messages), schema)
+	out, prior, err := p.converse(ctx, system, schema, req.Messages)
 	stop()
 	if err != nil {
 		return providers.PredictionResponse{}, nil, err
 	}
+	sessionCost := out.CostUSD
+	out.CostUSD -= prior // a resumed session reports its running total
 	cost := out.cost(p.model)
 	resp := providers.PredictionResponse{Latency: time.Since(start), CostInfo: &cost,
 		FinishReason: types.FinishReasonStop}
@@ -183,15 +194,48 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 	}
 	if len(descs) == 0 {
 		resp.Content = out.text()
-		return resp, nil, nil
+	} else {
+		text, calls := parseToolReply(out.Result)
+		resp.Content = text
+		if len(calls) > 0 {
+			resp.ToolCalls = calls
+			resp.FinishReason = types.FinishReasonToolUse
+		}
 	}
-	text, calls := parseToolReply(out.Result)
-	resp.Content = text
-	if len(calls) > 0 {
-		resp.ToolCalls = calls
-		resp.FinishReason = types.FinishReasonToolUse
+	reply := types.Message{Role: roleAssistant, Content: resp.Content, ToolCalls: resp.ToolCalls}
+	held := append(append(make([]types.Message, 0, len(req.Messages)+1), req.Messages...), reply)
+	p.sessions.put(conversationKey(p.model, p.effort, system, schema, held),
+		heldSession{id: out.SessionID, costUSD: sessionCost})
+	return resp, resp.ToolCalls, nil
+}
+
+// converse runs the call. When a session holds the conversation up to its
+// last assistant reply, it resumes that session with only the messages added
+// since; when that fails, or no session holds it, it sends the whole history.
+// prior is the cost the resumed session had already reported, 0 for a fresh
+// one.
+func (p *Provider) converse(
+	ctx context.Context, system, schema string, msgs []types.Message,
+) (out *output, prior float64, err error) {
+	for k := len(msgs) - 1; k >= 0; k-- {
+		if msgs[k].Role != roleAssistant {
+			continue
+		}
+		if k == len(msgs)-1 {
+			break
+		}
+		held, ok := p.sessions.take(conversationKey(p.model, p.effort, system, schema, msgs[:k+1]))
+		if !ok {
+			break
+		}
+		out, err = p.call(ctx, system, continuation(msgs[k+1:]), schema, held.id)
+		if err == nil || errors.Is(err, errNotSignedIn) || ctx.Err() != nil {
+			return out, held.costUSD, err
+		}
+		break
 	}
-	return resp, calls, nil
+	out, err = p.call(ctx, system, transcript(msgs), schema, "")
+	return out, 0, err
 }
 
 const jsonOnlyInstruction = "\n\nReply with one JSON object and nothing else."
