@@ -15,8 +15,12 @@ import (
 )
 
 // session answers like `claude -p --output-format json`, naming its session.
-func session(text, id string) fakeReply {
-	b, _ := json.Marshal(map[string]any{"result": text, "is_error": false, "subtype": "success", "session_id": id})
+func session(text, id string) fakeReply { return sessionCosting(text, id, 0) }
+
+// sessionCosting is session with the running total_cost_usd the CLI reports.
+func sessionCosting(text, id string, total float64) fakeReply {
+	b, _ := json.Marshal(map[string]any{"result": text, "is_error": false, "subtype": "success",
+		"session_id": id, "total_cost_usd": total})
 	return fakeReply{stdout: string(b)}
 }
 
@@ -123,4 +127,27 @@ func TestSessions_CloseRemovesTheSessionFiles(t *testing.T) {
 	require.NoError(t, p.Close())
 	assert.NoFileExists(t, filepath.Join(dir, "s1.jsonl"))
 	assert.FileExists(t, filepath.Join(dir, "other.jsonl"))
+}
+
+// A resumed call reports the session's running cost; the call's own cost is
+// that less what the session had already cost, so a run's sum is not the
+// sum of running totals.
+func TestSessions_AResumedCallCostsOnlyItsOwnShare(t *testing.T) {
+	f := &fakeCLI{replies: []fakeReply{sessionCosting(callWeather, "s1", 0.25),
+		sessionCosting(`{"text":"Sunny."}`, "s2", 0.40)}}
+	p := newTestProvider(f, "")
+	tools, err := p.BuildTooling([]*providers.ToolDescriptor{weatherTool})
+	require.NoError(t, err)
+	msgs := []types.Message{userMsg("Weather in Paris?")}
+	first, calls, err := p.PredictWithTools(context.Background(),
+		providers.PredictionRequest{System: "Be helpful.", Messages: msgs}, tools, "auto")
+	require.NoError(t, err)
+	msgs = append(msgs, types.Message{Role: "assistant", Content: first.Content, ToolCalls: calls},
+		toolResult(calls[0].ID, "18C, sunny"))
+	second, _, err := p.PredictWithTools(context.Background(),
+		providers.PredictionRequest{System: "Be helpful.", Messages: msgs}, tools, "auto")
+	require.NoError(t, err)
+
+	assert.InDelta(t, 0.25, first.CostInfo.TotalCost, 1e-9)
+	assert.InDelta(t, 0.15, second.CostInfo.TotalCost, 1e-9)
 }

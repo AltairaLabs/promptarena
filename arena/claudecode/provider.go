@@ -179,11 +179,13 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 
 	start := time.Now()
 	stop := heartbeat(p.beat, func() { stage.ResetIdleFromContext(ctx) })
-	out, err := p.converse(ctx, system, schema, req.Messages)
+	out, prior, err := p.converse(ctx, system, schema, req.Messages)
 	stop()
 	if err != nil {
 		return providers.PredictionResponse{}, nil, err
 	}
+	sessionCost := out.CostUSD
+	out.CostUSD -= prior // a resumed session reports its running total
 	cost := out.cost(p.model)
 	resp := providers.PredictionResponse{Latency: time.Since(start), CostInfo: &cost,
 		FinishReason: types.FinishReasonStop}
@@ -202,14 +204,19 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 	}
 	reply := types.Message{Role: roleAssistant, Content: resp.Content, ToolCalls: resp.ToolCalls}
 	held := append(append(make([]types.Message, 0, len(req.Messages)+1), req.Messages...), reply)
-	p.sessions.put(conversationKey(p.model, p.effort, system, schema, held), out.SessionID)
+	p.sessions.put(conversationKey(p.model, p.effort, system, schema, held),
+		heldSession{id: out.SessionID, costUSD: sessionCost})
 	return resp, resp.ToolCalls, nil
 }
 
 // converse runs the call. When a session holds the conversation up to its
 // last assistant reply, it resumes that session with only the messages added
 // since; when that fails, or no session holds it, it sends the whole history.
-func (p *Provider) converse(ctx context.Context, system, schema string, msgs []types.Message) (*output, error) {
+// prior is the cost the resumed session had already reported, 0 for a fresh
+// one.
+func (p *Provider) converse(
+	ctx context.Context, system, schema string, msgs []types.Message,
+) (out *output, prior float64, err error) {
 	for k := len(msgs) - 1; k >= 0; k-- {
 		if msgs[k].Role != roleAssistant {
 			continue
@@ -217,17 +224,18 @@ func (p *Provider) converse(ctx context.Context, system, schema string, msgs []t
 		if k == len(msgs)-1 {
 			break
 		}
-		id, ok := p.sessions.take(conversationKey(p.model, p.effort, system, schema, msgs[:k+1]))
+		held, ok := p.sessions.take(conversationKey(p.model, p.effort, system, schema, msgs[:k+1]))
 		if !ok {
 			break
 		}
-		out, err := p.call(ctx, system, continuation(msgs[k+1:]), schema, id)
+		out, err = p.call(ctx, system, continuation(msgs[k+1:]), schema, held.id)
 		if err == nil || errors.Is(err, errNotSignedIn) || ctx.Err() != nil {
-			return out, err
+			return out, held.costUSD, err
 		}
 		break
 	}
-	return p.call(ctx, system, transcript(msgs), schema, "")
+	out, err = p.call(ctx, system, transcript(msgs), schema, "")
+	return out, 0, err
 }
 
 const jsonOnlyInstruction = "\n\nReply with one JSON object and nothing else."
