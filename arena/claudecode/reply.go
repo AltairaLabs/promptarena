@@ -50,8 +50,12 @@ func transcript(msgs []types.Message) string {
 	if len(msgs) == 1 && msgs[0].Role == "user" && len(msgs[0].ToolCalls) == 0 {
 		return msgs[0].GetContent()
 	}
+	return "The conversation so far, oldest first. Write the assistant's next turn.\n\n" + transcriptBody(msgs)
+}
+
+// transcriptBody renders messages as tagged turns.
+func transcriptBody(msgs []types.Message) string {
 	var b strings.Builder
-	b.WriteString("The conversation so far, oldest first. Write the assistant's next turn.\n\n")
 	for i := range msgs {
 		m := &msgs[i]
 		if m.Role == "tool" {
@@ -142,6 +146,7 @@ type output struct {
 	IsError    bool            `json:"is_error"`
 	Subtype    string          `json:"subtype"`
 	CostUSD    float64         `json:"total_cost_usd"`
+	SessionID  string          `json:"session_id"`
 	Usage      struct {
 		InputTokens  int `json:"input_tokens"`
 		OutputTokens int `json:"output_tokens"`
