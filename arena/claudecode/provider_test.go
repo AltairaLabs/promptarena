@@ -472,3 +472,26 @@ func TestPredictWithTools_RecoversNativeToolCallMarkup(t *testing.T) {
 	assert.JSONEq(t, `{"city":"500","days":3}`, string(calls[0].Args))
 	assert.JSONEq(t, `{"city":"Paris"}`, string(calls[1].Args))
 }
+
+func TestPredictWithTools_RecoversToolNamedElements(t *testing.T) {
+	reply := "Let me look first.\n<read_file>\n<parameter name=\"path\">config.arena.yaml</parameter>\n</read_file>\n" +
+		"<list_files></list_files>\nA <read_file> mention in prose is not a call."
+	f := &fakeCLI{replies: []fakeReply{result(reply)}}
+	p := newTestProvider(f, "")
+	read := &providers.ToolDescriptor{Name: "read_file", Description: "Read a file.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)}
+	list := &providers.ToolDescriptor{Name: "list_files", Description: "List files.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)}
+	tools, err := p.BuildTooling([]*providers.ToolDescriptor{read, list})
+	require.NoError(t, err)
+
+	resp, calls, err := p.PredictWithTools(context.Background(),
+		providers.PredictionRequest{Messages: []types.Message{userMsg("Go")}}, tools, "")
+	require.NoError(t, err)
+	assert.Equal(t, "Let me look first.", resp.Content)
+	require.Len(t, calls, 2)
+	assert.Equal(t, "read_file", calls[0].Name)
+	assert.JSONEq(t, `{"path":"config.arena.yaml"}`, string(calls[0].Args))
+	assert.Equal(t, "list_files", calls[1].Name)
+	assert.JSONEq(t, `{}`, string(calls[1].Args))
+}
