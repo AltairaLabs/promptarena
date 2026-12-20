@@ -185,7 +185,7 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 		resp.Content = out.text()
 		return resp, nil, nil
 	}
-	text, calls := parseToolReply(out.Result)
+	text, calls := parseToolReply(out.Result, descs)
 	resp.Content = text
 	if len(calls) > 0 {
 		resp.ToolCalls = calls

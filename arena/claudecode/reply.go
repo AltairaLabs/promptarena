@@ -94,7 +94,15 @@ var callSeq atomic.Int64
 // parseToolReply reads the tool envelope out of the model's reply. A reply
 // that is not the envelope is the model talking: it comes back as text with no
 // calls, as the API returns a text turn.
-func parseToolReply(result string) (string, []types.MessageToolCall) {
+//
+// The model sometimes slips into its native tool-call markup instead
+// (<invoke name="x"><parameter name="y">...</parameter></invoke>), most often
+// after a long tool result. Those calls are recovered, so the turn runs them
+// instead of ending as text the person was never meant to see.
+func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, []types.MessageToolCall) {
+	if text, calls := parseInvokes(result, descs); len(calls) > 0 {
+		return text, calls
+	}
 	var r toolReply
 	if !decodeJSONObject(result, &r) {
 		return strings.TrimSpace(result), nil
@@ -186,4 +194,64 @@ func (o *output) cost(model string) types.CostInfo {
 		Model:        model,
 		ProviderName: ProviderType,
 	}
+}
+
+var reInvoke = regexp.MustCompile(`(?s)<invoke name="([^"]+)">(.*?)</invoke>`)
+
+// parseInvokes reads tool calls the model wrote in its native markup. The
+// text is what came before the first call, without the <function_calls>
+// wrapper. A parameter is decoded as JSON unless the tool's schema says it is
+// a string, so "500" stays a string where one is wanted and a list stays a
+// list.
+func parseInvokes(result string, descs []*providers.ToolDescriptor) (string, []types.MessageToolCall) {
+	blocks := reInvoke.FindAllStringSubmatchIndex(result, -1)
+	if len(blocks) == 0 {
+		return "", nil
+	}
+	calls := make([]types.MessageToolCall, 0, len(blocks))
+	for _, b := range blocks {
+		name := result[b[2]:b[3]]
+		props := stringProps(descs, name)
+		args := map[string]any{}
+		for _, f := range reInvokeParam.FindAllStringSubmatch(result[b[4]:b[5]], -1) {
+			raw := f[2]
+			var v any
+			if props[f[1]] || json.Unmarshal([]byte(strings.TrimSpace(raw)), &v) != nil {
+				v = raw
+			}
+			args[f[1]] = v
+		}
+		encoded, err := json.Marshal(args)
+		if err != nil {
+			continue
+		}
+		calls = append(calls, types.MessageToolCall{
+			ID: fmt.Sprintf("cli_%d", callSeq.Add(1)), Name: name, Args: encoded,
+		})
+	}
+	text := result[:blocks[0][0]]
+	text = strings.ReplaceAll(text, "<function_calls>", "")
+	return strings.TrimSpace(text), calls
+}
+
+// stringProps are the tool's arguments its schema types as strings.
+func stringProps(descs []*providers.ToolDescriptor, name string) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range descs {
+		if d == nil || d.Name != name {
+			continue
+		}
+		var schema struct {
+			Properties map[string]struct {
+				Type any `json:"type"`
+			} `json:"properties"`
+		}
+		if json.Unmarshal(d.InputSchema, &schema) != nil {
+			return out
+		}
+		for k, p := range schema.Properties {
+			out[k] = p.Type == "string"
+		}
+	}
+	return out
 }
