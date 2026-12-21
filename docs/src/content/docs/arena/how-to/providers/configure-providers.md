@@ -132,7 +132,7 @@ For how `claude-code` differs from `type: claude`, see [Provider Comparison Guid
 
 A subscription has usage limits. For a large run, lower `--concurrency`.
 
-Each conversation keeps one Claude Code session. The next call of that conversation resumes the session and sends only the messages added since, so the history is read back from the prompt cache instead of being written to it again on every call. A call whose history no longer matches the session's, such as after a guardrail replaced a reply, starts a fresh session with the whole history. The sessions' files under `~/.claude/projects/` are removed when the run ends.
+Each conversation keeps one Claude Code session. Each later call of that conversation resumes the session and sends only the new messages, so the earlier ones are read from the prompt cache. When a call's history differs from the session's, as when a guardrail replaced a reply, the call starts a new session with the whole history. The sessions' files under `~/.claude/projects/` are removed when the run ends.
 
 To see exactly what the model was sent, set `PROMPTARENA_CLAUDE_CODE_DUMP` to a directory. The directory must already exist. Each successful call writes a file there with its system prompt, schema, the session it resumed (if any), prompt and the CLI's raw output. Failed calls write nothing.
 
