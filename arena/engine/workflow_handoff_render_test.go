@@ -289,12 +289,13 @@ func TestWorkflowHandoff_LaterTurnRendersTheStateLikeTheHandoff(t *testing.T) {
 	require.Empty(t, result.Error)
 	specialist := "You are the Acme specialist. Summary: []. Brief: customer wants a refund"
 	require.Len(t, prompts, 3)
-	assert.Equal(t, []string{"You are intake for Acme.", specialist}, prompts[:2])
-	// The second turn's request also carries the first turn's stored system
-	// message, which the provider request folds in after this turn's prompt
-	// (PredictionRequest.NormalizeMessages); this turn's own prompt comes first.
-	turnTwo, _, _ := strings.Cut(prompts[2], "\n\n")
-	assert.Equal(t, specialist, turnTwo)
+	assert.Equal(t, []string{"You are intake for Acme.", specialist, specialist}, prompts,
+		"each call carries its own turn's prompt once, and nothing from an earlier turn's")
+	// Only the request leaves the stored prompt out: the transcript keeps it.
+	// Turn one handed off mid-turn, so what it stored is the specialist's.
+	require.NotEmpty(t, result.Messages)
+	assert.Equal(t, "system", result.Messages[0].Role)
+	assert.Equal(t, specialist, result.Messages[0].Content)
 }
 
 // replaceInKitFile rewrites one kit file, failing if old is not in it.

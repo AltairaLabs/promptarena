@@ -314,7 +314,22 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 	// The run's tools: the stage offers and runs tools from its toolset alone.
 	cfg.Toolset = req.Toolset
 	cfg.CallOrigin = CallOriginFor(req.RunID, req.ConversationID)
+	cfg.RequestMessages = withoutStoredSystemPrompt
 	return cfg
+}
+
+// withoutStoredSystemPrompt leaves out the system message at the head of the
+// history. Arena's save stage stores each turn's rendered system prompt there
+// so the run's transcript shows it, and the next turn loads it back as
+// history. Sent as it is, the request folds it into the turn's own, freshly
+// rendered prompt (PredictionRequest.NormalizeMessages), so from the second
+// turn on every call carried the prompt twice. Only the request is
+// rewritten: the stored transcript keeps the message.
+func withoutStoredSystemPrompt(msgs []types.Message) []types.Message {
+	if len(msgs) == 0 || msgs[0].Role != "system" {
+		return msgs
+	}
+	return msgs[1:]
 }
 
 // CallOriginFor is the run a turn's tool calls belong to. A tool that stores a
