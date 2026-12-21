@@ -11,13 +11,16 @@ const CompletionMarker = "[CONVERSATION_COMPLETE]"
 // ErrConversationComplete is returned when the self-play LLM signals the conversation is done.
 var ErrConversationComplete = errors.New("conversation complete")
 
-// CompletionInstruction is appended to the persona system prompt when natural termination is enabled.
+// CompletionInstruction is appended to the persona system prompt when natural
+// termination is enabled. It speaks from the persona's side: after the history
+// role swap the agent under test reaches the persona as "user", so wording
+// such as "the user's question has been answered" cast the persona as the
+// one answering, and it replied in the agent's role.
 const CompletionInstruction = `
 
-When you feel the conversation has reached a natural conclusion —
-the user's question has been fully answered, the topic is resolved,
-or continuing would be repetitive — end your message with the exact
-marker: [CONVERSATION_COMPLETE]
+When you have what you came for — you got the help you wanted or your
+goal is met — or continuing would be repetitive, end your message with
+the exact marker: [CONVERSATION_COMPLETE]
 Only use this marker after the minimum number of turns has been
 reached. Do not use it prematurely.`
 
