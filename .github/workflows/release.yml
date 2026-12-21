@@ -75,7 +75,7 @@ jobs:
 
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.1'
 
       # Cheap, so it runs before the snapshot build. gorelease compares the
       # exported API against the previous release and fails when the claimed
@@ -151,7 +151,7 @@ jobs:
           fetch-depth: 0
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.1'
       # Node + pnpm are needed by goreleaser's before-hooks, which build the
       # embedded Arena web UI (arena/web/frontend) so `promptarena serve` isn't
       # a blank page in released binaries.
@@ -308,7 +308,7 @@ jobs:
     steps:
       - uses: actions/setup-go@v7
         with:
-          go-version: '1.26.0'
+          go-version: '1.27.1'
           cache: false
 
       # The adapters' bump runs `go get github.com/AltairaLabs/promptarena/v2@VERSION`
