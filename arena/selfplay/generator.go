@@ -71,6 +71,7 @@ func extractRegionFromPersonaID(personaID string) string {
 // how it called functions to figure things out. Without this, role-swapping
 // later would put tool_calls on a user-role message — which OpenAI rejects with
 // "messages.[N].role 'tool' must be a response to a preceding 'tool_calls'".
+// System messages, the agent's system prompt, are dropped too.
 func sanitizeHistoryForText(history []types.Message) []types.Message {
 	if len(history) == 0 {
 		return history
@@ -81,6 +82,13 @@ func sanitizeHistoryForText(history []types.Message) []types.Message {
 		// Drop tool-result messages — they're agent/Realtime plumbing, not
 		// part of the conversation the persona needs to see.
 		if strings.EqualFold(msg.Role, "tool") {
+			continue
+		}
+		// Drop system messages: they carry the agent's system prompt, and the
+		// persona has its own. A provider that renders every history message
+		// (claude-code) otherwise showed the persona the agent's instructions,
+		// and the persona answered as the agent.
+		if strings.EqualFold(msg.Role, "system") {
 			continue
 		}
 		msg.Parts = sendableTextParts(msg.Parts)
