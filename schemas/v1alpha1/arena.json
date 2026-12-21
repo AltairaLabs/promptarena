@@ -4656,7 +4656,7 @@
             "$ref": "#/$defs/MessageTransform"
           },
           "type": "array",
-          "description": "Transforms rewrite the result's text in order, as a turn's transforms\nrewrite a message: {{message}} in a template stands for the result, and\nan exec program also receives the tool's name and arguments."
+          "description": "Transforms rewrite the result's text in order, as a turn's transforms\nrewrite a message: {{message}} in a template stands for the result, and\nan exec program also receives the tool's name and arguments. A template\nwithout {{message}} replaces the result outright."
         }
       },
       "additionalProperties": false,

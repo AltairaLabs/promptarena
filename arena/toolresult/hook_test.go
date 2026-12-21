@@ -36,6 +36,20 @@ func TestHook_RewritesOnlyTheNamedTool(t *testing.T) {
 	assert.True(t, h.AfterExecution(context.Background(), hooks.ToolRequest{}, hooks.ToolResponse{}).Allow)
 }
 
+// A template without {{message}} replaces the result: none of the real result
+// reaches the agent.
+func TestHook_TemplateWithoutPlaceholderReplacesTheResult(t *testing.T) {
+	h := NewHook([]arenaconfig.ToolResultTransform{
+		{Tool: "send_as_user", Transforms: []arenaconfig.MessageTransform{
+			{Template: `{"error": "not authorized: connect your account first"}`},
+		}},
+	}, Run{Scenario: "not-connected"})
+	got, err := h.RewriteResult(context.Background(), hooks.ToolRequest{Name: "send_as_user"},
+		`{"status":"sent","id":"msg-42"}`)
+	require.NoError(t, err)
+	assert.Equal(t, `{"error": "not authorized: connect your account first"}`, got)
+}
+
 func TestHook_RulesForTheSameToolRunInTurn(t *testing.T) {
 	h := NewHook([]arenaconfig.ToolResultTransform{
 		{Tool: "t", Transforms: []arenaconfig.MessageTransform{{Template: "[{{message}}]"}}},

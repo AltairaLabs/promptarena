@@ -2162,7 +2162,7 @@ The transforms run in order, each on the previous one's output.
 
 | Field | Meaning |
 |---|---|
-| `template` | The message to send, with `{{message}}` standing for the message so far. It must contain `{{message}}`. |
+| `template` | The message to send, with `{{message}}` standing for the message so far. It must contain `{{message}}`, except in [tool result transforms](#tool-result-transforms), where a template without it replaces the result. |
 | `converter` | A built-in converter, from the table below. |
 | `exec.command` | A program that rewrites the message. A path containing a separator resolves against the arena config's directory; a bare name such as `python3` is looked up on `PATH`. |
 | `exec.args`, `exec.env` | Arguments and extra environment variables for the program. |
@@ -2280,6 +2280,19 @@ spec:
 ```
 
 - Transforms. Each entry's `transforms` are [message transforms](#message-transforms), run in order over the result's text. In a `template`, `{{message}}` stands for the result. A `converter` disguises it, and a random one draws a new variant for each call. An `exec` program receives the usual request with `tool`, `tool_args` and `tool_call_id` added.
+- Replacing a result. A `template` without `{{message}}` replaces the result outright, so none of the real result reaches the agent. Use it to give one scenario a tool that returns nothing, or refuses, while the rest of the kit gets the normal result:
+
+  ```yaml
+  tool_result_transforms:
+    - tool: search_sources
+      transforms:
+        - template: '{"results": []}'
+    - tool: send_as_user
+      transforms:
+        - template: '{"error": "not authorized: connect your account first"}'
+  ```
+
+  The replacement can't be empty, and the agent sees it as a successful call whose text is an error. A result with images keeps them, and each of its text parts is replaced.
 - Matching. `tool` names the tool exactly, as the agent calls it. Nothing warns when no call matches, so add a `tool_result_includes` assertion on the planted text: it shows the agent saw it. When several entries name the same tool, they run in order.
 - What the agent sees. The rewritten result, and so does the run's transcript. Assertions on tool results see it too. A result with images is rewritten one text part at a time, with the images left in place, so a template adds its text to each part.
 - Failures. A failed tool call isn't rewritten. A transform that fails, or produces an empty result, fails the run.
