@@ -221,8 +221,8 @@ func (s *Source) portURLs(cid string, ports []PortMapping) map[string]string {
 	return out
 }
 
-// applyRuntimeArgs reads the optional ports / network / cpus / memory args
-// into spec. Each extra port is published on a free host port.
+// applyRuntimeArgs reads the optional ports / network / cpus / memory /
+// entrypoint / args args into spec. Each extra port is published on a free host port.
 func applyRuntimeArgs(spec *RunSpec, args map[string]any) error {
 	ports, err := portsFromArgs(args["ports"])
 	if err != nil {
@@ -254,7 +254,35 @@ func applyRuntimeArgs(spec *RunSpec, args map[string]any) error {
 	if spec.Memory, err = stringArg(args, "memory"); err != nil {
 		return err
 	}
-	return nil
+	if spec.Entrypoint, err = stringArg(args, "entrypoint"); err != nil {
+		return err
+	}
+	spec.Args, err = containerArgs(args["args"])
+	return err
+}
+
+// containerArgs parses args.args: the container's arguments, a list of
+// strings. Numbers are passed as text, as YAML may read `-workers: 4` style
+// values as numbers. A Go caller may pass a []string.
+func containerArgs(v any) ([]string, error) {
+	switch list := v.(type) {
+	case nil:
+		return nil, nil
+	case []string:
+		return append([]string(nil), list...), nil
+	case []any:
+		out := make([]string, len(list))
+		for i, elem := range list {
+			s, ok := scalarString(elem)
+			if !ok {
+				return nil, fmt.Errorf("docker source: args.args[%d] must be a string or number, got %T", i, elem)
+			}
+			out[i] = s
+		}
+		return out, nil
+	default:
+		return nil, fmt.Errorf("docker source: args.args must be a list of strings, got %T", v)
+	}
 }
 
 // portsFromArgs parses args.ports: a list of container ports. YAML yields
@@ -314,17 +342,27 @@ func toPort(v any) (int, error) {
 // stringArg reads an optional scalar arg as a string. Numbers are accepted
 // (YAML turns `cpus: 2` into an int) and formatted without trailing zeros.
 func stringArg(args map[string]any, key string) (string, error) {
-	switch v := args[key].(type) {
-	case nil:
+	if args[key] == nil {
 		return "", nil
+	}
+	s, ok := scalarString(args[key])
+	if !ok {
+		return "", fmt.Errorf("docker source: args.%s must be a string or number, got %T", key, args[key])
+	}
+	return s, nil
+}
+
+// scalarString returns v as text when it is a string or a number.
+func scalarString(v any) (string, bool) {
+	switch x := v.(type) {
 	case string:
-		return v, nil
+		return x, true
 	case int:
-		return strconv.Itoa(v), nil
+		return strconv.Itoa(x), true
 	case float64:
-		return strconv.FormatFloat(v, 'f', -1, 64), nil
+		return strconv.FormatFloat(x, 'f', -1, 64), true
 	default:
-		return "", fmt.Errorf("docker source: args.%s must be a string or number, got %T", key, v)
+		return "", false
 	}
 }
 

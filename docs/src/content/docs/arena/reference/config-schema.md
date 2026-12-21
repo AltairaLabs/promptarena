@@ -444,7 +444,7 @@ for the full guide.
 - `source_args` (object, optional): Source-specific arguments. Schema
   varies per source. The built-in `docker` source accepts `image`,
   `repo`, `branch`, `env`, `mounts`, `ports`, `network`, `cpus`,
-  `memory`. Templated against scenario
+  `memory`, `entrypoint`, `args`. Templated against scenario
   variables (`{{scenario.<key>}}`) before `Open()`.
 - `source_args.mounts` (list, optional): Kit files and folders to put in
   the container. Each entry has `source` and `target`, and optionally

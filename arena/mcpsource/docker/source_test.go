@@ -404,6 +404,40 @@ func TestSource_Open_PublishesExtraPortsAndReportsURLs(t *testing.T) {
 	}
 }
 
+// args.args are the container's arguments, after the image; args.entrypoint
+// replaces the image's entrypoint. Numbers in the list are passed as text.
+func TestSource_Open_PassesContainerArgsAndEntrypoint(t *testing.T) {
+	health := sseHealthServer(t)
+	cli := &fakeCLI{runID: "cid1"}
+	s := &Source{cli: cli, urlForContainer: func(_, _ string) string { return health.URL }}
+	_, closer, err := s.Open(context.Background(), map[string]any{
+		"image":      "example/sandbox:1.2.3",
+		"entrypoint": "/entry.sh",
+		"args":       []any{"-server=b", "-workers", 4},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = closer.Close() })
+
+	require.Len(t, cli.runCalls, 1)
+	assert.Equal(t, "/entry.sh", cli.runCalls[0].Entrypoint)
+	assert.Equal(t, []string{"-server=b", "-workers", "4"}, cli.runCalls[0].Args)
+}
+
+// A Go caller may set args.args as a []string.
+func TestSource_Open_AcceptsAStringSliceOfArgs(t *testing.T) {
+	health := sseHealthServer(t)
+	cli := &fakeCLI{runID: "cid1"}
+	s := &Source{cli: cli, urlForContainer: func(_, _ string) string { return health.URL }}
+	_, closer, err := s.Open(context.Background(), map[string]any{
+		"image": "x", "args": []string{"-server=b"},
+	})
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = closer.Close() })
+	require.Len(t, cli.runCalls, 1)
+	assert.Equal(t, []string{"-server=b"}, cli.runCalls[0].Args)
+	assert.Empty(t, cli.runCalls[0].Entrypoint)
+}
+
 func TestSource_Open_PortURLsUseHostPort(t *testing.T) {
 	s := &Source{}
 	urls := s.portURLs("cid", []PortMapping{{Host: 54321, Ctr: 3000}})
@@ -438,6 +472,9 @@ func TestSource_Open_RejectsInvalidRuntimeArgs(t *testing.T) {
 		"network not text":  {map[string]any{"network": []any{"a"}}, "args.network"},
 		"memory not scalar": {map[string]any{"memory": map[string]any{}}, "args.memory"},
 		"cpus not scalar":   {map[string]any{"cpus": true}, "args.cpus"},
+		"args not a list":   {map[string]any{"args": "-server=b"}, "args.args must be a list"},
+		"args element map":  {map[string]any{"args": []any{map[string]any{}}}, "args.args[0]"},
+		"entrypoint list":   {map[string]any{"entrypoint": []any{"a"}}, "args.entrypoint"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {
