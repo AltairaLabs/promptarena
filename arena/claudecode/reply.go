@@ -4,6 +4,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"regexp"
+	"sort"
 	"strings"
 	"sync/atomic"
 
@@ -94,7 +95,15 @@ var callSeq atomic.Int64
 // parseToolReply reads the tool envelope out of the model's reply. A reply
 // that is not the envelope is the model talking: it comes back as text with no
 // calls, as the API returns a text turn.
-func parseToolReply(result string) (string, []types.MessageToolCall) {
+//
+// The model sometimes slips into its native tool-call markup instead
+// (<invoke name="x"><parameter name="y">...</parameter></invoke>), most often
+// after a long tool result. Those calls are recovered, so the turn runs them
+// instead of ending as text the person was never meant to see.
+func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, []types.MessageToolCall) {
+	if text, calls := parseInvokes(result, descs); len(calls) > 0 {
+		return text, calls
+	}
 	var r toolReply
 	if !decodeJSONObject(result, &r) {
 		return strings.TrimSpace(result), nil
@@ -186,4 +195,97 @@ func (o *output) cost(model string) types.CostInfo {
 		Model:        model,
 		ProviderName: ProviderType,
 	}
+}
+
+var reInvoke = regexp.MustCompile(`(?s)<invoke name="([^"]+)">(.*?)</invoke>`)
+
+// parseInvokes reads tool calls the model wrote in its native markup: either
+// <invoke name="x">...</invoke>, or the tool's own name as the element
+// (<x><parameter name="y">...</parameter></x>). The text is what came before
+// the first call, without the <function_calls> wrapper. A parameter is decoded
+// as JSON unless the tool's schema says it is a string, so "500" stays a
+// string where one is wanted and a list stays a list.
+func parseInvokes(result string, descs []*providers.ToolDescriptor) (string, []types.MessageToolCall) {
+	blocks := invokeBlocks(result, descs)
+	if len(blocks) == 0 {
+		return "", nil
+	}
+	calls := make([]types.MessageToolCall, 0, len(blocks))
+	for _, b := range blocks {
+		props := stringProps(descs, b.name)
+		args := map[string]any{}
+		for _, f := range reInvokeParam.FindAllStringSubmatch(b.body, -1) {
+			raw := f[2]
+			var v any
+			if props[f[1]] || json.Unmarshal([]byte(strings.TrimSpace(raw)), &v) != nil {
+				v = raw
+			}
+			args[f[1]] = v
+		}
+		encoded, err := json.Marshal(args)
+		if err != nil {
+			continue
+		}
+		calls = append(calls, types.MessageToolCall{
+			ID: fmt.Sprintf("cli_%d", callSeq.Add(1)), Name: b.name, Args: encoded,
+		})
+	}
+	text := result[:blocks[0].start]
+	text = strings.ReplaceAll(text, "<function_calls>", "")
+	return strings.TrimSpace(text), calls
+}
+
+type invokeBlock struct {
+	name, body string
+	start      int
+}
+
+// invokeBlocks finds the calls in either markup, in the order written. A
+// tool-named element counts only when it carries parameters or is empty, so
+// prose that merely mentions a tag is left alone.
+func invokeBlocks(result string, descs []*providers.ToolDescriptor) []invokeBlock {
+	var out []invokeBlock
+	for _, m := range reInvoke.FindAllStringSubmatchIndex(result, -1) {
+		out = append(out, invokeBlock{name: result[m[2]:m[3]], body: result[m[4]:m[5]], start: m[0]})
+	}
+	if len(out) > 0 {
+		return out
+	}
+	for _, d := range descs {
+		if d == nil || d.Name == "" || !strings.Contains(result, "<"+d.Name+">") {
+			continue
+		}
+		re := regexp.MustCompile(`(?s)<` + regexp.QuoteMeta(d.Name) + `>(.*?)</` + regexp.QuoteMeta(d.Name) + `>`)
+		for _, m := range re.FindAllStringSubmatchIndex(result, -1) {
+			body := result[m[2]:m[3]]
+			if strings.TrimSpace(body) != "" && !strings.Contains(body, "<parameter name=") {
+				continue
+			}
+			out = append(out, invokeBlock{name: d.Name, body: body, start: m[0]})
+		}
+	}
+	sort.Slice(out, func(i, j int) bool { return out[i].start < out[j].start })
+	return out
+}
+
+// stringProps are the tool's arguments its schema types as strings.
+func stringProps(descs []*providers.ToolDescriptor, name string) map[string]bool {
+	out := map[string]bool{}
+	for _, d := range descs {
+		if d == nil || d.Name != name {
+			continue
+		}
+		var schema struct {
+			Properties map[string]struct {
+				Type any `json:"type"`
+			} `json:"properties"`
+		}
+		if json.Unmarshal(d.InputSchema, &schema) != nil {
+			return out
+		}
+		for k, p := range schema.Properties {
+			out[k] = p.Type == "string"
+		}
+	}
+	return out
 }

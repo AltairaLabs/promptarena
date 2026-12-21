@@ -449,3 +449,49 @@ func TestCalculateCost_HasNoPriceTable(t *testing.T) {
 	c := New("cc", "m", "", "claude", nil).CalculateCost(10, 5, 2)
 	assert.Equal(t, types.CostInfo{InputTokens: 10, OutputTokens: 5, CachedTokens: 2, Model: "m"}, c)
 }
+
+// Opus sometimes answers in its native tool-call markup instead of the
+// envelope; every call in it runs, and a string argument stays a string.
+func TestPredictWithTools_RecoversNativeToolCallMarkup(t *testing.T) {
+	reply := "I'll write its instructions now.\n\n\n<function_calls>\n<invoke name=\"get_weather\">\n" +
+		"<parameter name=\"city\">500</parameter>\n<parameter name=\"days\">3</parameter>\n</invoke>\n" +
+		"<invoke name=\"get_weather\">\n<parameter name=\"city\">Paris</parameter>\n</invoke>\n</function_calls>"
+	f := &fakeCLI{replies: []fakeReply{result(reply)}}
+	p := newTestProvider(f, "")
+	tool := &providers.ToolDescriptor{Name: "get_weather", Description: "Weather for a city.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"city":{"type":"string"},"days":{"type":"integer"}}}`)}
+	tools, err := p.BuildTooling([]*providers.ToolDescriptor{tool})
+	require.NoError(t, err)
+
+	resp, calls, err := p.PredictWithTools(context.Background(),
+		providers.PredictionRequest{Messages: []types.Message{userMsg("Weather?")}}, tools, "")
+	require.NoError(t, err)
+	assert.Equal(t, "I'll write its instructions now.", resp.Content)
+	assert.Equal(t, types.FinishReasonToolUse, resp.FinishReason)
+	require.Len(t, calls, 2)
+	assert.JSONEq(t, `{"city":"500","days":3}`, string(calls[0].Args))
+	assert.JSONEq(t, `{"city":"Paris"}`, string(calls[1].Args))
+}
+
+func TestPredictWithTools_RecoversToolNamedElements(t *testing.T) {
+	reply := "Let me look first.\n<read_file>\n<parameter name=\"path\">config.arena.yaml</parameter>\n</read_file>\n" +
+		"<list_files></list_files>\nA <read_file> mention in prose is not a call."
+	f := &fakeCLI{replies: []fakeReply{result(reply)}}
+	p := newTestProvider(f, "")
+	read := &providers.ToolDescriptor{Name: "read_file", Description: "Read a file.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{"path":{"type":"string"}}}`)}
+	list := &providers.ToolDescriptor{Name: "list_files", Description: "List files.",
+		InputSchema: json.RawMessage(`{"type":"object","properties":{}}`)}
+	tools, err := p.BuildTooling([]*providers.ToolDescriptor{read, list})
+	require.NoError(t, err)
+
+	resp, calls, err := p.PredictWithTools(context.Background(),
+		providers.PredictionRequest{Messages: []types.Message{userMsg("Go")}}, tools, "")
+	require.NoError(t, err)
+	assert.Equal(t, "Let me look first.", resp.Content)
+	require.Len(t, calls, 2)
+	assert.Equal(t, "read_file", calls[0].Name)
+	assert.JSONEq(t, `{"path":"config.arena.yaml"}`, string(calls[0].Args))
+	assert.Equal(t, "list_files", calls[1].Name)
+	assert.JSONEq(t, `{}`, string(calls[1].Args))
+}
