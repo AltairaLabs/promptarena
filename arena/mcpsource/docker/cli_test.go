@@ -83,3 +83,24 @@ func assertFlagValue(t *testing.T, args []string, flag, want string) {
 	}
 	t.Fatalf("flag %s not found in %v", flag, args)
 }
+
+// The entrypoint is a docker run flag, so it goes before the image; the
+// container's arguments go after it, in order.
+func TestBuildRunArgs_EntrypointAndArgs(t *testing.T) {
+	args := buildRunArgs(RunSpec{
+		Image:      "example/sandbox:1.2.3",
+		Entrypoint: "/usr/local/bin/server-b",
+		Args:       []string{"-server=b", "-addr=:8080", "-workspace=/workspace"},
+	})
+	assertFlagValue(t, args, "--entrypoint", "/usr/local/bin/server-b")
+	assert.Equal(t,
+		[]string{"--entrypoint", "/usr/local/bin/server-b", "example/sandbox:1.2.3",
+			"-server=b", "-addr=:8080", "-workspace=/workspace"},
+		args[len(args)-6:])
+}
+
+func TestBuildRunArgs_NoEntrypointOrArgsEndsWithTheImage(t *testing.T) {
+	args := buildRunArgs(RunSpec{Image: "x"})
+	assert.NotContains(t, args, "--entrypoint")
+	assert.Equal(t, "x", args[len(args)-1])
+}

@@ -20,6 +20,11 @@ type RunSpec struct {
 	Network    string // --network; empty means Docker's default
 	CPUs       string // --cpus; empty means unlimited
 	Memory     string // --memory; empty means unlimited
+	// Entrypoint replaces the image's entrypoint (--entrypoint); empty keeps it.
+	Entrypoint string
+	// Args are the container's arguments, after the image. They replace the
+	// image's CMD; empty keeps it.
+	Args []string
 }
 
 // PortMapping publishes container port Ctr on host port Host.
@@ -92,6 +97,10 @@ func buildRunArgs(spec RunSpec) []string {
 		}
 		args = append(args, "-v", v)
 	}
+	if spec.Entrypoint != "" {
+		args = append(args, "--entrypoint", spec.Entrypoint)
+	}
 	args = append(args, spec.Image)
+	args = append(args, spec.Args...)
 	return args
 }

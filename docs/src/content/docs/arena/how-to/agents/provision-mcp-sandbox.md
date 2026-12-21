@@ -126,6 +126,8 @@ PromptArena registers a `docker` source automatically. It drives the container w
 | `network` | string | Docker default | Passed to `--network`. `none` and `host` are rejected. |
 | `cpus` | string or number | unlimited | Passed to `--cpus`. |
 | `memory` | string | unlimited | Passed to `--memory` (for example `2g`). |
+| `entrypoint` | string | image's entrypoint | Passed to `--entrypoint`. |
+| `args` | list of strings | image's `CMD` | The container's arguments, placed after the image in `docker run`. Numbers are passed as text. |
 
 The source publishes the container's `8080` on a free local port, polls `http://localhost:<port>/sse` until it returns 2xx (20s budget), then returns that `/sse` URL as the server's endpoint. On close it stops and removes the container.
 
