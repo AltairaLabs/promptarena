@@ -55,12 +55,17 @@ next:
 	return env
 }
 
-// args are the CLI flags for one call. Claude Code's tools, settings, hooks,
-// MCP servers and session history are all off. --bare is not used: it skips
-// the keychain, which subscription sign-in needs.
-func (p *Provider) args(systemFile, schema string) []string {
+// args are the CLI flags for one call. Claude Code's tools, settings, hooks
+// and MCP servers are all off. Sessions are kept, so the next call of the
+// conversation can resume this one (sessionStore); resume names the session
+// this call continues. --bare is not used: it skips the keychain, which
+// subscription sign-in needs.
+func (p *Provider) args(systemFile, schema, resume string) []string {
 	args := []string{"-p", "--model", p.model, "--system-prompt-file", systemFile, "--tools", "",
-		"--output-format", "json", "--no-session-persistence", "--setting-sources", "", "--strict-mcp-config"}
+		"--output-format", "json", "--setting-sources", "", "--strict-mcp-config"}
+	if resume != "" {
+		args = append(args, "--resume", resume)
+	}
 	if p.effort != "" {
 		args = append(args, "--effort", p.effort)
 	}
@@ -75,7 +80,7 @@ var errNotSignedIn = errors.New("the Claude Code CLI is not signed in: run `clau
 
 // call runs one prediction through the CLI, retrying a failed process with
 // backoff.
-func (p *Provider) call(ctx context.Context, system, prompt, schema string) (*output, error) {
+func (p *Provider) call(ctx context.Context, system, prompt, schema, resume string) (*output, error) {
 	sys, err := os.CreateTemp("", "promptarena-claude-code-*.txt")
 	if err != nil {
 		return nil, fmt.Errorf("claude-code: system prompt file: %w", err)
@@ -88,7 +93,7 @@ func (p *Provider) call(ctx context.Context, system, prompt, schema string) (*ou
 	if werr != nil {
 		return nil, fmt.Errorf("claude-code: system prompt file: %w", werr)
 	}
-	args := p.args(sys.Name(), schema)
+	args := p.args(sys.Name(), schema, resume)
 
 	var lastErr error
 	for attempt := range p.attempts {
@@ -102,7 +107,7 @@ func (p *Provider) call(ctx context.Context, system, prompt, schema string) (*ou
 		stdout, stderr, runErr := p.run(ctx, p.bin, args, prompt)
 		out, err := parseOutput(stdout, stderr, runErr)
 		if err == nil {
-			dump(system, prompt, schema, stdout)
+			dump(system, prompt, schema, resume, stdout)
 			return out, nil
 		}
 		lastErr = err
@@ -156,7 +161,7 @@ var dumpMu sync.Mutex
 var dumpSeq int
 
 // dump writes one call's inputs and output under DumpDirEnv, when it is set.
-func dump(system, prompt, schema string, out []byte) {
+func dump(system, prompt, schema, resume string, out []byte) {
 	dir := os.Getenv(DumpDirEnv)
 	if dir == "" {
 		return
@@ -165,7 +170,8 @@ func dump(system, prompt, schema string, out []byte) {
 	dumpSeq++
 	n := dumpSeq
 	dumpMu.Unlock()
-	body := fmt.Sprintf("=== SYSTEM\n%s\n=== SCHEMA\n%s\n=== PROMPT\n%s\n=== OUTPUT\n%s\n", system, schema, prompt, out)
+	body := fmt.Sprintf("=== SYSTEM\n%s\n=== SCHEMA\n%s\n=== RESUME\n%s\n=== PROMPT\n%s\n=== OUTPUT\n%s\n",
+		system, schema, resume, prompt, out)
 	// dir is the user's own debug directory, from DumpDirEnv.
 	path := filepath.Join(dir, fmt.Sprintf("call-%04d.txt", n))
 	_ = os.WriteFile(path, []byte(body), dumpFileMode) //nolint:gosec // G703: dir is the user's
