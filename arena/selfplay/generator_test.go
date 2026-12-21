@@ -216,6 +216,32 @@ func TestSanitizeHistoryForText_PreservesOrderAndDropsEmpty(t *testing.T) {
 	}
 }
 
+// The agent's system prompt is not part of the conversation the persona sees:
+// the persona has its own. Left in, a provider that renders every history
+// message (claude-code) showed the persona the agent's instructions, and the
+// persona answered as the agent.
+func TestSanitizeHistoryForText_DropsTheAgentsSystemMessage(t *testing.T) {
+	history := []types.Message{
+		{Role: "system", Content: "You are the onboarding agent. Ask the user for their opening hours."},
+		{Role: "user", Content: "Hi, I'd like to set up my shop."},
+		{Role: "assistant", Content: "Great. What are your opening hours?"},
+		{Role: "System", Content: "a later system note"},
+	}
+
+	got := sanitizeHistoryForText(history)
+
+	want := []types.Message{history[1], history[2]}
+	if len(got) != len(want) {
+		t.Fatalf("expected %d messages, got %d: %#v", len(want), len(got), got)
+	}
+	for i := range want {
+		if got[i].Role != want[i].Role || got[i].Content != want[i].Content {
+			t.Fatalf("message %d: expected %s %q, got %s %q",
+				i, want[i].Role, want[i].Content, got[i].Role, got[i].Content)
+		}
+	}
+}
+
 func TestValidateUserResponse_CaseInsensitive(t *testing.T) {
 	cg := &ContentGenerator{}
 

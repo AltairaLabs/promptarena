@@ -1,6 +1,7 @@
 package selfplay
 
 import (
+	"strings"
 	"testing"
 )
 
@@ -65,5 +66,23 @@ func TestDetectAndStripCompletion(t *testing.T) {
 				t.Errorf("cleaned = %q, want %q", got, tt.wantText)
 			}
 		})
+	}
+}
+
+// The persona is the user. After the history role swap the agent under test
+// reaches it as "user", so an instruction that speaks of "the user" or of
+// answering "the user's question" tells the persona it is the one answering,
+// and the persona switched into the agent's role. The instruction speaks from
+// the persona's side and still names the marker.
+func TestCompletionInstruction_SpeaksFromThePersonasSide(t *testing.T) {
+	lower := strings.ToLower(CompletionInstruction)
+	for _, agentSide := range []string{"user", "answered"} {
+		if strings.Contains(lower, agentSide) {
+			t.Errorf("CompletionInstruction mentions %q, which casts the persona as the agent:\n%s",
+				agentSide, CompletionInstruction)
+		}
+	}
+	if !strings.Contains(CompletionInstruction, CompletionMarker) {
+		t.Errorf("CompletionInstruction must name the marker %q:\n%s", CompletionMarker, CompletionInstruction)
 	}
 }
