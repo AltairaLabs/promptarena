@@ -132,8 +132,6 @@ func TestValidateToolResultTransforms(t *testing.T) {
 		"tool_result_transforms[0].tool is required": {ToolResultTransforms: []ToolResultTransform{{Transforms: note}}},
 		"tool_result_transforms[0].transforms needs at least one transform": {
 			ToolResultTransforms: []ToolResultTransform{{Tool: "t"}}},
-		"tool_result_transforms[0].transforms[0].template must contain {{message}}": {
-			ToolResultTransforms: []ToolResultTransform{{Tool: "t", Transforms: []MessageTransform{{Template: "x"}}}}},
 		"tool_result_transforms[0].transforms[0]: set exactly one": {
 			ToolResultTransforms: []ToolResultTransform{{Tool: "t", Transforms: []MessageTransform{{}}}}},
 		"duplex scenarios run tools outside the turn pipeline": {Duplex: &DuplexConfig{},
@@ -141,6 +139,24 @@ func TestValidateToolResultTransforms(t *testing.T) {
 	} {
 		assert.ErrorContains(t, validateToolResultTransforms(&s), want)
 	}
+}
+
+// A tool result template need not contain {{message}}: without it, the
+// template replaces the result outright, so one scenario can make a tool
+// return nothing or a fixed error while the rest of the kit gets the normal
+// result. A user message template still needs it.
+func TestValidateToolResultTransforms_TemplateWithoutPlaceholderReplaces(t *testing.T) {
+	s := Scenario{ID: "s", ToolResultTransforms: []ToolResultTransform{
+		{Tool: "search_sources", Transforms: []MessageTransform{{Template: `{"results": []}`}}},
+		{Tool: "send_as_user", Transforms: []MessageTransform{{Template: "error: not authorized"}}},
+	}}
+	assert.NoError(t, validateToolResultTransforms(&s))
+
+	turn := Scenario{ID: "s", Turns: []TurnDefinition{
+		{Role: "user", Content: "hi", Transforms: []MessageTransform{{Template: "replaced"}}},
+	}}
+	assert.ErrorContains(t, validateTransforms(&turn, &turn.Turns[0], 0),
+		"turns[0].transforms[0].template must contain {{message}}")
 }
 
 func TestValidateToolResultTargets_RejectsClientTools(t *testing.T) {

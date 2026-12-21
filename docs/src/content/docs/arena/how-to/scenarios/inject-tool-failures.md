@@ -87,7 +87,7 @@ Make calls to a named tool fail during one turn, and check that the agent tells 
 - `mode: timeout` blocks the call at once, like `error`, with different default text and metadata. It does not wait.
 - `mode: slow` adds a fixed 2-second delay, then runs the tool normally.
 - Duplex turns ignore `chaos`.
-- `chaos` blocks or delays a call. To rewrite a real tool's result, use the scenario's [`tool_result_transforms`](/arena/reference/config-schema/#tool-result-transforms). To feed the agent a fixed result, use a mock tool's `mock_result` or `mock_template`.
+- `chaos` blocks or delays a call. To rewrite a real tool's result, use the scenario's [`tool_result_transforms`](/arena/reference/config-schema/#tool-result-transforms). To feed the agent a fixed result, use a mock tool's `mock_result` or `mock_template`, or, for one scenario only, a `tool_result_transforms` template without `{{message}}`, which replaces the result.
 
 ## Related pages
 

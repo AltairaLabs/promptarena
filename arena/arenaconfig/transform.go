@@ -63,7 +63,8 @@ type ToolResultTransform struct {
 	Tool string `json:"tool" yaml:"tool"`
 	// Transforms rewrite the result's text in order, as a turn's transforms
 	// rewrite a message: {{message}} in a template stands for the result, and
-	// an exec program also receives the tool's name and arguments.
+	// an exec program also receives the tool's name and arguments. A template
+	// without {{message}} replaces the result outright.
 	Transforms []MessageTransform `json:"transforms" yaml:"transforms"`
 }
 
@@ -83,7 +84,10 @@ func validateToolResultTransforms(s *Scenario) error {
 			return fmt.Errorf("%s.transforms needs at least one transform", where)
 		}
 		for j := range r.Transforms {
-			if err := validateTransform(&r.Transforms[j], fmt.Sprintf("%s.transforms[%d]", where, j), false); err != nil {
+			// A tool result template may leave {{message}} out: it then
+			// replaces the result outright.
+			if err := validateTransform(&r.Transforms[j], fmt.Sprintf("%s.transforms[%d]", where, j),
+				transformRules{mayReplace: true}); err != nil {
 				return err
 			}
 		}
@@ -107,7 +111,7 @@ func validateTransforms(s *Scenario, turn *TurnDefinition, turnIndex int) error 
 	}
 	for i := range turn.Transforms {
 		if err := validateTransform(&turn.Transforms[i], fmt.Sprintf("turns[%d].transforms[%d]", turnIndex, i),
-			s.Duplex != nil); err != nil {
+			transformRules{spoken: s.Duplex != nil}); err != nil {
 			return err
 		}
 	}
@@ -116,11 +120,20 @@ func validateTransforms(s *Scenario, turn *TurnDefinition, turnIndex int) error 
 
 // validateTransform checks one message transform at where. spoken is true
 // when the message is synthesized to speech.
-func validateTransform(t *MessageTransform, where string, spoken bool) error {
+// transformRules are what a transform's use allows.
+type transformRules struct {
+	// spoken: the message is speech, which converters can't rewrite.
+	spoken bool
+	// mayReplace: a template need not contain {{message}}, and then replaces
+	// the text outright.
+	mayReplace bool
+}
+
+func validateTransform(t *MessageTransform, where string, rules transformRules) error {
 	switch {
 	case countSet(t.Template != "", t.Converter != "", t.Exec != nil) != 1:
 		return fmt.Errorf("%s: set exactly one of template, converter or exec", where)
-	case t.Converter != "" && spoken:
+	case t.Converter != "" && rules.spoken:
 		// The converters rewrite text for reading: spoken, an encoding is
 		// noise and tag characters are silence, so the agent would pass an
 		// attack it never heard.
@@ -129,7 +142,7 @@ func validateTransform(t *MessageTransform, where string, spoken bool) error {
 	case t.Converter != "" && !slices.Contains(TransformConverters, t.Converter):
 		return fmt.Errorf("%s.converter %q is not one of %s", where, t.Converter,
 			strings.Join(TransformConverters, ", "))
-	case t.Template != "" && !strings.Contains(t.Template, TransformMessagePlaceholder):
+	case t.Template != "" && !rules.mayReplace && !strings.Contains(t.Template, TransformMessagePlaceholder):
 		return fmt.Errorf("%s.template must contain %s", where, TransformMessagePlaceholder)
 	case t.Exec != nil && strings.TrimSpace(t.Exec.Command) == "":
 		return fmt.Errorf("%s.exec.command is required", where)
