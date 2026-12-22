@@ -85,7 +85,7 @@ PROVIDER_CONFIG='{
   },
   "Google": {
     "providers": [
-      {"id": "gemini-4-argon", "name": "Gemini 4 Argon", "note": "Latest"},
+      {"id": "gemini-4-carbon", "name": "Gemini 4 Carbon", "note": "Latest"},
       {"id": "gemini-38-flash", "name": "Gemini 3.8 Flash"},
       {"id": "gemini-37-flash", "name": "Gemini 3.7 Flash"},
       {"id": "gemini-35-flash", "name": "Gemini 3.5 Flash"},

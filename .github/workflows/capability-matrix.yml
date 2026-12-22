@@ -130,6 +130,13 @@ jobs:
           fi
           set -e
 
+      # Warns only: a model that is gone shows up as a failure above, and this
+      # gives notice before that, for the examples and init templates too.
+      - name: Check for retiring models
+        if: always()
+        continue-on-error: true
+        run: python3 scripts/check-model-retirements.py --summary "$GITHUB_STEP_SUMMARY"
+
       # Totals come from out/junit.xml, not from grepping run.log. The inherited
       # version counted "level=ERROR ... Turn execution failed" lines and parsed
       # a "Generated <n>" line for the total — but `run` no longer emits that

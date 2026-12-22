@@ -22,9 +22,9 @@ metadata:
   name: openai
 
 spec:
-  id: openai-gpt4o-mini
+  id: openai-gpt-6-luna
   type: openai
-  model: gpt-4o-mini
+  model: gpt-6-luna
 {{else if eq .provider "claude"}}# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/provider.json
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
@@ -32,9 +32,9 @@ metadata:
   name: claude
 
 spec:
-  id: claude-3-5-haiku
+  id: claude-haiku-5-5
   type: claude
-  model: claude-3-5-haiku-20241022
+  model: claude-haiku-5-5
 {{else if eq .provider "gemini"}}# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/provider.json
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
@@ -42,7 +42,7 @@ metadata:
   name: gemini
 
 spec:
-  id: gemini-2-0-flash
+  id: gemini-3-8-flash
   type: gemini
-  model: gemini-2.0-flash-exp
+  model: gemini-3.8-flash
 {{end}}

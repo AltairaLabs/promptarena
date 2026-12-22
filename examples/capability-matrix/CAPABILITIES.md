@@ -35,9 +35,8 @@ because the provider does not declare the capability.
 | gpt-5.4-nano | ✅ | ✅ | — | — | — | ✅ | ✅ | Vision not declared |
 | gpt-5.2 | ✅ | ✅ | ✅ | — | — | ✅ | ✅ |  |
 | gpt-5.2-pro | ✅ | ✅ | ✅ | — | — | ✅ | ✅ | Responses API only |
-| o3 | ✅ | ✅ | — | — | — | ✅ | ✅ | Reasoning model; no temperature or top_p |
 
-Retired by OpenAI and removed: o1, o1-pro, o3-mini, o4-mini, gpt-4.1-nano,
+Retired by OpenAI and removed: o3, o1, o1-pro, o3-mini, o4-mini, gpt-4.1-nano,
 gpt-4o and gpt-4o-mini. Superseded and removed: gpt-4.1, gpt-4.1-mini, gpt-5,
 gpt-5-mini, gpt-5-nano, gpt-5-pro and gpt-5.1.
 
@@ -65,16 +64,17 @@ Superseded and removed: Opus 4.5, 4.6 and 4.7, Sonnet 4.5 and Haiku 4.5.
 
 | Model ID | Text | Stream | Vision | Audio | Video | Tools | JSON | Notes |
 |----------|------|--------|--------|-------|-------|-------|------|-------|
-| gemini-4-argon | ✅ | ✅ | ✅ | ✅ | ✅ | ⏱ | ✅ | Latest. Tools hit the pipeline idle timeout on 2026-11-10 |
+| gemini-4-carbon | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | Latest. Replaced gemini-4-argon, which Google retired on 2026-12-15 |
 | gemini-3.8-flash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | gemini-3.7-flash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 | gemini-3.5-flash | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 | gemini-3.5-flash-lite | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
-| gemini-3.1-pro-preview | ⏱ | ✅ | ✅ | ✅ | ✅ | ✅ | ⏱ | Text and JSON hit the pipeline idle timeout on 2026-11-10 |
+| gemini-3.1-pro-preview | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | |
 | gemini-3.1-flash-lite | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ | ✅ |  |
 
 Gemini 2.5 (pro, flash, flash-lite) was deprecated on 2026-10-16 and removed.
-Results are from the Gemini run on 2026-11-10.
+Results are from the Gemini run on 2026-11-10, and for gemini-4-carbon and
+gemini-3.1-pro-preview on 2026-12-22.
 
 **Audio formats supported:** wav, mp3, aiff, aac, ogg, flac (up to 9.5 hours, 20MB inline)
 
@@ -114,4 +114,4 @@ Results are from the Gemini run on 2026-11-10.
 
 ## Last Updated
 
-2026-11-10
+2026-12-22
