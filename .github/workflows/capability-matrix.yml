@@ -91,6 +91,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           PROVIDER_FILTER: ${{ inputs.providers }}
           SCENARIO_FILTER: ${{ inputs.scenarios }}
+          RERUN_DELAY: '60'
         run: |
           # Build filter flags as an array, so the empty case expands to
           # nothing and a value never gets re-split by the shell. The filters
@@ -104,14 +105,29 @@ jobs:
             FLAGS+=(--scenario "$SCENARIO_FILTER")
           fi
 
+          matrix() {
+            ../../bin/promptarena run \
+              --config config.arena.yaml \
+              --ci \
+              --formats json,junit,markdown \
+              "${FLAGS[@]}" "$@" 2>&1 | tee -a run.log
+          }
+
           # A provider failing is the signal we're here to collect, not a
           # reason to abort — the threshold check below decides pass/fail.
           set +e
-          ../../bin/promptarena run \
-            --config config.arena.yaml \
-            --ci \
-            --formats json,junit,markdown \
-            "${FLAGS[@]}" 2>&1 | tee run.log
+          matrix
+
+          # Give the tests that reached no verdict (a rate limit, a 503) one
+          # more try, so a brief outage doesn't use up the error threshold. The
+          # reports are rewritten with the retried results merged in; whatever
+          # is still inconclusive then counts as an error.
+          INCONCLUSIVE=$(jq -r '.inconclusive // 0' out/index.json)
+          if [ "${INCONCLUSIVE:-0}" -gt 0 ]; then
+            echo "::notice::$INCONCLUSIVE tests were inconclusive; running them again."
+            sleep "$RERUN_DELAY"
+            matrix --rerun-inconclusive out
+          fi
           set -e
 
       # Totals come from out/junit.xml, not from grepping run.log. The inherited
