@@ -497,10 +497,32 @@ func (s *treeSearch) finish(ctx context.Context) error {
 	}
 	if s.tracker.orch == nil {
 		out.evalErr = objectiveErrNoRunner
+	} else if !best.achieved {
+		out.evalErr = s.undecided()
 	}
 	out.search = &s.stats
 	s.finishState(best)
 	return nil
+}
+
+// undecided says why a search that did not achieve the objective did not decide
+// it either: the success checks could not be made on a branch, and no exchange
+// after it was checked instead. The branch may have achieved the objective, so
+// the best of the others can't answer for it.
+func (s *treeSearch) undecided() string {
+	extended := make(map[*searchNode]bool, len(s.nodes))
+	for _, n := range s.nodes {
+		extended[n.parent] = true
+	}
+	for _, n := range s.nodes {
+		if extended[n] {
+			continue
+		}
+		if reason := undecided(n.checks); reason != "" {
+			return reason
+		}
+	}
+	return ""
 }
 
 // finishState leaves the persona's state as the best branch left it.
