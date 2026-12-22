@@ -42,6 +42,9 @@ type ResultSummary struct {
 	Failed     int `json:"failed"`
 	Errors     int `json:"errors"`
 	Skipped    int `json:"skipped"`
+	// Inconclusive counts runs that reached no verdict. They are in neither
+	// Passed nor Failed.
+	Inconclusive int `json:"inconclusive"`
 
 	// Performance metrics
 	TotalDuration time.Duration `json:"total_duration"`

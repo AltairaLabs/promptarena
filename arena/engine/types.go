@@ -67,8 +67,12 @@ type RunResult struct {
 	EndTime    time.Time               `json:"EndTime"`
 	Duration   time.Duration           `json:"Duration"`
 	Error      string                  `json:"Error"`
-	Skipped    bool                    `json:"Skipped,omitempty"`
-	SkipReason string                  `json:"SkipReason,omitempty"`
+	// Inconclusive reports that the run did not pass but reached no verdict:
+	// an error, a timeout or a check that could not be made stopped it, and
+	// nothing it evaluated failed.
+	Inconclusive bool   `json:"inconclusive,omitempty"`
+	Skipped      bool   `json:"Skipped,omitempty"`
+	SkipReason   string `json:"SkipReason,omitempty"`
 	// StopReason names why a run stopped at a runtime limit
 	// (StopReasonBudgetExhausted); empty for any other ending.
 	StopReason string `json:"StopReason,omitempty"`
@@ -133,6 +137,14 @@ type TrialResults struct {
 	// ErroredTrials is the number of trials that ended in an error. Each one
 	// counts as a failure of the assertions it has no result for.
 	ErroredTrials int `json:"errored_trials,omitempty"`
+	// Inconclusive reports that the group did not pass, but only because
+	// trials reached no verdict: the verdicts the others reached meet every
+	// pass_threshold.
+	Inconclusive bool `json:"inconclusive,omitempty"`
+	// InconclusiveTrials is the number of trials that reached no verdict: an
+	// error or timeout cut them short, or a check such as a judge call could
+	// not be made, and nothing they evaluated failed.
+	InconclusiveTrials int `json:"inconclusive_trials,omitempty"`
 	// TotalCost is the summed cost of every trial, in USD.
 	TotalCost float64 `json:"total_cost,omitempty"`
 	// Objectives summarizes each self-play turn objective across trials.

@@ -132,16 +132,7 @@ func processResults(results []engine.RunResult, params *RunParameters, configFil
 
 	// Handle CI mode errors and failures
 	if params.CIMode {
-		failedAssertions := countFailedAssertions(results)
-		if errorCount > 0 && failedAssertions > 0 {
-			return fmt.Errorf("execution failed: %d runs had errors, %d assertions failed", errorCount, failedAssertions)
-		}
-		if errorCount > 0 {
-			return fmt.Errorf("execution failed: %d runs had errors", errorCount)
-		}
-		if failedAssertions > 0 {
-			return fmt.Errorf("test failures: %d assertions failed", failedAssertions)
-		}
+		return ciFailure(results)
 	}
 
 	return nil
@@ -160,6 +151,10 @@ func runSimulations(cmd *cobra.Command, configPath string) error {
 	// Extract run parameters from flags
 	runParams, err := extractRunParameters(cmd, cfg)
 	if err != nil {
+		return err
+	}
+
+	if runParams.rerun, err = loadRerun(runParams.RerunInconclusive); err != nil {
 		return err
 	}
 
@@ -189,6 +184,7 @@ func runSimulations(cmd *cobra.Command, configPath string) error {
 	if results == nil && execErr != nil {
 		return execErr
 	}
+	results = runParams.rerun.merge(results)
 
 	// Process and save results (reports are always generated)
 	if reportErr := processResults(results, runParams, configFile); reportErr != nil {
@@ -207,6 +203,10 @@ func executeRuns(cfg *arenaconfig.Config, params *RunParameters) ([]engine.RunRe
 		return nil, err
 	}
 
+	if plan = params.rerun.narrow(plan); len(plan.Combinations) == 0 && params.rerun != nil {
+		log.Printf("Nothing to re-run in %s", params.RerunInconclusive)
+		return nil, nil
+	}
 	params.TotalRuns = len(plan.Combinations)
 
 	// Determine execution mode and run.

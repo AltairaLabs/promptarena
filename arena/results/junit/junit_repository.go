@@ -232,6 +232,20 @@ func (r *JUnitResultRepository) addErrorOrFailure(testCase *JUnitTestCase, resul
 		return
 	}
 
+	if result.Inconclusive {
+		// No verdict: an error, never a failure of the agent's.
+		message := result.Error
+		if message == "" {
+			message = "Inconclusive: a check could not be made"
+		}
+		testCase.Error = &JUnitError{
+			Message: message,
+			Type:    "Inconclusive",
+			Content: r.buildErrorDetails(result),
+		}
+		return
+	}
+
 	if result.Error != "" {
 		// Execution error
 		testCase.Error = &JUnitError{

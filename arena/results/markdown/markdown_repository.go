@@ -173,6 +173,9 @@ func (r *MarkdownResultRepository) generateMarkdownReport(runResults []engine.Ru
 	if r.config.ShowFailedTests && summary.Failed > 0 {
 		r.writeFailedTestsSection(&content, runResults)
 	}
+	if r.config.ShowFailedTests && summary.Inconclusive > 0 {
+		r.writeInconclusiveTestsSection(&content, runResults)
+	}
 
 	// Cost breakdown (if configured and have costs)
 	if r.config.ShowCostSummary && summary.TotalCost > 0 {
@@ -199,13 +202,15 @@ func (r *MarkdownResultRepository) SaveResult(result *engine.RunResult) error {
 
 // testSummary holds summary statistics for the markdown report
 type testSummary struct {
-	Total       int
-	Passed      int
-	Failed      int
-	Skipped     int
-	TotalCost   float64
-	TotalTokens int
-	Duration    time.Duration
+	Total   int
+	Passed  int
+	Failed  int
+	Skipped int
+	// Inconclusive counts runs that reached no verdict.
+	Inconclusive int
+	TotalCost    float64
+	TotalTokens  int
+	Duration     time.Duration
 	// Media statistics (from message content)
 	TotalImages      int
 	TotalAudio       int
@@ -234,6 +239,8 @@ func (r *MarkdownResultRepository) calculateSummary(runResults []engine.RunResul
 		switch {
 		case result.Skipped:
 			summary.Skipped++
+		case result.Inconclusive:
+			summary.Inconclusive++
 		case r.runFailed(&result):
 			summary.Failed++
 		default:
@@ -340,7 +347,7 @@ func (r *MarkdownResultRepository) calculateMediaSize(media *types.MediaContent)
 // JUnit use, so a guardrail violation covered by passing assertions (a test
 // that expects the guardrail to fire) is a pass here too.
 func (r *MarkdownResultRepository) runFailed(result *engine.RunResult) bool {
-	return !result.Skipped && !results.RunPassed(result)
+	return !result.Skipped && !result.Inconclusive && !results.RunPassed(result)
 }
 
 // writeOverviewSection writes the summary overview section
@@ -351,6 +358,9 @@ func (r *MarkdownResultRepository) writeOverviewSection(content *strings.Builder
 	content.WriteString(fmt.Sprintf("| Tests Run | %d |\n", summary.Total))
 	content.WriteString(fmt.Sprintf("| Passed | %d ✅ |\n", summary.Passed))
 	content.WriteString(fmt.Sprintf("| Failed | %d ❌ |\n", summary.Failed))
+	if summary.Inconclusive > 0 {
+		fmt.Fprintf(content, "| Inconclusive | %d ⚠️ |\n", summary.Inconclusive)
+	}
 	if summary.Skipped > 0 {
 		fmt.Fprintf(content, "| Skipped | %d ⏭️ |\n", summary.Skipped)
 	}
@@ -555,6 +565,8 @@ func (r *MarkdownResultRepository) writeResultRow(content *strings.Builder, resu
 	switch {
 	case result.Skipped:
 		status = "⏭️ Skipped"
+	case result.Inconclusive:
+		status = "⚠️ Inconclusive"
 	case r.runFailed(result):
 		status = "❌ Fail"
 	}
@@ -638,14 +650,30 @@ func (r *MarkdownResultRepository) writeFailedTestsSection(content *strings.Buil
 
 	for _, result := range runResults {
 		if r.runFailed(&result) {
-			r.writeFailedTestDetail(content, &result)
+			r.writeFailedTestDetail(content, "❌", &result)
 		}
 	}
 }
 
-// writeFailedTestDetail writes details for a single failed test
-func (r *MarkdownResultRepository) writeFailedTestDetail(content *strings.Builder, result *engine.RunResult) {
-	fmt.Fprintf(content, "### ❌ %s → %s (%s)\n\n", scenarioName(result), result.ProviderID, result.Region)
+// writeInconclusiveTestsSection details the runs that reached no verdict.
+func (r *MarkdownResultRepository) writeInconclusiveTestsSection(
+	content *strings.Builder, runResults []engine.RunResult,
+) {
+	content.WriteString("## ⚠️ Inconclusive Tests\n\n")
+	content.WriteString("These runs reached no verdict: an error, a timeout or a check that could not be made " +
+		"stopped them, and nothing they evaluated failed.\n\n")
+	for i := range runResults {
+		if runResults[i].Inconclusive {
+			r.writeFailedTestDetail(content, "⚠️", &runResults[i])
+		}
+	}
+}
+
+// writeFailedTestDetail writes details for a single test that did not pass
+func (r *MarkdownResultRepository) writeFailedTestDetail(
+	content *strings.Builder, icon string, result *engine.RunResult,
+) {
+	fmt.Fprintf(content, "### %s %s → %s (%s)\n\n", icon, scenarioName(result), result.ProviderID, result.Region)
 
 	// Basic info
 	content.WriteString(fmt.Sprintf("- **Duration**: %s\n", result.Duration.String()))

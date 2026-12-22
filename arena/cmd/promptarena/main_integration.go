@@ -121,13 +121,17 @@ func normalizeHelpArgs(args []string) []string {
 	return out
 }
 
+// exitProcess is os.Exit, held in a variable as runHub is, so a test can see
+// the code Execute ends with.
+var exitProcess = os.Exit
+
 func Execute() {
 	setupVersion()
 	rootCmd.SetArgs(normalizeHelpArgs(os.Args[1:]))
 	err := rootCmd.Execute()
 	if err != nil {
 		// Error already printed by cobra
-		os.Exit(1)
+		exitProcess(exitCodeFor(err))
 	}
 }
 

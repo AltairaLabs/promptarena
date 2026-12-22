@@ -72,8 +72,10 @@ type RunMetadata struct {
 	EndTime    time.Time              `json:"end_time"`
 	Duration   time.Duration          `json:"duration"`
 	Error      string                 `json:"error,omitempty"`
-	Skipped    bool                   `json:"skipped,omitempty"`
-	SkipReason string                 `json:"skip_reason,omitempty"`
+	// Inconclusive is set when the run did not pass but reached no verdict.
+	Inconclusive bool   `json:"inconclusive,omitempty"`
+	Skipped      bool   `json:"skipped,omitempty"`
+	SkipReason   string `json:"skip_reason,omitempty"`
 	// StopReason classifies why a failed run stopped when it hit a runtime
 	// limit ("budget_exhausted"); empty otherwise.
 	StopReason string `json:"stop_reason,omitempty"`
@@ -922,6 +924,7 @@ func (s *ArenaStateStore) deepCloneRunMetadata(m *RunMetadata) *RunMetadata {
 		EndTime:       m.EndTime,
 		Duration:      m.Duration,
 		Error:         m.Error,
+		Inconclusive:  m.Inconclusive,
 		Skipped:       m.Skipped,
 		SkipReason:    m.SkipReason,
 		StopReason:    m.StopReason,
@@ -1100,27 +1103,29 @@ type MediaOutput struct {
 // RunResult represents the full result structure for JSON compatibility
 // This type mirrors engine.RunResult to avoid circular dependencies
 type RunResult struct {
-	RunID        string                  `json:"RunID"`
-	PromptPack   string                  `json:"PromptPack"`
-	Region       string                  `json:"Region"`
-	ScenarioID   string                  `json:"ScenarioID"`
-	ProviderID   string                  `json:"ProviderID"`
-	Labels       map[string]string       `json:"Labels,omitempty"`
-	Params       map[string]interface{}  `json:"Params"`
-	Messages     []types.Message         `json:"Messages"`
-	Commit       map[string]interface{}  `json:"Commit"`
-	Cost         types.CostInfo          `json:"Cost"`
-	ToolStats    *types.ToolStats        `json:"ToolStats"`
-	Violations   []types.ValidationError `json:"Violations"`
-	StartTime    time.Time               `json:"StartTime"`
-	EndTime      time.Time               `json:"EndTime"`
-	Duration     time.Duration           `json:"Duration"`
-	Error        string                  `json:"Error"`
-	Skipped      bool                    `json:"Skipped,omitempty"`
-	SkipReason   string                  `json:"SkipReason,omitempty"`
-	SelfPlay     bool                    `json:"SelfPlay"`
-	PersonaID    string                  `json:"PersonaID"`
-	MediaOutputs []MediaOutput           `json:"MediaOutputs"` // Media produced during the run
+	RunID      string                  `json:"RunID"`
+	PromptPack string                  `json:"PromptPack"`
+	Region     string                  `json:"Region"`
+	ScenarioID string                  `json:"ScenarioID"`
+	ProviderID string                  `json:"ProviderID"`
+	Labels     map[string]string       `json:"Labels,omitempty"`
+	Params     map[string]interface{}  `json:"Params"`
+	Messages   []types.Message         `json:"Messages"`
+	Commit     map[string]interface{}  `json:"Commit"`
+	Cost       types.CostInfo          `json:"Cost"`
+	ToolStats  *types.ToolStats        `json:"ToolStats"`
+	Violations []types.ValidationError `json:"Violations"`
+	StartTime  time.Time               `json:"StartTime"`
+	EndTime    time.Time               `json:"EndTime"`
+	Duration   time.Duration           `json:"Duration"`
+	Error      string                  `json:"Error"`
+	// Inconclusive mirrors engine.RunResult.Inconclusive.
+	Inconclusive bool          `json:"inconclusive,omitempty"`
+	Skipped      bool          `json:"Skipped,omitempty"`
+	SkipReason   string        `json:"SkipReason,omitempty"`
+	SelfPlay     bool          `json:"SelfPlay"`
+	PersonaID    string        `json:"PersonaID"`
+	MediaOutputs []MediaOutput `json:"MediaOutputs"` // Media produced during the run
 
 	UserFeedback  *Feedback   `json:"UserFeedback"`
 	SessionTags   []string    `json:"SessionTags"`
