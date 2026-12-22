@@ -92,7 +92,7 @@ spec:
     # ==========================================================================
 
     # Gemini 4 / 3.x
-    - file: providers/gemini-4-argon.provider.yaml
+    - file: providers/gemini-4-carbon.provider.yaml
       group: text,streaming,vision,tools,json,audio,video
     - file: providers/gemini-38-flash.provider.yaml
       group: text,streaming,vision,tools,json,audio,video
