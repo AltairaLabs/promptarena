@@ -42,6 +42,7 @@ var fixedColumns = []fixedColumn{
 	{"region", func(r *engine.RunResult) string { return r.Region }},
 	{"passed", func(r *engine.RunResult) string { return strconv.FormatBool(!r.Skipped && results.RunPassed(r)) }},
 	{"skipped", func(r *engine.RunResult) string { return strconv.FormatBool(r.Skipped) }},
+	{"inconclusive", func(r *engine.RunResult) string { return strconv.FormatBool(r.Inconclusive) }},
 	{"stop_reason", func(r *engine.RunResult) string { return r.StopReason }},
 	{"stop_limit", func(r *engine.RunResult) string { return r.StopLimit }},
 	{"error", func(r *engine.RunResult) string { return r.Error }},

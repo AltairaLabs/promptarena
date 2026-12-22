@@ -55,8 +55,9 @@ executors, Jenkins agents, Docker builds, cron jobs. Without `--ci`,
 simple output otherwise.
 
 The gate itself is the **exit code**: with `--ci`, `promptarena run` exits `0`
-when every scenario's assertions pass, and non-zero when any assertion fails or a
-run errors. Without `--ci` it exits `0` whatever the results, so always pass
+when every scenario's assertions pass, `1` when any run fails, and `3` when none
+failed but some reached no verdict (see [Re-run inconclusive
+scenarios](#re-run-inconclusive-scenarios)). Without `--ci` it exits `0` whatever the results, so always pass
 `--ci` in a pipeline. `--simple` also disables the TUI, but it prints a styled
 summary and keeps the `0` exit status.
 
@@ -66,6 +67,23 @@ Pair `--ci` with mock providers for fast, deterministic, no-API-cost runs (see
 ```bash
 promptarena run --ci --mock-provider --mock-config mock-responses.yaml
 ```
+
+### Re-run inconclusive scenarios
+
+A provider outage, a judge timeout or a run timeout can stop a run before it
+reaches a verdict. Arena reports that run as
+[inconclusive](/arena/reference/output-formats/#inconclusive-runs) and, when
+nothing else failed, exits `3`. The build still fails, and the exit code tells an
+outage from an agent failure. To run those scenarios again:
+
+```bash
+promptarena run --ci --formats json,junit --out out --rerun-inconclusive out
+```
+
+`--rerun-inconclusive` reads the `json` results in the directory it names, so the
+first run needs the `json` format. It runs each inconclusive scenario again with
+all its trials. The new reports hold the earlier results with the re-run ones
+replaced, and the exit code covers them all.
 
 ## Report formats
 
@@ -142,7 +160,7 @@ JUnit and CSV fail when any assertion falls below its threshold.
 | LLM-judged quality | `type: assertion` wrapping `llm_judge`, `min_score` + `pass_threshold` | Tolerate noise; pair with `trials` |
 
 If you need to key a downstream step on the numbers rather than the exit code,
-read `index.json` from the out directory (`total_runs`, `successful`, `errors`),
+read `index.json` from the out directory (`total_runs`, `successful`, `errors`, `inconclusive`),
 or use the GitHub Action's outputs (`passed`, `failed`, `errors`, `total`,
 `success`). `failed` and `errors` both count every run that did not pass (the
 `errors` field of `index.json`); skipped runs are in `total` but in neither

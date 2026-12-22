@@ -62,6 +62,7 @@ func (b *SummaryBuilder) BuildSummary(results []engine.RunResult) *ResultSummary
 		Failed:           failed,
 		Errors:           0, // Arena doesn't distinguish between failures and errors currently
 		Skipped:          skipped,
+		Inconclusive:     CountInconclusive(results),
 		TotalDuration:    totalDuration,
 		AverageCost:      averageCost,
 		TotalCost:        totalCost,
@@ -107,17 +108,18 @@ func RunPassed(result *engine.RunResult) bool {
 }
 
 // CountResultsByStatus counts passed and failed results using the shared
-// RunPassed predicate. Skipped runs are neither passed nor failed — counting
-// them as passed is the false-green that hides aborted runs, so they are
-// surfaced separately (see CountSkipped).
+// RunPassed predicate. Skipped and inconclusive runs are neither passed nor
+// failed — counting them as passed is the false-green that hides aborted runs,
+// so they are surfaced separately (see CountSkipped and CountInconclusive).
 func CountResultsByStatus(results []engine.RunResult) (passed, failed int) {
 	for i := range results {
 		if results[i].Skipped {
 			continue
 		}
-		if RunPassed(&results[i]) {
+		switch {
+		case RunPassed(&results[i]):
 			passed++
-		} else {
+		case !results[i].Inconclusive:
 			failed++
 		}
 	}
@@ -135,6 +137,17 @@ func CountSkipped(results []engine.RunResult) int {
 		}
 	}
 	return skipped
+}
+
+// CountInconclusive counts the runs that did not pass but reached no verdict
+// (engine.RunResult.Inconclusive).
+func CountInconclusive(results []engine.RunResult) int {
+	return sumResults(results, func(r *engine.RunResult) int {
+		if r.Inconclusive {
+			return 1
+		}
+		return 0
+	})
 }
 
 // AllAssertionsPassed checks if all assertions in the result passed.

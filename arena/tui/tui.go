@@ -798,7 +798,7 @@ func (m *Model) buildSummaryFromStateStore(outputDir string) *Summary {
 // assertion totals — to the TUI's buildSummaryFromStateStore, which mirrors
 // this loop for its in-model activeRuns.
 func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []string, outputDir string) *Summary {
-	success, failed := 0, 0
+	success, failed, inconclusive := 0, 0, 0
 	var totalCost float64
 	var totalTokens, cacheRead, cacheWrite int64
 	var totalDuration time.Duration
@@ -833,9 +833,13 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 		// failures already surface as res.Error, so only the conversation-level
 		// signal needs adding here.
 		assertionsFailed := res.ConversationAssertions.Total > 0 && !res.ConversationAssertions.Passed
+		if res.Inconclusive {
+			inconclusive++
+		} else if res.Error != "" || assertionsFailed {
+			failed++
+		}
 		switch {
 		case res.Error != "":
-			failed++
 			errors = append(errors, ErrorInfo{
 				RunID:    res.RunID,
 				Scenario: statestore.ScenarioDisplayName(res.ScenarioID, res.Labels),
@@ -844,7 +848,6 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 				Error:    res.Error,
 			})
 		case assertionsFailed:
-			failed++
 			errors = append(errors, ErrorInfo{
 				RunID:    res.RunID,
 				Scenario: statestore.ScenarioDisplayName(res.ScenarioID, res.Labels),
@@ -868,14 +871,15 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 		regions = append(regions, region)
 	}
 	avgDuration := time.Duration(0)
-	if success+failed > 0 {
-		avgDuration = totalDuration / time.Duration(success+failed)
+	if finished := success + failed + inconclusive; finished > 0 {
+		avgDuration = totalDuration / time.Duration(finished)
 	}
 
 	return &Summary{
 		TotalRuns:        len(runIDs),
 		SuccessCount:     success,
 		FailedCount:      failed,
+		Inconclusive:     inconclusive,
 		TotalCost:        totalCost,
 		TotalTokens:      totalTokens,
 		CacheReadTokens:  cacheRead,
@@ -1001,6 +1005,9 @@ type Summary struct {
 	TotalRuns    int
 	SuccessCount int
 	FailedCount  int
+	// Inconclusive counts runs that reached no verdict; they are in neither
+	// SuccessCount nor FailedCount.
+	Inconclusive int
 	TotalCost    float64
 	TotalTokens  int64
 	// Of TotalTokens' input, how much was read from and written to the
@@ -1095,6 +1102,7 @@ func convertSummaryToData(summary *Summary) *viewmodels.SummaryData {
 		TotalRuns:        summary.TotalRuns,
 		CompletedRuns:    summary.SuccessCount,
 		FailedRuns:       summary.FailedCount,
+		InconclusiveRuns: summary.Inconclusive,
 		TotalTokens:      summary.TotalTokens,
 		CacheReadTokens:  summary.CacheReadTokens,
 		CacheWriteTokens: summary.CacheWriteTokens,

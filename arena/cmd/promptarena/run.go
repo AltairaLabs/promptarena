@@ -167,8 +167,12 @@ func init() {
 	// Execution settings
 	runCmd.Flags().IntP("concurrency", "j", 6, "Number of concurrent workers")
 	runCmd.Flags().StringP("out", "o", "out", "Output directory")
+	runCmd.Flags().String(flagRerunInconclusive, "",
+		"Re-run only the inconclusive scenarios of an earlier run's results directory, "+
+			"and report them with its other results")
 	runCmd.Flags().Bool("ci", false,
-		"CI mode: no TUI, plain output, exit non-zero when a run errors or an assertion fails")
+		"CI mode: no TUI, plain output, exit non-zero when a run errors or an assertion fails "+
+			"(3 when runs were only inconclusive)")
 	runCmd.Flags().Bool("simple", false,
 		"Simple mode: no TUI, styled output with a live status bar; exits 0 on failures (use --ci to fail a build)")
 	runCmd.Flags().Bool("html", false, "Deprecated: the HTML report was removed; produces markdown instead")
@@ -259,8 +263,11 @@ type RunParameters struct {
 	ProviderOverrides []string
 	SkipPackEvals     bool     // Disable pack eval execution
 	EvalTypes         []string // Filter to specific eval types
-	ConfigFile        string   // Configuration file name for TUI display
-	TotalRuns         int      // Total number of runs for TUI progress
+	// RerunInconclusive is the results directory --rerun-inconclusive names.
+	RerunInconclusive string
+	rerun             *rerun
+	ConfigFile        string // Configuration file name for TUI display
+	TotalRuns         int    // Total number of runs for TUI progress
 
 	// Audio monitor settings (real-time duplex audio)
 	AudioMonitorMode string // "auto" | "on" | "off"
@@ -342,6 +349,9 @@ func extractBasicFlags(cmd *cobra.Command, params *RunParameters) error {
 	// output (styled banner, live status bar, full summary). Keep them distinct.
 	if params.Verbose, err = cmd.Flags().GetBool("verbose"); err != nil {
 		return fmt.Errorf("failed to get verbose flag: %w", err)
+	}
+	if f := cmd.Flags().Lookup(flagRerunInconclusive); f != nil {
+		params.RerunInconclusive = f.Value.String()
 	}
 	if params.SkipPackEvals, err = cmd.Flags().GetBool("skip-pack-evals"); err != nil {
 		return fmt.Errorf("failed to get skip-pack-evals flag: %w", err)
@@ -575,6 +585,7 @@ func convertToEngineRunResult(sr *statestore.RunResult) engine.RunResult {
 		EndTime:      sr.EndTime,
 		Duration:     sr.Duration,
 		Error:        sr.Error,
+		Inconclusive: sr.Inconclusive,
 		Skipped:      sr.Skipped,
 		SkipReason:   sr.SkipReason,
 		StopReason:   sr.StopReason,
@@ -672,9 +683,13 @@ func getStringFromMap(m map[string]interface{}, key string) string {
 	return ""
 }
 
-// countResultsByStatus counts successful and error results
+// countResultsByStatus counts successful and error results. An inconclusive
+// run is neither (see ciFailure).
 func countResultsByStatus(results []engine.RunResult) (successCount, errorCount int) {
 	for i := range results {
+		if results[i].Inconclusive {
+			continue
+		}
 		if results[i].Error != "" {
 			errorCount++
 		} else {
@@ -689,9 +704,13 @@ func countResultsByStatus(results []engine.RunResult) (successCount, errorCount 
 // conversation-level assertions across all results, matching the run summary.
 // Also counts runs where Passed is false even if Failed is 0, which indicates assertions
 // were defined but never executed (a configuration or wiring error).
+// Inconclusive runs are left out: nothing they evaluated failed.
 func countFailedAssertions(results []engine.RunResult) int {
 	failedCount := 0
 	for i := range results {
+		if results[i].Inconclusive {
+			continue
+		}
 		_, turnFailed := assertions.CountTurnAssertions(results[i].Messages)
 		failedCount += turnFailed
 		failedCount += results[i].ConversationAssertions.Failed

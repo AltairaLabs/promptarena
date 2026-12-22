@@ -163,6 +163,9 @@ func (o *objectiveOutcome) result() asrt.ConversationValidationResult {
 	}
 	if o.evalErr != "" {
 		details["error"] = o.evalErr
+		if !o.achieved() {
+			details[asrt.DetailUnevaluated] = true
+		}
 	}
 	if o.endedEarly {
 		details[objectiveKeyEndedEarly] = true

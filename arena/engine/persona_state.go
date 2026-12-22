@@ -257,6 +257,9 @@ func (t *stateTracker) result() asrt.ConversationValidationResult {
 	}
 	if t.evalErr != "" {
 		details["error"] = t.evalErr
+		if t.stop == nil || !t.stop.Fail {
+			details[asrt.DetailUnevaluated] = true
+		}
 	}
 	return asrt.ConversationValidationResult{
 		Type:    personaStateResultType,

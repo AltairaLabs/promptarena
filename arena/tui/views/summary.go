@@ -60,6 +60,9 @@ func (v *SummaryView) renderTUIMode(vm *viewmodels.SummaryViewModel) string {
 	sb.WriteString(summaryRow("Total runs", vm.GetFormattedTotalRuns(), labelStyle, valueStyle))
 	sb.WriteString(summaryRow("Passed", vm.GetFormattedSuccessful(), labelStyle, successStyle))
 	sb.WriteString(summaryRow("Failed", vm.GetFormattedFailed(), labelStyle, failStyle))
+	if vm.HasInconclusive() {
+		sb.WriteString(summaryRow("Inconclusive", vm.GetFormattedInconclusive(), labelStyle, valueStyle))
+	}
 	sb.WriteString("\n")
 
 	// Assertions (if any).
@@ -120,6 +123,9 @@ func (v *SummaryView) renderCIMode(vm *viewmodels.SummaryViewModel) string {
 	sb.WriteString(fmt.Sprintf("Total Runs:       %s\n", vm.GetFormattedTotalRuns()))
 	sb.WriteString(fmt.Sprintf("Successful:       %s\n", vm.GetFormattedSuccessful()))
 	sb.WriteString(fmt.Sprintf("Failed:           %s\n", vm.GetFormattedFailed()))
+	if vm.HasInconclusive() {
+		fmt.Fprintf(&sb, "Inconclusive:     %s\n", vm.GetFormattedInconclusive())
+	}
 	sb.WriteString("\n")
 
 	// Assertions (if any)

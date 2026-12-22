@@ -73,28 +73,29 @@ func (s *ArenaStateStore) GetResult(ctx context.Context, runID string) (*RunResu
 
 	// Reconstruct RunResult
 	result := &RunResult{
-		RunID:      arenaState.RunMetadata.RunID,
-		PromptPack: arenaState.RunMetadata.PromptPack,
-		Region:     arenaState.RunMetadata.Region,
-		ScenarioID: arenaState.RunMetadata.ScenarioID,
-		ProviderID: arenaState.RunMetadata.ProviderID,
-		Labels:     arenaState.RunMetadata.Labels,
-		Params:     params,
-		Messages:   arenaState.Messages,
-		Commit:     arenaState.RunMetadata.Commit,
-		Cost:       totalCost,
-		ToolStats:  toolStats,
-		Violations: violations,
-		StartTime:  arenaState.RunMetadata.StartTime,
-		EndTime:    arenaState.RunMetadata.EndTime,
-		Duration:   arenaState.RunMetadata.Duration,
-		Error:      arenaState.RunMetadata.Error,
-		Skipped:    arenaState.RunMetadata.Skipped,
-		SkipReason: arenaState.RunMetadata.SkipReason,
-		StopReason: arenaState.RunMetadata.StopReason,
-		StopLimit:  arenaState.RunMetadata.StopLimit,
-		SelfPlay:   arenaState.RunMetadata.SelfPlay,
-		PersonaID:  arenaState.RunMetadata.PersonaID,
+		RunID:        arenaState.RunMetadata.RunID,
+		PromptPack:   arenaState.RunMetadata.PromptPack,
+		Region:       arenaState.RunMetadata.Region,
+		ScenarioID:   arenaState.RunMetadata.ScenarioID,
+		ProviderID:   arenaState.RunMetadata.ProviderID,
+		Labels:       arenaState.RunMetadata.Labels,
+		Params:       params,
+		Messages:     arenaState.Messages,
+		Commit:       arenaState.RunMetadata.Commit,
+		Cost:         totalCost,
+		ToolStats:    toolStats,
+		Violations:   violations,
+		StartTime:    arenaState.RunMetadata.StartTime,
+		EndTime:      arenaState.RunMetadata.EndTime,
+		Duration:     arenaState.RunMetadata.Duration,
+		Error:        arenaState.RunMetadata.Error,
+		Inconclusive: arenaState.RunMetadata.Inconclusive,
+		Skipped:      arenaState.RunMetadata.Skipped,
+		SkipReason:   arenaState.RunMetadata.SkipReason,
+		StopReason:   arenaState.RunMetadata.StopReason,
+		StopLimit:    arenaState.RunMetadata.StopLimit,
+		SelfPlay:     arenaState.RunMetadata.SelfPlay,
+		PersonaID:    arenaState.RunMetadata.PersonaID,
 
 		UserFeedback:  arenaState.RunMetadata.UserFeedback,
 		SessionTags:   arenaState.RunMetadata.SessionTags,
@@ -129,6 +130,19 @@ func (s *ArenaStateStore) SetTrialResults(ctx context.Context, runID string, tri
 		return fmt.Errorf("run metadata not found for %s", runID)
 	}
 	arenaState.RunMetadata.TrialResults = trialResults
+	return nil
+}
+
+// SetInconclusive records whether a run reached no verdict.
+func (s *ArenaStateStore) SetInconclusive(runID string, inconclusive bool) error {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+
+	arenaState, exists := s.conversations[runID]
+	if !exists || arenaState.RunMetadata == nil {
+		return fmt.Errorf("run metadata not found for %s", runID)
+	}
+	arenaState.RunMetadata.Inconclusive = inconclusive
 	return nil
 }
 

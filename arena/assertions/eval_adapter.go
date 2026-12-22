@@ -94,6 +94,19 @@ func IsSkipped(details map[string]interface{}) (string, bool) {
 	return reason, true
 }
 
+// DetailUnevaluated is the result detail set when a check could not be made (a
+// judge call that failed or timed out, say), so its failure is not a verdict
+// on the agent. The "error" detail alone doesn't say so: a handler may report
+// a tool's error there.
+const DetailUnevaluated = "unevaluated"
+
+// Unevaluated reports whether a result's details mark it as a check that could
+// not be made.
+func Unevaluated(details map[string]interface{}) bool {
+	v, _ := details[DetailUnevaluated].(bool)
+	return v
+}
+
 // ConvertEvalResults transforms a slice of EvalResult into ConversationValidationResult entries.
 // Each result is tagged with the PackEvalTypePrefix so renderers can group them separately.
 // This function is used by both the PackEvalAdapter (engine) and the statestore when
@@ -143,6 +156,9 @@ func convertOneEvalResult(r *evals.EvalResult) ConversationValidationResult {
 	}
 	if r.Error != "" {
 		details["error"] = r.Error
+		if !passed {
+			details[DetailUnevaluated] = true
+		}
 	}
 	if r.Skipped {
 		details["skipped"] = true

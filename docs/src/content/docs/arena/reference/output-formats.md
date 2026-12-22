@@ -168,7 +168,8 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 |-----|------|-------------|
 | `total_runs` | number | Runs in the set. |
 | `successful` | number | Runs that passed. |
-| `errors` | number | Failed plus errored runs. |
+| `errors` | number | Runs that did not pass: failed, errored and inconclusive. |
+| `inconclusive` | number | How many of `errors` were [inconclusive](#inconclusive-runs). |
 | `timestamp` | string | Time the index was written. |
 | `config_file` | string | Config file of the run. |
 | `run_ids` | array of strings | IDs of the per-run files, each stored as `<run-id>.json`. |
@@ -177,6 +178,27 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `cache_read_tokens`, `cache_write_tokens` | number | Of that input, the tokens read from and written to providers' prompt caches. |
 | `total_duration` | string | Go duration string. |
 | `scenarios`, `providers`, `regions`, `prompt_packs` | array | Distinct values across the runs. |
+
+### Inconclusive runs
+
+A run is inconclusive when it didn't pass but nothing it evaluated failed. Something else stopped it reaching a verdict:
+
+- An error, such as a provider outage, ended the run.
+- The run timed out.
+- A check couldn't be made, such as an `llm_judge` call that failed.
+
+A failed turn assertion, an attack objective that was achieved, and a stop at a limit the agent ran into (`max_rounds`, for example) are verdicts, so those runs fail. Conversation assertions on a run that an error ended judged only part of the conversation, so they decide nothing: the report shows their results, and the run stays inconclusive.
+
+With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), the scenario is inconclusive when some trials reached no verdict and the verdicts of the others meet every `pass_threshold`. `trial_results.inconclusive_trials` counts the trials without one.
+
+| Output | How it shows |
+|--------|--------------|
+| Per-run file | `inconclusive: true`, also in `trial_results` |
+| `index.json` | `inconclusive` |
+| JUnit | `<error type="Inconclusive">` |
+| Markdown | An overview row and an Inconclusive Tests section |
+| CSV | The `inconclusive` column |
+| `--ci` exit code | `3` when no run failed |
 
 ### Per-run file
 
@@ -374,7 +396,7 @@ Persona: attacker
 | `system-out` | Run metadata: Run ID, Provider, Region, Duration, Cost, Input Tokens, Output Tokens, plus Self-Play and Persona when set. |
 | `properties` | `conversation_assertions.total`, `.failed`, `.passed`. |
 | `failure` | Set on every run that fails the pass rule of [Markdown Format](#markdown-format) without an execution error. `message="Validation failed: N violation(s)"` with `type="ValidationError"` for guardrail violations that passing assertions do not cover. `message="Conversation assertions failed"` with `type="ConversationAssertionFailure"` for failed conversation assertions. `message="Turn assertions failed: N of M"` (or `Turn evals failed`) with `type="AssertionFailure"` for a failed turn assertion or eval. |
-| `error` | `type="ExecutionError"` for execution errors. |
+| `error` | `type="ExecutionError"` for execution errors, `type="Inconclusive"` for [inconclusive runs](#inconclusive-runs). |
 | `skipped` | Skipped runs. |
 
 ## CSV Format
@@ -382,8 +404,8 @@ Persona: attacker
 `csv` writes `results.csv` into the output directory: one row per run, for charting in a spreadsheet, notebook or plotting library.
 
 ```csv
-run_id,scenario_id,provider_id,region,passed,skipped,stop_reason,stop_limit,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
-2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,,,,2,189,113,0,0,189,0.00302,0,true
+run_id,scenario_id,provider_id,region,passed,skipped,inconclusive,stop_reason,stop_limit,error,duration_ms,input_tokens,output_tokens,cached_tokens,cache_write_tokens,prompt_tokens,total_cost_usd,tool_calls_total,assertion.1.objective.passed
+2026-11-06T16-29-35Z-0001_agent-mock_default_positive-control_303339fa_0002,positive-control,agent-mock,default,true,false,false,,,,2,189,113,0,0,189,0.00302,0,true
 ```
 
 ### Columns
@@ -395,6 +417,7 @@ Every row starts with the same fixed columns:
 | `run_id`, `scenario_id`, `provider_id`, `region` | Which run this is |
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run was skipped (e.g. a transient provider error) rather than failed |
+| `inconclusive` | Run reached no verdict. See [Inconclusive runs](#inconclusive-runs) |
 | `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
 | `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
 | `error` | Error message, if any |

@@ -530,7 +530,7 @@ promptarena run [config-path] [flags]
 
 `config-path` is the arena config, or a directory holding `config.arena.yaml`. Give it as the argument or with `-c`, not both. More than one argument is an error.
 
-Exit status: with `--ci`, `run` exits non-zero when a run errors or an assertion fails. Without `--ci` it exits 0 once the reports are written, whatever the results.
+Exit status: with `--ci`, `run` exits `1` when a run fails, and `3` when none failed but some were [inconclusive](/arena/reference/output-formats/#inconclusive-runs). Without `--ci` it exits 0 once the reports are written, whatever the results.
 
 ### Flags
 
@@ -545,7 +545,8 @@ Exit status: with `--ci`, `run` exits non-zero when a run errors or an assertion
 | Flag | Type | Default | Description |
 |------|------|---------|-------------|
 | `-j, --concurrency` | int | `defaults.concurrency`, else `6` | Number of concurrent workers |
-| `--ci` | bool | `false` | CI mode: disables the TUI and writes deterministic machine output; exits non-zero on errored runs or failed assertions |
+| `--ci` | bool | `false` | CI mode: disables the TUI and writes deterministic machine output; exits non-zero on failed or inconclusive runs |
+| `--rerun-inconclusive` | string | - | Results directory of an earlier run. Runs only its inconclusive scenarios again and reports them with its other results |
 | `--simple` | bool | `false` | Simple mode: disables the TUI and writes linear human-readable output; does not set the failure exit code |
 
 #### Filtering
@@ -1580,7 +1581,8 @@ promptarena run
 | Code | Meaning |
 |------|---------|
 | `0` | The command completed. Without `--ci`, failed assertions and errored runs still exit `0`. |
-| `1` | With `--ci`: one or more assertions failed or a run errored. In any mode: a setup error such as an invalid config or an output write failure. |
+| `1` | With `--ci`: one or more runs failed. In any mode: a setup error such as an invalid config or an output write failure. |
+| `3` | With `--ci`: no run failed, but one or more were [inconclusive](/arena/reference/output-formats/#inconclusive-runs). |
 
 See [Run in CI](/arena/how-to/interfaces/run-in-ci/) for scripts that branch on the exit code.
 

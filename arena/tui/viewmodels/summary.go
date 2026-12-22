@@ -13,7 +13,9 @@ type SummaryData struct {
 	TotalRuns     int
 	CompletedRuns int
 	FailedRuns    int
-	TotalTokens   int64
+	// InconclusiveRuns reached no verdict; they are not in FailedRuns.
+	InconclusiveRuns int
+	TotalTokens      int64
 	// Of TotalTokens' input, how much was read from and written to the
 	// providers' prompt caches.
 	CacheReadTokens  int64
@@ -165,6 +167,17 @@ func (vm *SummaryViewModel) GetFormattedSuccessful() string {
 // GetFormattedFailed returns formatted failed runs with percentage
 func (vm *SummaryViewModel) GetFormattedFailed() string {
 	return fmt.Sprintf("%d (%s)", vm.data.FailedRuns, vm.GetFailureRate())
+}
+
+// HasInconclusive returns true if any run reached no verdict
+func (vm *SummaryViewModel) HasInconclusive() bool {
+	return vm.data.InconclusiveRuns > 0
+}
+
+// GetFormattedInconclusive returns formatted inconclusive runs with percentage
+func (vm *SummaryViewModel) GetFormattedInconclusive() string {
+	return fmt.Sprintf("%d (%s)", vm.data.InconclusiveRuns,
+		theme.FormatPercentage(vm.data.InconclusiveRuns, vm.data.TotalRuns))
 }
 
 // GetFormattedAvgDurationWithSuffix returns formatted average duration with suffix

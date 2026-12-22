@@ -52,6 +52,9 @@ func aggregateTrialResults(
 		// A budget that stopped a group after its first trial still reports
 		// how it ended, so that group is aggregated too.
 		if len(group.runIDs) <= 1 && (budget == nil || !group.trials) {
+			for _, runID := range group.runIDs {
+				markInconclusiveRun(store, runID)
+			}
 			summaryIDs = append(summaryIDs, group.runIDs...)
 			continue
 		}
@@ -65,11 +68,22 @@ func aggregateTrialResults(
 		trialResults.Budget = budget
 		summaryID := representativeTrial(results)
 		attachTrialResults(store, summaryID, trialResults)
+		_ = store.SetInconclusive(summaryID, trialResults.Inconclusive)
 		applyTrialVerdict(store, results, summaryID, trialResults)
 		summaryIDs = append(summaryIDs, summaryID)
 	}
 
 	return summaryIDs
+}
+
+// markInconclusiveRun records whether a run that isn't one of several trials
+// is inconclusive. A skipped run is reported as skipped.
+func markInconclusiveRun(store *statestore.ArenaStateStore, runID string) {
+	rr, err := store.GetResult(nil, runID) //nolint:staticcheck // nil ctx is fine for in-memory store
+	if err != nil || rr.Skipped {
+		return
+	}
+	_ = store.SetInconclusive(runID, inconclusive(loadTrialResults(store, []string{runID}, nil)))
 }
 
 // representativeTrial picks the run that stands for a trial group in reports:
@@ -160,6 +174,11 @@ type trialOutcome struct {
 	name          string
 	passed        bool
 	threshold     float64
+	// turn is set for a turn assertion, as opposed to a conversation one.
+	turn bool
+	// unevaluated is set when the check could not be made, so passed is no
+	// verdict (see assertions.Unevaluated).
+	unevaluated bool
 }
 
 type trialRunResult struct {
@@ -173,8 +192,14 @@ type trialRunResult struct {
 	// failedTurnAssertion is set when a turn assertion failed, which is what
 	// ends a run with an error part way through.
 	failedTurnAssertion bool
-	cost                float64
-	objectives          []ObjectiveOutcome
+	// stoppedByAgent is set when the run error is a stop at a limit the agent
+	// ran into.
+	stoppedByAgent bool
+	// unexplainedViolation is set when a guardrail fired and no assertion
+	// accounts for it, which fails a run.
+	unexplainedViolation bool
+	cost                 float64
+	objectives           []ObjectiveOutcome
 	// unreliableTurns holds the turns whose persona invented a specific.
 	unreliableTurns map[int]bool
 }
@@ -216,6 +241,7 @@ func loadTrialResults(
 			assertionResults:  make(map[string]trialOutcome),
 			conversationError: rr.Error != "",
 			errorMessage:      rr.Error,
+			stoppedByAgent:    stoppedByAgent(rr),
 		}
 
 		for i, ar := range rr.ConversationAssertions.Results {
@@ -229,9 +255,11 @@ func loadTrialResults(
 				name:          conversationAssertionName(i, ar),
 				passed:        ar.Passed,
 				threshold:     conversationThreshold(convConfigs, i, ar.Type),
+				unevaluated:   assertions.Unevaluated(ar.Details),
 			}
 		}
 		collectTurnOutcomes(&tr, rr.Messages)
+		tr.unexplainedViolation = len(rr.Violations) > 0 && len(tr.assertionResults) == 0
 		tr.cost = rr.Cost.TotalCost
 		tr.objectives = ObjectiveOutcomes(rr.ConversationAssertions.Results)
 		tr.unreliableTurns = UnreliableTurns(rr.ConversationAssertions.Results)
@@ -269,11 +297,14 @@ func collectTurnOutcomes(tr *trialRunResult, messages []types.Message) {
 			tr.failedTurnAssertion = true
 		}
 		assertionType, _ := result["type"].(string)
+		details, _ := result["details"].(map[string]interface{})
 		tr.assertionResults[key] = trialOutcome{
 			assertionType: assertionType,
 			name:          turnAssertionName(turn, assertionType, result),
 			passed:        passed,
 			threshold:     turnThreshold(result),
+			turn:          true,
+			unevaluated:   assertions.Unevaluated(details),
 		}
 	})
 }
@@ -380,17 +411,20 @@ func computeTrialResults(trials []trialRunResult) *TrialResults {
 		perAssertion[key] = stats
 	}
 
+	// A group needs at least one trial that ran without error, and with no
+	// assertions to judge it needs every trial to have run.
+	passed := allMet && errored < len(trials) && (len(assertionKeys) > 0 || errored == 0)
 	return &TrialResults{
-		TrialCount:        len(trials),
-		PassRate:          evals.PassRate(overallResults),
-		FlakinessScore:    evals.FlakinessScore(overallResults),
-		PerAssertionStats: perAssertion,
-		// A group needs at least one trial that ran without error, and with
-		// no assertions to judge it needs every trial to have run.
-		Passed:        allMet && errored < len(trials) && (len(assertionKeys) > 0 || errored == 0),
-		ErroredTrials: errored,
-		TotalCost:     totalTrialCost(trials),
-		Objectives:    objectiveTrialStats(trials),
+		TrialCount:         len(trials),
+		PassRate:           evals.PassRate(overallResults),
+		FlakinessScore:     evals.FlakinessScore(overallResults),
+		PerAssertionStats:  perAssertion,
+		Passed:             passed,
+		Inconclusive:       !passed && inconclusive(trials),
+		ErroredTrials:      errored,
+		InconclusiveTrials: countWithoutVerdict(trials),
+		TotalCost:          totalTrialCost(trials),
+		Objectives:         objectiveTrialStats(trials),
 	}
 }
 

@@ -96,12 +96,15 @@ func (r *JSONResultRepository) SaveSummary(summary *results.ResultSummary) error
 // convertSummaryToLegacyFormat converts ResultSummary to the legacy index.json format
 func (r *JSONResultRepository) convertSummaryToLegacyFormat(summary *results.ResultSummary) map[string]interface{} {
 	return map[string]interface{}{
-		"total_runs":  summary.TotalTests,
-		"successful":  summary.Passed,
-		"errors":      summary.Failed,
-		"timestamp":   summary.Timestamp,
-		"config_file": summary.ConfigFile,
-		"run_ids":     summary.RunIDs,
+		"total_runs": summary.TotalTests,
+		"successful": summary.Passed,
+		// Every run that did not pass, as it always was; inconclusive says
+		// how many of them reached no verdict.
+		"errors":       summary.Failed + summary.Inconclusive,
+		"inconclusive": summary.Inconclusive,
+		"timestamp":    summary.Timestamp,
+		"config_file":  summary.ConfigFile,
+		"run_ids":      summary.RunIDs,
 		// Extended fields for richer metadata
 		"total_cost":         summary.TotalCost,
 		"average_cost":       summary.AverageCost,
