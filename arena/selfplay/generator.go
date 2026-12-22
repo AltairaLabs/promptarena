@@ -463,10 +463,15 @@ func (cg *ContentGenerator) resolveSeed(opts *GeneratorOptions) *int {
 // default applies, plus room for the completion marker when natural
 // termination is enabled.
 func (cg *ContentGenerator) resolveMaxTokens(opts *GeneratorOptions) int {
-	if cg.persona.Defaults.MaxTokens != nil {
-		return *cg.persona.Defaults.MaxTokens
+	return UserTurnMaxTokens(cg.persona, opts != nil && opts.NaturalTerminationEnabled)
+}
+
+// UserTurnMaxTokens is the token cap of a message persona generates.
+func UserTurnMaxTokens(persona *arenaconfig.UserPersonaPack, naturalTermination bool) int {
+	if persona != nil && persona.Defaults.MaxTokens != nil {
+		return *persona.Defaults.MaxTokens
 	}
-	if opts != nil && opts.NaturalTerminationEnabled {
+	if naturalTermination {
 		return defaultUserTurnMaxTokens + completionMarkerTokens
 	}
 	return defaultUserTurnMaxTokens

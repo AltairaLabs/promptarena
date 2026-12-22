@@ -51,7 +51,8 @@ func aggregateTrialResults(
 		budget := budgets.result(group.key)
 		// A budget that stopped a group after its first trial still reports
 		// how it ended, so that group is aggregated too.
-		if len(group.runIDs) <= 1 && (budget == nil || !group.trials) {
+		notRun := budgets.trialsNotRun(group.key)
+		if len(group.runIDs) <= 1 && notRun == 0 && (budget == nil || !group.trials) {
 			for _, runID := range group.runIDs {
 				markInconclusiveRun(store, runID)
 			}
@@ -66,6 +67,7 @@ func aggregateTrialResults(
 		results := loadTrialResults(store, group.runIDs, convConfigs)
 		trialResults := computeTrialResults(results)
 		trialResults.Budget = budget
+		trialResults.cutShort(notRun)
 		summaryID := representativeTrial(results)
 		attachTrialResults(store, summaryID, trialResults)
 		_ = store.SetInconclusive(summaryID, trialResults.Inconclusive)
@@ -428,6 +430,16 @@ func computeTrialResults(trials []trialRunResult) *TrialResults {
 	}
 }
 
+// cutShort records the trials a run guard kept from starting. A group that
+// passed on the trials it did run never got the ones its verdict needs, so it
+// is inconclusive; one that failed stays failed.
+func (tr *TrialResults) cutShort(notRun int) {
+	tr.TrialsNotRun = notRun
+	if notRun > 0 && tr.Passed {
+		tr.Passed, tr.Inconclusive = false, true
+	}
+}
+
 // assertionTrialStats judges one assertion across trials. A trial that errored
 // for a reason other than a failing turn assertion counts as a failure of
 // every assertion it has no result for: it never got the chance to pass. A
@@ -548,6 +560,9 @@ func applyTrialVerdict(store *statestore.ArenaStateStore, trials []trialRunResul
 	runErr := state.RunMetadata.Error
 	switch {
 	case runErr != "" || tr.Passed:
+	case tr.TrialsNotRun > 0 && tr.Inconclusive:
+		runErr = fmt.Sprintf("%d of %d trials were not run: the run stopped early",
+			tr.TrialsNotRun, tr.TrialsNotRun+tr.TrialCount)
 	case len(turnFailures) > 0:
 		runErr = fmt.Sprintf("turn assertions below pass_threshold across %d trials: %s",
 			tr.TrialCount, strings.Join(turnFailures, "; "))

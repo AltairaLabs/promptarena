@@ -46,6 +46,10 @@ type ResultSummary struct {
 	// Passed nor Failed.
 	Inconclusive int `json:"inconclusive"`
 
+	// StoppedEarly says why the run stopped before finishing its plan; nil
+	// when it didn't.
+	StoppedEarly *engine.RunStop `json:"stopped_early,omitempty"`
+
 	// Performance metrics
 	TotalDuration time.Duration `json:"total_duration"`
 	AverageCost   float64       `json:"average_cost"`

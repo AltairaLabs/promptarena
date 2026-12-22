@@ -530,7 +530,7 @@ promptarena run [config-path] [flags]
 
 `config-path` is the arena config, or a directory holding `config.arena.yaml`. Give it as the argument or with `-c`, not both. More than one argument is an error.
 
-Exit status: with `--ci`, `run` exits `1` when a run fails, and `3` when none failed but some were [inconclusive](/arena/reference/output-formats/#inconclusive-runs). Without `--ci` it exits 0 once the reports are written, whatever the results.
+Exit status: with `--ci`, `run` exits `1` when a run fails, and `3` when none failed but some were [inconclusive](/arena/reference/output-formats/#inconclusive-runs) or `--max-cost` or `--max-errored` stopped the run early. Without `--ci` it exits 0 once the reports are written, whatever the results.
 
 ### Flags
 
@@ -546,7 +546,11 @@ Exit status: with `--ci`, `run` exits `1` when a run fails, and `3` when none fa
 |------|------|---------|-------------|
 | `-j, --concurrency` | int | `defaults.concurrency`, else `6` | Number of concurrent workers |
 | `--ci` | bool | `false` | CI mode: disables the TUI and writes deterministic machine output; exits non-zero on failed or inconclusive runs |
-| `--rerun-inconclusive` | string | - | Results directory of an earlier run. Runs only its inconclusive scenarios again and reports them with its other results |
+| `--rerun-inconclusive` | string | - | Results directory of an earlier run. Runs only its inconclusive and skipped scenarios again and reports them with its other results |
+| `--max-cost` | float | none | Start no more runs once the finished ones have cost this much, in USD. See [Bound a long run](/arena/how-to/interfaces/run-in-ci/#bound-a-long-run) |
+| `--max-errored` | float | none | Start no more runs once this share, 0 to 1, of the finished ones errored before a verdict |
+| `--min-sample` | int | `10` | Runs that must finish before `--max-errored` is checked |
+| `--estimate` | bool | `false` | Print the planned runs and their approximate cost, then exit without running them |
 | `--simple` | bool | `false` | Simple mode: disables the TUI and writes linear human-readable output; does not set the failure exit code |
 
 #### Filtering
@@ -1582,7 +1586,7 @@ promptarena run
 |------|---------|
 | `0` | The command completed. Without `--ci`, failed assertions and errored runs still exit `0`. |
 | `1` | With `--ci`: one or more runs failed. In any mode: a setup error such as an invalid config or an output write failure. |
-| `3` | With `--ci`: no run failed, but one or more were [inconclusive](/arena/reference/output-formats/#inconclusive-runs). |
+| `3` | With `--ci`: no run failed, but one or more were [inconclusive](/arena/reference/output-formats/#inconclusive-runs), or `--max-cost` or `--max-errored` stopped the run early. |
 
 See [Run in CI](/arena/how-to/interfaces/run-in-ci/) for scripts that branch on the exit code.
 

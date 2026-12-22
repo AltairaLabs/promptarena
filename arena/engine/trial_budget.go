@@ -60,10 +60,30 @@ func (b *trialBudget) record(cost float64, achieved bool) {
 type trialBudgets struct {
 	mu      sync.Mutex
 	results map[TrialGroupKey]TrialBudgetResult
+	// notRun counts the trials a run guard kept from starting in groups that
+	// had started.
+	notRun map[TrialGroupKey]int
 }
 
 func newTrialBudgets() *trialBudgets {
-	return &trialBudgets{results: map[TrialGroupKey]TrialBudgetResult{}}
+	return &trialBudgets{results: map[TrialGroupKey]TrialBudgetResult{}, notRun: map[TrialGroupKey]int{}}
+}
+
+func (b *trialBudgets) addNotRun(key TrialGroupKey) {
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	b.notRun[key]++
+}
+
+// trialsNotRun is how many of the group's trials a run guard kept from
+// starting.
+func (b *trialBudgets) trialsNotRun(key TrialGroupKey) int {
+	if b == nil {
+		return 0
+	}
+	b.mu.Lock()
+	defer b.mu.Unlock()
+	return b.notRun[key]
 }
 
 func (b *trialBudgets) set(key TrialGroupKey, r TrialBudgetResult) {
@@ -128,10 +148,10 @@ func (e *Engine) planWork(combos []RunCombination) []runWorkItem {
 // runBudgetedTrials runs a budgeted trial group's trials in order until its
 // budget is met, recording each trial's run ID and error, and reports how the
 // budget ended the group. A trial that is not run, because the budget was met
-// or the context was canceled, gets no run ID.
+// or the context was canceled, or a run guard was met, gets no run ID.
 func (e *Engine) runBudgetedTrials(
 	ctx context.Context, item *runWorkItem, record func(idx int, runID string, err error), batchID string,
-	budgets *trialBudgets,
+	budgets *trialBudgets, guard *runGuard,
 ) {
 	b := &trialBudget{cfg: item.budget}
 	for i := range item.trials {
@@ -144,8 +164,12 @@ func (e *Engine) runBudgetedTrials(
 			record(trial.idx, "", ctx.Err())
 			continue
 		}
+		if guard.skip(trial.combo) {
+			continue
+		}
 		runID, err := e.executeRun(ctx, trial.combo, batchID)
 		record(trial.idx, runID, err)
+		e.recordFinished(ctx, guard, runID)
 		if runID != "" {
 			// A trial with no saved result isn't in the trial results either.
 			b.record(e.finishedTrial(ctx, runID))
@@ -158,7 +182,7 @@ func (e *Engine) runBudgetedTrials(
 	}
 }
 
-// reportSkippedTrials tells progress displays that a budget kept trials from
+// reportSkippedTrials tells progress displays that a budget or a run guard kept trials from
 // starting, so their totals still add up: it fires the trials-skipped hooks
 // and emits an arena.trials.skipped event.
 func (e *Engine) reportSkippedTrials(key TrialGroupKey, r TrialBudgetResult) {
@@ -183,7 +207,7 @@ func (e *Engine) reportSkippedTrials(key TrialGroupKey, r TrialBudgetResult) {
 			"count":                 r.TrialsSkipped,
 			"reason":                r.StoppedBy,
 		},
-		fmt.Sprintf("Trial budget skipped %d trial(s) of %s", r.TrialsSkipped, key.ScenarioID),
+		fmt.Sprintf("%s: %d trial(s) of %s not run", r.StoppedBy, r.TrialsSkipped, key.ScenarioID),
 	)
 }
 

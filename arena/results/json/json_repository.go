@@ -95,7 +95,7 @@ func (r *JSONResultRepository) SaveSummary(summary *results.ResultSummary) error
 
 // convertSummaryToLegacyFormat converts ResultSummary to the legacy index.json format
 func (r *JSONResultRepository) convertSummaryToLegacyFormat(summary *results.ResultSummary) map[string]interface{} {
-	return map[string]interface{}{
+	index := map[string]interface{}{
 		"total_runs": summary.TotalTests,
 		"successful": summary.Passed,
 		// Every run that did not pass, as it always was; inconclusive says
@@ -117,6 +117,10 @@ func (r *JSONResultRepository) convertSummaryToLegacyFormat(summary *results.Res
 		"regions":            summary.Regions,
 		"prompt_packs":       summary.PromptPacks,
 	}
+	if summary.StoppedEarly != nil {
+		index["stopped_early"] = summary.StoppedEarly
+	}
+	return index
 }
 
 // LoadResults loads previously saved results from JSON files

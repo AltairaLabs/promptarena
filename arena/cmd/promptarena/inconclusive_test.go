@@ -37,22 +37,22 @@ func TestCIFailure_ExitCodes(t *testing.T) {
 	failed := namedRun("d", "d")
 	failed.ConversationAssertions = engine.AssertionsSummary{Failed: 1, Total: 1}
 
-	assert.NoError(t, ciFailure([]engine.RunResult{passed}))
+	assert.NoError(t, ciFailure([]engine.RunResult{passed}, nil))
 
-	err := ciFailure([]engine.RunResult{passed, inconclusive})
+	err := ciFailure([]engine.RunResult{passed, inconclusive}, nil)
 	assert.EqualError(t, err,
 		"inconclusive: 1 of 2 runs reached no verdict; re-run them with --rerun-inconclusive <results dir>")
 	assert.Equal(t, 3, exitCodeFor(err))
 
-	err = ciFailure([]engine.RunResult{inconclusive, errored})
+	err = ciFailure([]engine.RunResult{inconclusive, errored}, nil)
 	assert.EqualError(t, err, "execution failed: 1 runs had errors (and 1 runs were inconclusive)")
 	assert.Equal(t, 1, exitCodeFor(err), "a failed run decides the exit code")
 
-	err = ciFailure([]engine.RunResult{inconclusive, failed})
+	err = ciFailure([]engine.RunResult{inconclusive, failed}, nil)
 	assert.EqualError(t, err, "test failures: 1 assertions failed (and 1 runs were inconclusive)")
 	assert.Equal(t, 1, exitCodeFor(err))
 
-	err = ciFailure([]engine.RunResult{errored, failed})
+	err = ciFailure([]engine.RunResult{errored, failed}, nil)
 	assert.EqualError(t, err, "execution failed: 1 runs had errors, 1 assertions failed")
 
 	assert.Equal(t, 1, exitCodeFor(errors.New("bad config")))
@@ -127,7 +127,7 @@ func TestExecute_ExitsWithTheErrorsCode(t *testing.T) {
 
 	Execute()
 	assert.Equal(t, 0, code)
-	cmdErr = ciFailure([]engine.RunResult{inconclusiveNamed("b", "b")})
+	cmdErr = ciFailure([]engine.RunResult{inconclusiveNamed("b", "b")}, nil)
 	Execute()
 	assert.Equal(t, 3, code)
 	cmdErr = errors.New("bad config")

@@ -26,6 +26,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sync"
 
 	"go.opentelemetry.io/otel/trace"
@@ -108,6 +109,8 @@ type Engine struct {
 	quietOrch           *EvalOrchestrator           // evalOrchestrator without eval events, for RunCheck
 	runCompletedMu      sync.RWMutex                // Guards runCompletedHooks and trialsSkippedHooks
 	sessionHooks        *hooks.Registry             // Optional — fires SessionHook lifecycle per run
+	runGuards           RunGuards                   // Limits ExecuteRuns stops at (SetRunGuards)
+	runStop             *RunStop                    // Why the last ExecuteRuns stopped early, if it did
 	outputDir           string                      // Resolved report output dir; exposes per-run artifacts base
 	artifactStore       artifacts.Store             // Persists per-run report artifacts (default: local backend)
 	// mockProviderMode records that EnableMockProviderMode replaced every
@@ -994,6 +997,7 @@ func (e *Engine) ExecuteRuns(ctx context.Context, plan *RunPlan, concurrency int
 	var wg sync.WaitGroup
 	var mu sync.Mutex
 	budgets := newTrialBudgets()
+	guard := &runGuard{cfg: e.runGuards}
 	record := func(idx int, runID string, err error) {
 		mu.Lock()
 		runIDs[idx] = runID
@@ -1008,17 +1012,23 @@ func (e *Engine) ExecuteRuns(ctx context.Context, plan *RunPlan, concurrency int
 		wg.Add(1)
 		go func() {
 			defer wg.Done()
-			e.runWorker(ctx, work, record, batchID, budgets)
+			e.runWorker(ctx, work, record, batchID, budgets, guard)
 		}()
 	}
 
 	wg.Wait()
 
 	executionErrors := collectExecutionErrors(errs)
+	notRunIDs := e.reportNotRun(ctx, guard, plan.Combinations, runIDs, batchID, budgets)
 
 	// Aggregate trial results for scenarios with Trials > 1
 	if arenaStore, ok := e.stateStore.(*arenastore.ArenaStateStore); ok {
 		runIDs = aggregateTrialResults(arenaStore, runIDs, plan.Combinations, e.thresholdsFor, budgets)
+	}
+	if e.runStop != nil {
+		// Drop the empty IDs of the runs that never started.
+		runIDs = slices.DeleteFunc(runIDs, func(id string) bool { return id == "" })
+		runIDs = append(runIDs, notRunIDs...)
 	}
 
 	if len(executionErrors) > 0 {
@@ -1042,17 +1052,19 @@ type runWorkItem struct {
 // its run ID and error to record, which fires the run-completed hooks for
 // every run that produced a run ID. Combinations dequeued after the context
 // is canceled are recorded as canceled without running. A budgeted trial
-// group runs its trials in order until its budget is met.
+// group runs its trials in order until its budget is met. Once guard is met,
+// the rest of the channel is recorded as not run.
 func (e *Engine) runWorker(
 	ctx context.Context,
 	work <-chan runWorkItem,
 	record func(idx int, runID string, err error),
 	batchID string,
 	budgets *trialBudgets,
+	guard *runGuard,
 ) {
 	for item := range work {
 		if item.budget != nil {
-			e.runBudgetedTrials(ctx, &item, record, batchID, budgets)
+			e.runBudgetedTrials(ctx, &item, record, batchID, budgets, guard)
 			continue
 		}
 		// Check cancellation before starting work.
@@ -1060,8 +1072,12 @@ func (e *Engine) runWorker(
 			record(item.idx, "", ctx.Err())
 			continue
 		}
+		if guard.skip(item.combo) {
+			continue
+		}
 		runID, err := e.executeRun(ctx, item.combo, batchID)
 		record(item.idx, runID, err)
+		e.recordFinished(ctx, guard, runID)
 	}
 }
 

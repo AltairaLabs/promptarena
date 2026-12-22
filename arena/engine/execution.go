@@ -1226,8 +1226,8 @@ func (e *Engine) saveEvalMetadata(
 	metadata := &statestore.RunMetadata{
 		RunID:                        runID,
 		ScenarioID:                   combo.EvalID, // Use EvalID in ScenarioID field for storage
-		ProviderID:                   "eval",       // Placeholder - actual provider is in recording
-		Region:                       "default",
+		ProviderID:                   evalRunProvider,
+		Region:                       defaultRegion,
 		StartTime:                    startTime,
 		EndTime:                      startTime.Add(duration),
 		Duration:                     duration,

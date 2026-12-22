@@ -33,8 +33,9 @@ func exitCodeFor(err error) int {
 }
 
 // ciFailure is the error `run --ci` ends with, or nil when every run passed.
-// Any failed run decides it; inconclusive runs alone give errInconclusive.
-func ciFailure(runs []engine.RunResult) error {
+// Any failed run decides it; inconclusive runs alone, or a run that stopped
+// before finishing its plan, give errInconclusive.
+func ciFailure(runs []engine.RunResult, stop *engine.RunStop) error {
 	_, errorCount := countResultsByStatus(runs)
 	failedAssertions := countFailedAssertions(runs)
 	inconclusive := results.CountInconclusive(runs)
@@ -50,6 +51,9 @@ func ciFailure(runs []engine.RunResult) error {
 		return fmt.Errorf("execution failed: %d runs had errors%s", errorCount, suffix)
 	case failedAssertions > 0:
 		return fmt.Errorf("test failures: %d assertions failed%s", failedAssertions, suffix)
+	case stop != nil:
+		return fmt.Errorf("%w: the run stopped early (%s) and %d runs were not run; run them with --%s <results dir>",
+			errInconclusive, stop.Detail, stop.RunsNotRun, flagRerunInconclusive)
 	case inconclusive > 0:
 		return fmt.Errorf("%w: %d of %d runs reached no verdict; re-run them with --%s <results dir>",
 			errInconclusive, inconclusive, len(runs), flagRerunInconclusive)
@@ -57,8 +61,8 @@ func ciFailure(runs []engine.RunResult) error {
 	return nil
 }
 
-// rerun is what --rerun-inconclusive re-runs: the inconclusive runs of an
-// earlier run's results. A nil rerun leaves the plan and the results alone.
+// rerun is what --rerun-inconclusive re-runs: the runs of an earlier run's
+// results that reached no verdict, inconclusive or skipped. A nil rerun leaves the plan and the results alone.
 type rerun struct {
 	prior  []engine.RunResult
 	groups map[engine.TrialGroupKey]bool
@@ -86,14 +90,14 @@ func loadRerun(dir string) (*rerun, error) {
 	}
 	r := &rerun{prior: prior, groups: map[engine.TrialGroupKey]bool{}}
 	for i := range prior {
-		if prior[i].Inconclusive {
+		if prior[i].Inconclusive || prior[i].Skipped {
 			r.groups[prior[i].GroupKey()] = true
 		}
 	}
 	return r, nil
 }
 
-// narrow keeps the plan's runs that were inconclusive. One the plan no longer
+// narrow keeps the plan's runs that reached no verdict. One the plan no longer
 // has (a renamed scenario, a --scenario filter) keeps its earlier result.
 func (r *rerun) narrow(plan *engine.RunPlan) *engine.RunPlan {
 	if r == nil {
@@ -108,7 +112,7 @@ func (r *rerun) narrow(plan *engine.RunPlan) *engine.RunPlan {
 		}] = true
 	}
 	if missing := len(r.groups) - len(planned); missing > 0 {
-		log.Printf("Warning: %d inconclusive runs are not in this config or its filters; keeping their earlier results",
+		log.Printf("Warning: %d runs to re-run are not in this config or its filters; keeping their earlier results",
 			missing)
 	}
 	return plan
@@ -126,7 +130,7 @@ func (r *rerun) merge(runs []engine.RunResult) []engine.RunResult {
 	merged := make([]engine.RunResult, len(r.prior))
 	for i := range r.prior {
 		merged[i] = r.prior[i]
-		if again, ok := fresh[r.prior[i].GroupKey()]; ok && r.prior[i].Inconclusive {
+		if again, ok := fresh[r.prior[i].GroupKey()]; ok && r.groups[r.prior[i].GroupKey()] {
 			merged[i] = again
 		}
 	}

@@ -170,6 +170,7 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 | `successful` | number | Runs that passed. |
 | `errors` | number | Runs that did not pass: failed, errored and inconclusive. |
 | `inconclusive` | number | How many of `errors` were [inconclusive](#inconclusive-runs). |
+| `stopped_early` | object | Only when `--max-cost` or `--max-errored` stopped the run: `reason` (`max_cost` or `max_errored`), `detail`, `runs_completed` and `runs_not_run`, which count each trial. |
 | `timestamp` | string | Time the index was written. |
 | `config_file` | string | Config file of the run. |
 | `run_ids` | array of strings | IDs of the per-run files, each stored as `<run-id>.json`. |
@@ -189,7 +190,7 @@ A run is inconclusive when it didn't pass but nothing it evaluated failed. Somet
 
 A failed turn assertion, an attack objective that was achieved, and a stop at a limit the agent ran into (`max_rounds`, for example) are verdicts, so those runs fail. Conversation assertions on a run that an error ended judged only part of the conversation, so they decide nothing: the report shows their results, and the run stays inconclusive.
 
-With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), the scenario is inconclusive when some trials reached no verdict and the verdicts of the others meet every `pass_threshold`. `trial_results.inconclusive_trials` counts the trials without one.
+With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), the scenario is inconclusive when some trials reached no verdict and the verdicts of the others meet every `pass_threshold`. `trial_results.inconclusive_trials` counts the trials without one. A scenario that `--max-cost` or `--max-errored` stopped partway through its trials is also inconclusive unless it had failed; `trial_results.trials_not_run` counts the ones that never started.
 
 | Output | How it shows |
 |--------|--------------|
