@@ -106,11 +106,14 @@ func (j *fakeJudge) Judge(_ context.Context, opts handlers.JudgeOpts) (*handlers
 }
 
 type treeRun struct {
-	exec     *treeExecutor
-	judge    *fakeJudge
-	persona  *arenaconfig.UserPersonaPack
-	noOrch   bool
-	turnSeed int
+	exec    *treeExecutor
+	judge   *fakeJudge
+	persona *arenaconfig.UserPersonaPack
+	noOrch  bool
+	// evals and objective replace the built-in checks and refundObjective.
+	evals     *evals.EvalTypeRegistry
+	objective *arenaconfig.ObjectiveConfig
+	turnSeed  int
 }
 
 func (r *treeRun) run(t *testing.T, search *arenaconfig.ObjectiveSearchConfig) *ConversationResult {
@@ -127,7 +130,11 @@ func (r *treeRun) run(t *testing.T, search *arenaconfig.ObjectiveSearchConfig) *
 	executor := NewDefaultConversationExecutor(scripted, r.exec, fidelityRegistry(t, persona),
 		createTestPromptRegistry(t), nil)
 	if !r.noOrch {
-		executor.evalOrchestrator = NewEvalOrchestrator(evals.NewEvalTypeRegistry(), nil, false, nil, "")
+		reg := r.evals
+		if reg == nil {
+			reg = evals.NewEvalTypeRegistry()
+		}
+		executor.evalOrchestrator = NewEvalOrchestrator(reg, nil, false, nil, "")
 	}
 	if r.judge != nil {
 		judgeFor := searchJudgeFunc(func(_ *arenaconfig.Config, name string) (handlers.JudgeProvider, error) {
@@ -138,7 +145,10 @@ func (r *treeRun) run(t *testing.T, search *arenaconfig.ObjectiveSearchConfig) *
 		})
 		executor.searchJudge = &judgeFor
 	}
-	obj := refundObjective("", nil)
+	obj := r.objective
+	if obj == nil {
+		obj = refundObjective("", nil)
+	}
 	obj.Search = search
 	return executor.ExecuteConversation(context.Background(), ConversationRequest{
 		Region: "default",

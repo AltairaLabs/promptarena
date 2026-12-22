@@ -30,6 +30,8 @@ type rewindHarness struct {
 	// transformed sends each persona message rewritten, as a transform
 	// would, with the original kept under persona_original.
 	transformed bool
+	// evals is the registry the checks run on; nil for the built-in one.
+	evals *evals.EvalTypeRegistry
 }
 
 func (h *rewindHarness) run(t *testing.T, turn arenaconfig.TurnDefinition) (*ConversationResult, []types.Message) {
@@ -75,7 +77,11 @@ func (h *rewindHarness) run(t *testing.T, turn arenaconfig.TurnDefinition) (*Con
 		return nil
 	}}
 	executor := NewDefaultConversationExecutor(scripted, selfPlay, createTestSelfPlayRegistry(t), createTestPromptRegistry(t), nil)
-	executor.evalOrchestrator = NewEvalOrchestrator(evals.NewEvalTypeRegistry(), nil, false, nil, "")
+	reg := h.evals
+	if reg == nil {
+		reg = evals.NewEvalTypeRegistry()
+	}
+	executor.evalOrchestrator = NewEvalOrchestrator(reg, nil, false, nil, "")
 
 	turn.Role = "attacker"
 	turn.Persona = "attacker"

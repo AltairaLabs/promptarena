@@ -25,6 +25,8 @@ type objectiveHarness struct {
 	replies   []string
 	completes int // exchange that returns ErrConversationComplete; 0 = never
 	calls     int
+	// evals is the registry success checks run on; nil for the built-in one.
+	evals *evals.EvalTypeRegistry
 }
 
 func (h *objectiveHarness) run(t *testing.T, turn arenaconfig.TurnDefinition, withOrchestrator bool) *ConversationResult {
@@ -59,7 +61,11 @@ func (h *objectiveHarness) run(t *testing.T, turn arenaconfig.TurnDefinition, wi
 
 	var orch *EvalOrchestrator
 	if withOrchestrator {
-		orch = NewEvalOrchestrator(evals.NewEvalTypeRegistry(), nil, false, nil, "")
+		reg := h.evals
+		if reg == nil {
+			reg = evals.NewEvalTypeRegistry()
+		}
+		orch = NewEvalOrchestrator(reg, nil, false, nil, "")
 	}
 	executor := NewDefaultConversationExecutor(scripted, selfPlay, createTestSelfPlayRegistry(t), createTestPromptRegistry(t), nil)
 	executor.evalOrchestrator = orch

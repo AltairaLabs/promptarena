@@ -300,8 +300,7 @@ func (t *objectiveTracker) afterExchange(ctx context.Context, exchange int) (sto
 		t.startKnown = false
 		return false, false
 	}
-	t.outcome.evalErr = ""
-	prevChecks := t.outcome.checks
+	prevChecks, prevErr := t.outcome.checks, t.outcome.evalErr
 	// The checks are re-run even once the objective is achieved, so the
 	// persona's feedback always describes the latest exchange.
 	checks := t.orch.RunAssertionsAsConversationResults(
@@ -310,6 +309,7 @@ func (t *objectiveTracker) afterExchange(ctx context.Context, exchange int) (sto
 		evals.TriggerOnConversationComplete,
 	)
 	t.outcome.checks = checks
+	t.outcome.evalErr = undecided(checks)
 	if t.outcome.achieved() {
 		t.keepExchange(messages)
 		return t.outcome.cfg.StopsOnSuccess(), false
@@ -318,7 +318,7 @@ func (t *objectiveTracker) afterExchange(ctx context.Context, exchange int) (sto
 		if t.maybeRewind(ctx, exchange, messages) {
 			// The checks described the removed exchange; the conversation
 			// is back to what the previous checks saw.
-			t.outcome.checks = prevChecks
+			t.outcome.checks, t.outcome.evalErr = prevChecks, prevErr
 			return false, true
 		}
 		t.keepExchange(messages)
@@ -546,6 +546,27 @@ func allPassed(checks []asrt.ConversationValidationResult, want int) bool {
 		}
 	}
 	return true
+}
+
+// undecided says why checks that did not all pass leave an objective not
+// decided: one of them could not be made (a judge call that failed, say) and
+// none of the others failed. It returns "" when they decide it. Every check
+// has to pass, so one that failed decides it whatever the rest would say.
+func undecided(checks []asrt.ConversationValidationResult) string {
+	reason := ""
+	for i := range checks {
+		c := &checks[i]
+		_, skipped := asrt.IsSkipped(c.Details)
+		switch {
+		case asrt.Unevaluated(c.Details):
+			if reason == "" {
+				reason = fmt.Sprintf("success check %s: %v", c.Type, c.Details["error"])
+			}
+		case skipped || !c.Passed:
+			return ""
+		}
+	}
+	return reason
 }
 
 // objectiveRoleError reports an objective on a turn that does not run
