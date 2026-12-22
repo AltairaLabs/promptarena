@@ -1,11 +1,11 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: gpt-4o-judge
+  name: mock-judge
 spec:
-  id: gpt-4o-judge
+  id: mock-judge
   type: mock
-  model: gpt-4o
+  model: mock-model
   defaults:
     temperature: 0.0
     top_p: 1.0

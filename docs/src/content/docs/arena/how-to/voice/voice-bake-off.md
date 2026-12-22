@@ -85,7 +85,7 @@ The default config uses text mock providers, so the demo runs without provider k
    spec:
      id: openai-realtime
      type: openai
-     model: gpt-realtime
+     model: gpt-realtime-2.1
      additional_config:
        realtime: true
    ```

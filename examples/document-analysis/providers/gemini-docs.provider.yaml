@@ -5,7 +5,7 @@ metadata:
 spec:
   id: "gemini-docs"
   type: gemini
-  model: gemini-2.5-flash
+  model: gemini-3.8-flash
   include_raw_output: true
   # API key loaded from env: GEMINI_API_KEY
   defaults:

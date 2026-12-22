@@ -1,20 +1,19 @@
 # yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/latest/provider.json
 #
-# OpenAI GPT-4o Realtime Provider
+# OpenAI Realtime Provider
 # Realtime API support for bidirectional audio streaming with low latency.
 #
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-gpt4o-realtime
+  name: openai-realtime
 
 spec:
-  id: openai-gpt4o-realtime
+  id: openai-realtime
   type: openai
-  # GA model — ~3x cheaper than the preview model ($0.032/1K vs $0.10/1K
-  # input audio). Requires the GA Realtime API session schema (no OpenAI-Beta
+  # Requires the GA Realtime API session schema (no OpenAI-Beta
   # header; type/output_modalities/audio.{input,output} nesting).
-  model: gpt-realtime
+  model: gpt-realtime-2.1
 
   # Provider defaults
   defaults:

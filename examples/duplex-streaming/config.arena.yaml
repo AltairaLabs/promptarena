@@ -27,14 +27,12 @@ spec:
   providers:
     # Real providers for local testing (require API keys)
     - file: providers/gemini-2-flash.provider.yaml
-    - file: providers/openai-gpt4o-realtime.provider.yaml
+    - file: providers/openai-realtime.provider.yaml
     # Fast text-only model for the selfplay-user role. The duplex-mode
-    # providers (gemini-2-flash, openai-gpt4o-realtime) return audio, so
-    # they're not suitable for generating user-side text. gpt-4o-mini
-    # was picked for selfplay because it's the lowest-latency text model
-    # we can wire here — gemini-2.5-flash-lite was the previous choice
-    # but its 3-7s median latency dominated the inter-turn pause.
-    - file: providers/openai-gpt4o-mini-text.provider.yaml
+    # providers (gemini-2-flash, openai-realtime) return audio, so
+    # they're not suitable for generating user-side text. A small
+    # model keeps the pause between turns short.
+    - file: providers/openai-mini-text.provider.yaml
     # Mock provider for CI testing
     - file: providers/mock-duplex.provider.yaml
     # Mock provider with simulation (interruptions, session closures)
@@ -100,7 +98,7 @@ spec:
       - id: selfplay-user
         # mock-duplex writes the user's lines from the per-persona `selfplay:`
         # block in mock-responses.yaml, so self-play runs without API keys.
-        # For LLM-written lines, switch to openai-gpt4o-mini-text
+        # For LLM-written lines, switch to openai-mini-text
         # (OPENAI_API_KEY), the low-latency text model loaded above.
         provider: mock-duplex
 

@@ -30,6 +30,9 @@ PAGES = {
 SEARCHED = ["examples", "arena/templates/builtin", "arena/integration-test"]
 MODEL_LINE = re.compile(r"^\s*model:\s*[\"']?([A-Za-z0-9][\w.:/@-]*)")
 
+# A mock calls no model, and Azure, Vertex and Bedrock keep their own dates.
+NOT_VENDOR_API = re.compile(r"^\s*(type:\s*mock|platform:)\s*$", re.M)
+
 
 def parse_date(text):
     for fmt in ("%b %d, %Y", "%B %d, %Y"):
@@ -99,7 +102,10 @@ def models_in_use():
     for name in out.splitlines():
         if not name.endswith((".yaml", ".yml", ".tmpl")):
             continue
-        for number, line in enumerate((ROOT / name).read_text().splitlines(), 1):
+        text = (ROOT / name).read_text()
+        if NOT_VENDOR_API.search(text) and not name.endswith(".tmpl"):
+            continue
+        for number, line in enumerate(text.splitlines(), 1):
             if match := MODEL_LINE.match(line):
                 used.setdefault(match[1], []).append((name, number))
     return used

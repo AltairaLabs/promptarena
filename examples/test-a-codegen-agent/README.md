@@ -79,8 +79,7 @@ bash report/summarize.sh out
 
 ## Trying a cheaper model (Gemini)
 
-`live-gemini.arena.yaml` points the same harness at Gemini 2.5 Flash
-(cheaper per token than Claude Haiku). Run it with `GEMINI_API_KEY` set:
+`live-gemini.arena.yaml` points the same harness at Gemini 3.8 Flash. Run it with `GEMINI_API_KEY` set:
 
 ```bash
 promptarena run -c live-gemini.arena.yaml --ci --format markdown

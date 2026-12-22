@@ -21,7 +21,7 @@ verified:
     - examples/voice-refund-demo/providers/elevenlabs-arnold.provider.yaml
     - examples/voice-refund-demo/providers/gemini-2-flash.provider.yaml
     - examples/voice-refund-demo/providers/mock-duplex.provider.yaml
-    - examples/voice-refund-demo/providers/openai-gpt4o-realtime.provider.yaml
+    - examples/voice-refund-demo/providers/openai-realtime.provider.yaml
     - examples/voice-refund-demo/providers/openai-nova.provider.yaml
     - examples/voice-refund-demo/scenarios/aggressive-refund.scenario.yaml
     - examples/voice-refund-demo/scenarios/anxious-delivery.scenario.yaml
@@ -39,8 +39,8 @@ This how-to walks through the `examples/voice-refund-demo/` scenario set: a refu
 
 The example tests conversational failures: whether the agent verifies the warranty before discussing a refund, gives in to pressure, or escalates when policy requires it.
 
-- A self-play persona initiates and sustains the call. Four personas ship with the example (aggressive, impersonator, anxious, patient). By default the `selfplay-user` role uses the `mock-duplex` provider, which plays the canned `selfplay:` block of `mock-responses.yaml`. To drive the personas with a text LLM, set the role's provider to `openai-gpt4o-mini-text`.
-- A realtime voice agent (OpenAI GPT-4o Realtime, Gemini Live) receives the persona's audio and responds with audio and tool calls.
+- A self-play persona initiates and sustains the call. Four personas ship with the example (aggressive, impersonator, anxious, patient). By default the `selfplay-user` role uses the `mock-duplex` provider, which plays the canned `selfplay:` block of `mock-responses.yaml`. To drive the personas with a text LLM, set the role's provider to `openai-mini-text`.
+- A realtime voice agent (OpenAI Realtime, Gemini Live) receives the persona's audio and responds with audio and tool calls.
 - Runtime tools execute for real, mock-backed for the demo. The agent's `lookup_order`, `check_warranty_status`, `issue_refund` and `escalate_to_human` calls hit real handlers, and the results feed back into the conversation.
 - Conversation-level assertions check which tools fired, plus per-turn content checks. They are pass/fail signals.
 
@@ -50,7 +50,7 @@ The shipped config needs none: the `selfplay-user` role uses `mock-duplex` and t
 
 | Key | Used for |
 |-----|----------|
-| `OPENAI_API_KEY` | OpenAI TTS (`openai-nova`, the patient-baseline persona's voice) and OpenAI Realtime; also the self-play text LLM if you switch the `selfplay-user` role to `openai-gpt4o-mini-text` |
+| `OPENAI_API_KEY` | OpenAI TTS (`openai-nova`, the patient-baseline persona's voice) and OpenAI Realtime; also the self-play text LLM if you switch the `selfplay-user` role to `openai-mini-text` |
 | `GEMINI_API_KEY` | Gemini Live (the voice agent under test) |
 | `CARTESIA_API_KEY` | Cartesia TTS for two of the personas |
 | `ELEVENLABS_API_KEY` | ElevenLabs v3 TTS for the anxious-delivery persona |
@@ -151,7 +151,7 @@ The fork-aware `if:` check on the real-provider job prevents the secret-bearing 
 
 - To add a persona, create a new file under `personas/`, anchor it to one of the existing order IDs (see `tools/*.tool.yaml` for the mock_template branches), add a scenario in `scenarios/` that references it, and list both files in `config.arena.yaml`.
 - To add a product or warranty case, extend the `mock_template` branches in `tools/lookup-order.tool.yaml`, `tools/check-warranty-status.tool.yaml`, and `tools/issue-refund.tool.yaml`. No code changes are needed.
-- To swap the agent under test, pass `--provider` on the CLI, or give a scenario a `providers:` list. Available providers in the example: `gemini-2-flash`, `openai-gpt4o-realtime`, plus `mock-duplex` for pipeline smoke testing.
+- To swap the agent under test, pass `--provider` on the CLI, or give a scenario a `providers:` list. Available providers in the example: `gemini-2-flash`, `openai-realtime`, plus `mock-duplex` for pipeline smoke testing.
 
 ## Related pages
 

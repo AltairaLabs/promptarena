@@ -485,7 +485,7 @@
   },
   {
    "id": 57,
-   "claim": "Per-result field provider (example value openai-gpt4o-mini)",
+   "claim": "Per-result field provider (example value openai-mini)",
    "verdict": "false",
    "evidence": [
     "arena/engine/types.go:56"

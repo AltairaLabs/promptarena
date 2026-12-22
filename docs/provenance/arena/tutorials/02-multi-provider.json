@@ -360,7 +360,7 @@
   },
   {
    "id": 48,
-   "claim": "run prints the loaded provider names: openai-gpt4o-mini, claude-sonnet, gemini-flash",
+   "claim": "run prints the loaded provider names: openai-mini, claude-sonnet, gemini-flash",
    "verdict": "unverified",
    "evidence": [
     "arena/cmd/promptarena/run.go",
@@ -739,7 +739,7 @@
   },
   {
    "id": 95,
-   "claim": "promptarena run --provider openai-gpt4o-mini runs only that provider",
+   "claim": "promptarena run --provider openai-mini runs only that provider",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go",

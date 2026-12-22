@@ -60,7 +60,7 @@ promptarena run \
   --mock-provider \
   --mock-config mock-responses.yaml \
   --scenario customer-support-scenarios \
-  --provider openai-gpt-4o-mini
+  --provider openai-mini
 ```
 
 The mock configuration provides appropriate responses for each turn of the conversation:
@@ -125,7 +125,7 @@ repo.SetResponse("scenario1", 2, "Second turn response")
 // Create mock provider with repository
 mockProvider := providers.NewMockProviderWithRepository(
     "my-provider",
-    "gpt-4",
+    "mock-model",
     false,
     repo,
 )
@@ -143,7 +143,7 @@ if err != nil {
 
 mockProvider := providers.NewMockProviderWithRepository(
     "my-provider",
-    "gpt-4",
+    "mock-model",
     false,
     repo,
 )

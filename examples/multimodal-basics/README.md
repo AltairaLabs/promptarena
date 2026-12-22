@@ -178,9 +178,9 @@ Benefits:
 ### Provider Implementation
 
 Multimodal support requires provider-level implementation:
-- **Gemini 2.0**: Images, audio, video ✅
-- **GPT-4V**: Images ✅
-- **Claude 3**: Images ✅
+- **Gemini**: Images, audio, video ✅
+- **OpenAI**: Images ✅
+- **Claude**: Images ✅
 
 MediaConfig advertises what the prompt supports; actual handling depends on provider capabilities.
 

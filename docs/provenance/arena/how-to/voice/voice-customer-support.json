@@ -50,7 +50,7 @@
    "verdict": "true",
    "evidence": [
     "examples/voice-refund-demo/providers/gemini-2-flash.provider.yaml:10",
-    "examples/voice-refund-demo/providers/openai-gpt4o-realtime.provider.yaml:10"
+    "examples/voice-refund-demo/providers/openai-realtime.provider.yaml:10"
    ]
   },
   {
@@ -334,7 +334,7 @@
   },
   {
    "id": 40,
-   "claim": "Available providers in example: gemini-2-flash, openai-gpt4o-realtime, mock-duplex",
+   "claim": "Available providers in example: gemini-2-flash, openai-realtime, mock-duplex",
    "verdict": "true",
    "evidence": [
     "examples/voice-refund-demo/config.arena.yaml:22",

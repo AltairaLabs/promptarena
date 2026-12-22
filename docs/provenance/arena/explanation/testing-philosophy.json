@@ -383,7 +383,7 @@
   },
   {
    "id": 53,
-   "claim": "Provider id 'openai-gpt4o-mini' is a valid provider id that a config can define and select",
+   "claim": "Provider id 'openai-mini' is a valid provider id that a config can define and select",
    "verdict": "true",
    "evidence": [
     "arena/engine/execution.go:271"
@@ -406,7 +406,7 @@
   },
   {
    "id": 56,
-   "claim": "promptarena run --provider openai-gpt4o-mini takes about 5 minutes and costs about 0.05 per run",
+   "claim": "promptarena run --provider openai-mini takes about 5 minutes and costs about 0.05 per run",
    "verdict": "unverified",
    "evidence": []
   },

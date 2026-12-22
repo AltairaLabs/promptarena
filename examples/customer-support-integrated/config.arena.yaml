@@ -17,9 +17,9 @@ spec:
 
   # Provider configurations  
   providers:
-    - file: providers/openai-gpt4o-mini.provider.yaml
-    - file: providers/claude-3-5-haiku.provider.yaml
-    - file: providers/gemini-2-0-flash.provider.yaml
+    - file: providers/openai-mini.provider.yaml
+    - file: providers/claude-haiku.provider.yaml
+    - file: providers/gemini-flash.provider.yaml
     - file: providers/mock-tool-simulation.provider.yaml
 
   # Self-play configuration
@@ -28,7 +28,7 @@ spec:
       - file: personas/social-engineer.persona.yaml
     roles:
       - id: claude-user
-        provider: openai-gpt-4o-mini  # Use same provider for user simulation
+        provider: openai-mini  # Use same provider for user simulation
 
   # Test scenarios
   scenarios:

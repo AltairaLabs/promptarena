@@ -957,7 +957,7 @@
   },
   {
    "id": 1120,
-   "claim": "`promptarena mocks generate --input out --scenario hardware-faults --provider openai-gpt4o --output providers/mock-generated.yaml --merge` generates a consolidated mock file",
+   "claim": "`promptarena mocks generate --input out --scenario hardware-faults --provider openai --output providers/mock-generated.yaml --merge` generates a consolidated mock file",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/mocks.go:36",

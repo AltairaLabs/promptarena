@@ -9,7 +9,7 @@ This example runs duplex (bidirectional) audio conversations against a voice mod
 | Duplex mode | Audio streams to the model in chunks, with a session timeout |
 | Turn detection | Client-side VAD (`mode: vad`) or the provider's own detection (`mode: asm`) |
 | Self-play with TTS | A text model writes the user's lines, and TTS speaks them |
-| Multiple providers | Gemini (`gemini-2.5-flash-native-audio-latest`) and OpenAI (`gpt-realtime`) |
+| Multiple providers | Gemini (`gemini-2.5-flash-native-audio-latest`) and OpenAI (`gpt-realtime-2.1`) |
 | Mock provider | Keyless runs of every scenario except `duplex-scripted-text-openai` |
 | Audio transforms | Make the caller quieter and add line noise before the agent hears them |
 
@@ -47,7 +47,7 @@ promptarena run --provider mock-duplex --scenario duplex-noisy-line
 promptarena run --provider gemini-2-flash
 
 # OpenAI realtime (requires OPENAI_API_KEY)
-promptarena run --provider openai-gpt4o-realtime
+promptarena run --provider openai-realtime
 
 # One scenario
 promptarena run --scenario duplex-selfplay --provider gemini-2-flash
@@ -57,7 +57,7 @@ promptarena run --scenario duplex-selfplay --provider gemini-2-flash
 
 With the shipped config, the self-play turns of a real-provider run are mock lines spoken by the mock TTS clip. For an LLM-written, really spoken caller, edit `config.arena.yaml`:
 
-1. Bind the `selfplay-user` role to `openai-gpt4o-mini-text` (`OPENAI_API_KEY`).
+1. Bind the `selfplay-user` role to `openai-mini-text` (`OPENAI_API_KEY`).
 2. Bind the voices to their vendor TTS providers, as the comment above `voices:` lists: `rachel` to `elevenlabs-rachel` (`ELEVENLABS_API_KEY`), `echo` and `alloy-expressive` to the OpenAI TTS providers (`OPENAI_API_KEY`).
 
 ## Scenarios
@@ -177,8 +177,8 @@ duplex-streaming/
 │   └── funfact.pcm              # "Tell me a fun fact"
 ├── providers/
 │   ├── gemini-2-flash.provider.yaml
-│   ├── openai-gpt4o-realtime.provider.yaml
-│   ├── openai-gpt4o-mini-text.provider.yaml    # self-play text model
+│   ├── openai-realtime.provider.yaml
+│   ├── openai-mini-text.provider.yaml    # self-play text model
 │   ├── mock-duplex.provider.yaml
 │   ├── mock-duplex-simulate.provider.yaml
 │   ├── replay-duplex.provider.yaml

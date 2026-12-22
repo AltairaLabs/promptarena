@@ -1,9 +1,9 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-gpt4
+  name: openai
 spec:
-  id: "openai-gpt4"
+  id: "openai"
   type: openai
-  model: gpt-4
+  model: gpt-6-luna
 

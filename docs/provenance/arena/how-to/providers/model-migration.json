@@ -218,7 +218,7 @@
   },
   {
    "id": 27,
-   "claim": "providers/openai-gpt4o.provider.yaml exists in the example.",
+   "claim": "providers/openai.provider.yaml exists in the example.",
    "verdict": "false",
    "evidence": [
     "examples/model-migration/config.arena.yaml:19"
@@ -226,7 +226,7 @@
   },
   {
    "id": 28,
-   "claim": "providers/openai-gpt4o-mini.provider.yaml exists in the example.",
+   "claim": "providers/openai-mini.provider.yaml exists in the example.",
    "verdict": "false",
    "evidence": [
     "examples/model-migration/config.arena.yaml:20"

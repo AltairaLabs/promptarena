@@ -8,9 +8,9 @@ spec:
       file: prompts/support-bot.yaml
 
   providers:
-    - file: providers/openai-gpt4o-mini.provider.yaml
-    - file: providers/claude-3-5-haiku.provider.yaml
-    - file: providers/gemini-2-0-flash.provider.yaml
+    - file: providers/openai-mini.provider.yaml
+    - file: providers/claude-haiku.provider.yaml
+    - file: providers/gemini-flash.provider.yaml
 
   scenarios:
     - file: scenarios/support-conversations.scenario.yaml

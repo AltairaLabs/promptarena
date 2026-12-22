@@ -30,7 +30,7 @@ variables-demo/
 │   ├── product-support.yaml           # Tests variable resolution
 │   └── product-enterprise.yaml        # Tests multiple configs from one template
 └── providers/
-    └── openai-gpt4o-mini.yaml
+    └── openai-mini.yaml
 ```
 
 ---
@@ -243,7 +243,7 @@ promptarena run --config arena.yaml --mock-provider --mock-config mock-config.ya
 
 ```bash
 # Run with OpenAI
-promptarena run --config arena.yaml --provider openai-gpt-4o-mini
+promptarena run --config arena.yaml --provider openai-mini
 
 # Run all providers
 promptarena run --config arena.yaml

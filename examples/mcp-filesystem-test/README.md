@@ -30,13 +30,13 @@ node --version
 export OPENAI_API_KEY="your-key-here"
 
 # Run from the project root (you can now use directory path!)
-./bin/promptarena run -c examples/mcp-filesystem-test --provider openai-gpt4o-mini --scenario file-operations
+./bin/promptarena run -c examples/mcp-filesystem-test --provider openai-mini --scenario file-operations
 
 # Or inspect the configuration
 ./bin/promptarena config-inspect -c examples/mcp-filesystem-test --verbose
 
 # Generate Markdown report
-./bin/promptarena run -c examples/mcp-filesystem-test --provider openai-gpt4o-mini --scenario file-operations --format markdown
+./bin/promptarena run -c examples/mcp-filesystem-test --provider openai-mini --scenario file-operations --format markdown
 ```
 
 ## Legacy Go Test
@@ -148,7 +148,7 @@ mcp-filesystem-test/
 ├── scenarios/
 │   └── file-operations.yaml      # Test scenario with 10 turns
 ├── providers/
-│   └── openai-gpt4o-mini.yaml   # OpenAI GPT-4o Mini configuration
+│   └── openai-mini.yaml   # OpenAI configuration
 └── test_workspace/
     └── sample.txt                 # Sample file for testing
 ```

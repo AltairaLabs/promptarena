@@ -210,7 +210,7 @@ PromptKit uses typed file extensions for better IDE integration and discoverabil
 | Type | File Pattern | Example |
 |------|-------------|---------|
 | Arena | `config.arena.yaml` | `config.arena.yaml` |
-| Provider | `*.provider.yaml` | `openai-gpt4.provider.yaml` |
+| Provider | `*.provider.yaml` | `openai.provider.yaml` |
 | Scenario | `*.scenario.yaml` | `support-ticket.scenario.yaml` |
 | Tool | `*.tool.yaml` | `search.tool.yaml` |
 | Persona | `*.persona.yaml` | `curious-customer.persona.yaml` |
@@ -238,9 +238,9 @@ Main Arena configuration file defining:
 
 Individual provider configurations:
 
-- `openai-gpt4o-mini.provider.yaml` - OpenAI GPT-4o Mini
-- `claude-3-5-haiku.provider.yaml` - Anthropic Claude 3.5 Haiku
-- `gemini-2-0-flash.provider.yaml` - Google Gemini 2.0 Flash
+- `openai-mini.provider.yaml` - OpenAI small model
+- `claude-haiku.provider.yaml` - Anthropic Claude Haiku
+- `gemini-flash.provider.yaml` - Google Gemini Flash
 
 **Schema URL:** `https://promptkit.altairalabs.ai/schemas/latest/provider.json`
 

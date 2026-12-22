@@ -34,7 +34,7 @@ The default scenario uses **scripted user turns** for the tenant — a faithful 
 To convert the demo:
 
 1. Add a persona (`personas/savvy-tenant.persona.yaml`) describing the negotiator's strategy.
-2. Add a provider for the persona's LLM (real text provider — `providers/openai-gpt4o-mini-text.provider.yaml`).
+2. Add a provider for the persona's LLM (real text provider — `providers/openai-mini-text.provider.yaml`).
 3. Replace the scripted user turns with one `selfplay-user` block:
 
 ```yaml

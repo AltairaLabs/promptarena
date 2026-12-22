@@ -1,14 +1,12 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-gpt-4o-mini
+  name: openai-mini
 spec:
-  id: openai-gpt-4o-mini
+  id: openai-mini
   type: openai
-  model: gpt-4o-mini
-  pricing:
-    input_cost_per_1k: 0.00015
-    output_cost_per_1k: 0.0006
+  model: gpt-6-luna
+  include_raw_output: false
   defaults:
     temperature: 0.7
     max_tokens: 1500

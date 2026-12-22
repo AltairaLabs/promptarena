@@ -6,7 +6,7 @@ metadata:
 spec:
   id: openai-gpt-4o-mini
   type: openai
-  model: gpt-4o-mini
+  model: gpt-6-luna
   base_url: https://api.openai.com/v1
   
   defaults:
@@ -18,8 +18,4 @@ spec:
     rps: 10
     burst: 20
   
-  pricing:
-    input_cost_per_1k: 0.00015
-    output_cost_per_1k: 0.0006
 
-  pricing_correct_at: "2024-07-18"

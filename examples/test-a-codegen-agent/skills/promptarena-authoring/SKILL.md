@@ -330,7 +330,7 @@ spec:
       - file: personas/social-engineer.persona.yaml
     roles:
       - id: claude-user            # the simulated-user role
-        provider: openai-gpt-4o-mini
+        provider: openai-mini
 ```
 
 ```yaml

@@ -11,7 +11,7 @@ spec:
   
   # Test providers with different token limits
   providers:
-    - file: providers/openai-gpt4.provider.yaml
+    - file: providers/openai.provider.yaml
     - file: providers/anthropic-claude-sonnet.provider.yaml
   
   # Test scenarios with various context policies

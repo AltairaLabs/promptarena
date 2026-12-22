@@ -347,7 +347,7 @@
   },
   {
    "id": 44,
-   "claim": "promptarena run --provider openai-gpt4",
+   "claim": "promptarena run --provider openai",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:26"
@@ -377,7 +377,7 @@
   },
   {
    "id": 48,
-   "claim": "promptarena run --provider openai-gpt4 --ci",
+   "claim": "promptarena run --provider openai --ci",
    "verdict": "true",
    "evidence": [
     "arena/cmd/promptarena/run.go:26"

@@ -1,0 +1,34 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/latest/provider.json
+#
+# A small OpenAI model, text only.
+#
+# Used by the `selfplay-user` role to generate the persona's text turns,
+# which are then synthesized to audio via TTS. Pick a fast model: its latency
+# is part of the pause between turns.
+#
+# Requires OPENAI_API_KEY in the environment. Selfplay drives every scenario
+# in this example — including mock-mode runs against `mock-duplex` — so this
+# key is required to execute the scenarios. The duplex-mode providers
+# (gemini-2-flash, openai-realtime, mock-duplex) return audio and
+# can't generate user-side text.
+#
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Provider
+metadata:
+  name: openai-mini-text
+
+spec:
+  id: openai-mini-text
+  type: openai
+  # Plays the self-play user, whose messages are capped at 200 tokens by
+  # default. A model that reasons first can spend the cap and say nothing, so
+  # this one doesn't reason unless asked to.
+  model: gpt-5.4-mini
+  defaults:
+    temperature: 0.8
+    top_p: 1.0
+    max_tokens: 200
+  additional_config:
+    # The caller speaks first, so the first request has no messages yet. The
+    # Responses API, this model's default, rejects that.
+    api_mode: completions

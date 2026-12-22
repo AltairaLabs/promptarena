@@ -129,4 +129,6 @@ spec:
   model: gpt-4o-mini
 ```
 
+OpenAI retires `gpt-4o-mini` on 2027-01-14, and its newer models reject the `max_tokens` field this provider sends. After that date, use another OpenAI-compatible endpoint that accepts `max_tokens` and returns `logprobs`.
+
 The `openai` type reads `OPENAI_API_KEY` when it calls `api.openai.com`. It works with any OpenAI-compatible endpoint that returns `logprobs`; set `base_url` and a `credential` for those. The agent provider is independent of the classifier, so you can swap `providers/agent-mock.provider.yaml` for a real model as well, or keep the mock agent and test only the policy.

@@ -32,7 +32,7 @@ promptarena run \
   --mock-provider \
   --mock-config mock-responses.yaml \
   --scenario context-unlimited \
-  --provider openai-gpt4
+  --provider openai
 ```
 
 The mock configuration provides appropriate responses for each turn of the conversation, testing context retention and management without requiring real API calls.
