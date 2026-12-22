@@ -126,9 +126,9 @@ func CountResultsByStatus(results []engine.RunResult) (passed, failed int) {
 	return passed, failed
 }
 
-// CountSkipped counts results that were skipped (e.g. a transient provider
-// error that was deliberately skipped rather than failed). Skipped runs are
-// reported separately so they are never silently folded into the pass count.
+// CountSkipped counts results that were skipped: runs that never ran, such as
+// those a run guard stopped. They are reported separately so they are never
+// silently folded into the pass count.
 func CountSkipped(results []engine.RunResult) int {
 	skipped := 0
 	for i := range results {

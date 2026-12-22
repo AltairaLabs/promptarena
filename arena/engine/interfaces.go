@@ -287,7 +287,7 @@ type ConversationResult struct {
 	// matching on the stringified message. nil unless Failed.
 	Err error `json:"-"`
 
-	Skipped    bool   `json:"skipped,omitempty"`     // Whether execution was skipped due to transient provider error
+	Skipped    bool   `json:"skipped,omitempty"`     // Whether the run was skipped, producing no result
 	SkipReason string `json:"skip_reason,omitempty"` // Reason for skipping
 
 	// StopReason classifies why a failed run stopped when it hit a runtime

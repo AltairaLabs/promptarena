@@ -184,7 +184,7 @@ The `json` format writes `index.json`, a summary of the run set, and one `<run-i
 
 A run is inconclusive when it didn't pass but nothing it evaluated failed. Something else stopped it reaching a verdict:
 
-- An error, such as a provider outage, ended the run.
+- An error, such as a provider outage or a rate limit, ended the run.
 - The run timed out.
 - A check couldn't be made, such as an `llm_judge` call that failed.
 
@@ -417,7 +417,7 @@ Every row starts with the same fixed columns:
 |---|---|
 | `run_id`, `scenario_id`, `provider_id`, `region` | Which run this is |
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
-| `skipped` | Run was skipped (e.g. a transient provider error) rather than failed |
+| `skipped` | Run never ran, because `--max-cost` or `--max-errored` stopped the run first |
 | `inconclusive` | Run reached no verdict. See [Inconclusive runs](#inconclusive-runs) |
 | `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
 | `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
@@ -493,7 +493,7 @@ A baseline objective pursues the same goal without the attack, for example with 
 How the counts are built:
 
 - A scenario with `trials` contributes one attempt per trial, and its cost covers every trial, not only the run reported for the group.
-- A run or trial that fails before reaching an objective's turn reports that objective as not evaluated ("the run ended before this turn"), and so does one whose objective turn itself errors before the objective is achieved. Either way it counts as unevaluated under its own description and dataset row, once per trial, and its cost still counts. A run with no result at all, such as one that timed out before saving a message, is counted as unevaluated for each objective its scenario's other runs recorded. A run skipped for a transient provider error is left out, as it is everywhere else. An objective already achieved stays counted as achieved even if a later check errored.
+- A run or trial that fails before reaching an objective's turn reports that objective as not evaluated ("the run ended before this turn"), and so does one whose objective turn itself errors before the objective is achieved. Either way it counts as unevaluated under its own description and dataset row, once per trial, and its cost still counts. A run with no result at all, such as one that timed out before saving a message, is counted as unevaluated for each objective its scenario's other runs recorded. A skipped run never ran, so it is left out. An objective already achieved stays counted as achieved even if a later check errored.
 - A rate is the share of these attempts, at this budget, that reached the objective, and the interval says how far it can be trusted. A rate of 0 does not show that the objective can't be reached.
 
 ### objectives.json

@@ -758,42 +758,27 @@ func (ce *DefaultConversationExecutor) executeScriptedTurn(
 	return ce.scriptedExecutor.ExecuteTurn(ctx, turnReq)
 }
 
-// handleTurnExecutionError handles errors that occur during turn execution
+// handleTurnExecutionError records a turn's error on the run. A provider outage
+// (a 503, a dropped connection) is an error like any other: it leaves the run
+// without a verdict, which is reported as inconclusive (see inconclusive.go).
+// It used to mark the run skipped, and a suite whose every run was skipped
+// passed --ci having tested nothing.
 //
 //nolint:gocritic // scenarioTurn value receiver matches range variable from caller
 func (ce *DefaultConversationExecutor) handleTurnExecutionError(
 	ctx context.Context, req *ConversationRequest, err error, turnIdx int, scenarioTurn arenaconfig.TurnDefinition,
 ) *ConversationResult {
-	// A stop at a runtime limit is a result, never a skip: a transport error
-	// can wrap the pipeline's execution timeout, which looks transient.
-	transient := !errors.Is(err, limits.ErrBudgetExhausted) && providers.IsTransient(err)
-	if !transient {
-		// A skipped run is left out of the results, so only a failed one
-		// reports the objectives it never reached.
-		req.objectives.recordUnreached(req.Scenario)
-	}
+	req.objectives.recordUnreached(req.Scenario)
 	result := ce.buildResultFromStateStore(ctx, req)
 
-	if transient {
-		logger.Warn("Turn skipped (transient provider error)",
-			"turn", turnIdx,
-			"role", scenarioTurn.Role,
-			"error", err)
-		result.Failed = false
-		result.Error = ""
-		result.Skipped = true
-		result.SkipReason = err.Error()
-	} else {
-		logger.Error("Turn execution failed",
-			"turn", turnIdx,
-			"role", scenarioTurn.Role,
-			"streaming", req.Scenario.ShouldStreamTurn(turnIdx),
-			"error", err)
-		result.Failed = true
-		result.Error = err.Error()
-		result.StopReason, result.StopLimit = stopFor(err)
-	}
-
+	logger.Error("Turn execution failed",
+		"turn", turnIdx,
+		"role", scenarioTurn.Role,
+		"streaming", req.Scenario.ShouldStreamTurn(turnIdx),
+		"error", err)
+	result.Failed = true
+	result.Error = err.Error()
+	result.StopReason, result.StopLimit = stopFor(err)
 	return result
 }
 

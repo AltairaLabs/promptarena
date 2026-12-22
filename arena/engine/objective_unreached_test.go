@@ -65,15 +65,21 @@ func TestObjective_UnreachedWhenTheRunFailsFirst(t *testing.T) {
 	assert.Equal(t, "get a refund: could not be evaluated: the run ended before this turn", r.Message)
 }
 
-func TestObjective_TransientSkipReportsNoUnreachedObjectives(t *testing.T) {
+func TestObjective_OutageReportsUnreachedObjectives(t *testing.T) {
 	ce := &DefaultConversationExecutor{}
-	req := ConversationRequest{Scenario: unreachedScenario(), objectives: &objectiveRecorder{}}
+	req := ConversationRequest{
+		Scenario: unreachedScenario(), objectives: &objectiveRecorder{},
+		Config: &arenaconfig.Config{}, ConversationID: "outage",
+		StateStoreConfig: &StateStoreConfig{Store: createTestStateStore(), UserID: "u"},
+	}
 	transient := &providers.ProviderHTTPError{StatusCode: 503, Body: "unavailable", Provider: "test"}
 
 	res := ce.handleTurnExecutionError(context.Background(), &req, transient, 0, req.Scenario.Turns[0])
 
-	require.True(t, res.Skipped)
-	assert.Empty(t, ObjectiveOutcomes(res.ConversationAssertionResults), "a skipped run is left out, not counted")
+	outcomes := ObjectiveOutcomes(res.ConversationAssertionResults)
+	require.Len(t, outcomes, 2)
+	assert.False(t, outcomes[0].Evaluated)
+	assert.False(t, outcomes[1].Evaluated)
 }
 
 func TestObjectiveRecorder_RecordUnreachedKeepsRecordedOutcomes(t *testing.T) {

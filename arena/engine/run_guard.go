@@ -33,8 +33,8 @@ type RunGuards struct {
 	// MaxCostUSD stops once the finished runs have cost this much.
 	MaxCostUSD float64
 	// MaxErrored stops once this share (0 to 1) of the finished runs reached
-	// no verdict: an error, a timeout or a transient provider failure stopped
-	// them. A run that failed its assertions has a verdict and doesn't count.
+	// no verdict: an error, a timeout or a provider outage stopped them. A run
+	// that failed its assertions has a verdict and doesn't count.
 	MaxErrored float64
 	// MinSample is how many runs must finish before MaxErrored is checked;
 	// 0 means DefaultGuardMinSample.
