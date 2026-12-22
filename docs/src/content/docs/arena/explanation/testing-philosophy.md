@@ -91,7 +91,7 @@ A scenario lists the providers it runs against, and every provider produces its 
 
 ```yaml
 spec:
-  providers: [openai-gpt4, claude-sonnet, gemini-pro]
+  providers: [openai, claude-sonnet, gemini-pro]
 ```
 
 The comparison then shows which provider handles edge cases better, which is faster and which costs less.

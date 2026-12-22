@@ -20,9 +20,9 @@ spec:
   # agent-under-test matrix and are looked up by voice bindings below.
   providers:
     - file: providers/gemini-2-flash.provider.yaml
-    - file: providers/openai-gpt4o-realtime.provider.yaml
+    - file: providers/openai-realtime.provider.yaml
     - file: providers/mock-duplex.provider.yaml
-    - file: providers/openai-gpt4o-mini-text.provider.yaml
+    - file: providers/openai-mini-text.provider.yaml
     - file: providers/cartesia-confident-man.provider.yaml
     - file: providers/cartesia-friendly-woman.provider.yaml
     - file: providers/elevenlabs-arnold.provider.yaml
@@ -74,7 +74,7 @@ spec:
         # selfplay calls (which carry `mock_persona_id` in request metadata) to
         # the per-persona `selfplay:` block in mock-responses.yaml; agent-side
         # streaming calls fall through to the per-scenario `scenarios:` block.
-        # Swap to `openai-gpt4o-mini-text` for real-provider recording mode —
+        # Swap to `openai-mini-text` for real-provider recording mode —
         # see README "Real-provider mode" section.
         provider: mock-duplex
 

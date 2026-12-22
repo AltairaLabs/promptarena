@@ -24,8 +24,8 @@ verified:
     - arena/engine/inference_registry.go
     - arena/inspect/render_providers.go
     - arena/templates/builtin/quick-start/template.yaml
-    - examples/customer-support/providers/openai-gpt4o-mini.provider.yaml
-    - examples/mcp-chatbot/providers/openai-gpt4o-mini.provider.yaml
+    - examples/customer-support/providers/openai-mini.provider.yaml
+    - examples/mcp-chatbot/providers/openai-mini.provider.yaml
     - examples/ollama-local/docker-compose.yaml
     - examples/ollama-local/providers/ollama-k8s.provider.yaml
     - examples/ollama-local/providers/ollama-llama.provider.yaml
@@ -112,7 +112,7 @@ spec:
     max_tokens: 2000
 ```
 
-Credentials come from `GEMINI_API_KEY`, or `GOOGLE_API_KEY` when that is unset. Models include `gemini-4-argon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` and `gemini-3.1-pro-preview`.
+Credentials come from `GEMINI_API_KEY`, or `GOOGLE_API_KEY` when that is unset. Models include `gemini-4-carbon`, `gemini-3.8-flash`, `gemini-3.5-flash-lite` and `gemini-3.1-pro-preview`.
 
 ### Claude Code
 

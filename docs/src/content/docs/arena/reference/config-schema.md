@@ -1483,7 +1483,7 @@ spec:
 ```
 
 **Supported Models**:
-- `gemini-4-argon`: Gemini 4 Argon
+- `gemini-4-carbon`: Gemini 4 Carbon
 - `gemini-3.8-flash`: Gemini 3.8 Flash
 - `gemini-3.5-flash-lite`: Gemini 3.5 Flash Lite
 - `gemini-3.1-pro-preview`: Gemini 3.1 Pro (preview)
@@ -1562,7 +1562,7 @@ Uses AWS SDK credential chain:
 ```yaml
 spec:
   type: claude
-  model: claude-3-5-sonnet-20241022
+  model: claude-sonnet-5-5
   platform:
     type: vertex
     region: us-central1

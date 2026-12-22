@@ -510,7 +510,7 @@
   },
   {
    "id": 72,
-   "claim": "Provider names openai-gpt4, claude-sonnet and gemini-pro are defined as provider IDs in the referenced provider files",
+   "claim": "Provider names openai, claude-sonnet and gemini-pro are defined as provider IDs in the referenced provider files",
    "verdict": "unverified",
    "evidence": [
     "arena/arenaconfig/types.go:397"

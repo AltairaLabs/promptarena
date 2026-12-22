@@ -47,7 +47,7 @@ promptarena run --scenario duplex-tools --provider gemini-2-flash --ci
 promptarena run --scenario duplex-tools --provider mock-duplex --ci
 ```
 
-The shipped `config.arena.yaml` binds the `selfplay-user` role to `mock-duplex` and the persona's `alloy-expressive` voice to `mock-tts`, so the mock command needs no keys. For an LLM-written, really spoken caller on the real-provider run, bind the role to `openai-gpt4o-mini-text` and the voice to `openai-alloy-expressive` (both `OPENAI_API_KEY`), as the config comments say.
+The shipped `config.arena.yaml` binds the `selfplay-user` role to `mock-duplex` and the persona's `alloy-expressive` voice to `mock-tts`, so the mock command needs no keys. For an LLM-written, really spoken caller on the real-provider run, bind the role to `openai-mini-text` and the voice to `openai-alloy-expressive` (both `OPENAI_API_KEY`), as the config comments say.
 
 ## The assertion shape
 

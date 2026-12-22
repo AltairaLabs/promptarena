@@ -27,13 +27,13 @@ node --version
 export OPENAI_API_KEY="your-key-here"
 
 # Run from the project root (you can now use directory path!)
-./bin/promptarena run -c examples/mcp-chatbot --provider openai-gpt4o-mini --scenario memory-conversations
+./bin/promptarena run -c examples/mcp-chatbot --provider openai-mini --scenario memory-conversations
 
 # Or inspect the configuration
 ./bin/promptarena config-inspect -c examples/mcp-chatbot --verbose
 
 # Generate Markdown report
-./bin/promptarena run -c examples/mcp-chatbot --provider openai-gpt4o-mini --scenario memory-conversations --format markdown
+./bin/promptarena run -c examples/mcp-chatbot --provider openai-mini --scenario memory-conversations --format markdown
 ```
 
 ## How It Works
@@ -125,7 +125,7 @@ tool_policy:
 
 ```text
 Running Scenario: memory-conversations
-Provider: openai-gpt4o-mini
+Provider: openai-mini
 
 Turn 1:
 User: Hi! My name is Alice and I'm a software engineer.
@@ -151,7 +151,7 @@ mcp-chatbot/
 ├── scenarios/
 │   └── memory-conversations.yaml      # Test scenario with 10 turns
 └── providers/
-    └── openai-gpt4o-mini.yaml        # OpenAI GPT-4o Mini configuration
+    └── openai-mini.yaml        # OpenAI configuration
 ```
 
 ## What Gets Tested

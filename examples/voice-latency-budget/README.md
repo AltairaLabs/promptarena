@@ -38,7 +38,7 @@ Add a real provider config and re-register it in `config.arena.yaml`:
 
 ```yaml
 providers:
-  - file: providers/openai-gpt4o-mini.provider.yaml
+  - file: providers/openai-mini.provider.yaml
   - file: providers/claude-haiku.provider.yaml
   - file: providers/gemini-flash.provider.yaml
 ```

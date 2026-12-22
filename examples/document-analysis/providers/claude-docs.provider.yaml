@@ -5,7 +5,7 @@ metadata:
 spec:
   id: "claude-docs"
   type: claude
-  model: claude-haiku-4-5-20251001
+  model: claude-haiku-5-5
   include_raw_output: true
   # API key loaded from env: ANTHROPIC_API_KEY
   defaults:

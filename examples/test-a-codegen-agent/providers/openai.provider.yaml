@@ -5,7 +5,7 @@ metadata:
 spec:
   id: openai
   type: openai
-  model: gpt-4o
+  model: gpt-6-luna
   base_url: https://api.openai.com/v1
   capabilities:
     - text
@@ -16,9 +16,6 @@ spec:
     temperature: 0.3
     max_tokens: 4096
     top_p: 1.0
-  pricing:
-    input_cost_per_1k: 0.0025
-    output_cost_per_1k: 0.010
   stream_retry:
     enabled: true
     max_attempts: 3

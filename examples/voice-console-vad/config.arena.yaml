@@ -2,7 +2,7 @@
 #
 # Voice Console — VAD (composed) mode
 #
-# Talk to a plain TEXT agent (gpt-4o) by voice. The console records the mic
+# Talk to a plain TEXT agent by voice. The console records the mic
 # until silence (VAD), transcribes via STT, sends a text turn, then speaks the
 # reply via TTS:
 #   promptarena-voice chat --voice \
@@ -10,7 +10,7 @@
 #     --config config.arena.yaml
 #
 # Providers carry roles: the loader routes role:stt -> STT registry and
-# role:tts -> the voices binding; only the role:llm provider (openai-gpt4o) is
+# role:tts -> the voices binding; only the role:llm provider (openai) is
 # the agent. Use headphones (the mic stays open).
 #
 apiVersion: promptkit.altairalabs.ai/v1alpha1
@@ -23,7 +23,7 @@ spec:
       file: prompts/assistant.prompt.yaml
 
   providers:
-    - file: providers/openai-gpt4o.provider.yaml
+    - file: providers/openai.provider.yaml
     - file: providers/openai-stt.provider.yaml
     - file: providers/openai-tts.provider.yaml
 

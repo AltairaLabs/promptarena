@@ -78,7 +78,7 @@
   },
   {
    "id": 9,
-   "claim": "Project file layout: config.arena.yaml, audio/greeting.pcm, prompts/voice-assistant.prompt.yaml, providers/{gemini-live,openai-gpt4o-mini-text,openai-alloy,mock-tts,mock-duplex}.provider.yaml, personas/test-user.persona.yaml, scenarios/voice-selfplay.scenario.yaml",
+   "claim": "Project file layout: config.arena.yaml, audio/greeting.pcm, prompts/voice-assistant.prompt.yaml, providers/{gemini-live,openai-mini-text,openai-alloy,mock-tts,mock-duplex}.provider.yaml, personas/test-user.persona.yaml, scenarios/voice-selfplay.scenario.yaml",
    "verdict": "true",
    "evidence": [
     "examples/duplex-streaming/providers/mock-duplex.provider.yaml",
@@ -332,10 +332,10 @@
   },
   {
    "id": 37,
-   "claim": "Provider spec.type openai with spec.model gpt-4o-mini (openai-gpt4o-mini-text)",
+   "claim": "Provider spec.type openai with spec.model gpt-4o-mini (openai-mini-text)",
    "verdict": "true",
    "evidence": [
-    "examples/duplex-streaming/providers/openai-gpt4o-mini-text.provider.yaml",
+    "examples/duplex-streaming/providers/openai-mini-text.provider.yaml",
     "schemas/v1alpha1/provider.json:105"
    ]
   },

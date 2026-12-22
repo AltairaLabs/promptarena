@@ -4,7 +4,7 @@ metadata:
   name: codegen-agent-test-gemini
   annotations:
     description: |
-      Brief-equipped codegen agent (Gemini 2.5 Flash) authors a PromptArena kit;
+      Brief-equipped codegen agent (Gemini 3.8 Flash) authors a PromptArena kit;
       gates score the result. Live only (real Gemini + Docker). First-look config:
       runs the single refund-assistant scenario.
       Run:

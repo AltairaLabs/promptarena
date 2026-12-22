@@ -276,7 +276,7 @@ metadata:
 
 spec:
   providers:
-    - file: providers/openai-gpt4o.provider.yaml
+    - file: providers/openai.provider.yaml
 
   defaults:
     output:
@@ -285,7 +285,7 @@ spec:
 
   judges:
     - name: default
-      provider: openai-gpt4o
+      provider: openai
 
   evals:
     - file: evals/validate-recording.eval.yaml

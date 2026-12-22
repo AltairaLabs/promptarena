@@ -535,7 +535,7 @@
   },
   {
    "id": 69,
-   "claim": "The generated OpenAI provider is named openai-gpt4o-mini",
+   "claim": "The generated OpenAI provider is named openai-mini",
    "verdict": "false",
    "evidence": []
   },

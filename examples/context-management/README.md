@@ -9,7 +9,7 @@ Context management prevents conversations from exceeding provider token limits b
 
 - **Long conversations**: 20+ turn conversations
 - **Cost optimization**: Reduce tokens sent to provider
-- **Provider limits**: Respect context window sizes (GPT-4: 128k, Claude: 200k)
+- **Provider limits**: Respect context window sizes (they differ by model)
 - **Realistic testing**: Test behavior under production constraints
 
 ## Configuration

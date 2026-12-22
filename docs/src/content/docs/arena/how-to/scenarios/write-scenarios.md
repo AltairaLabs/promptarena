@@ -145,7 +145,7 @@ Write a scenario: the scripted conversation Arena sends to a provider, with the 
 
    ```yaml
    spec:
-     providers: [openai-gpt4, claude-sonnet, gemini-pro]
+     providers: [openai, claude-sonnet, gemini-pro]
    ```
 
 8. To control tool calling, set `tool_policy`:

@@ -422,7 +422,7 @@
   },
   {
    "id": 55,
-   "claim": "Gemini model gemini-4-argon is available",
+   "claim": "Gemini model gemini-4-carbon is available",
    "verdict": "unverified",
    "evidence": []
   },
@@ -1571,7 +1571,7 @@
    "claim": "Directory examples/customer-support/providers/ exists with working provider files",
    "verdict": "true",
    "evidence": [
-    "examples/customer-support/providers/openai-gpt4o-mini.provider.yaml:1"
+    "examples/customer-support/providers/openai-mini.provider.yaml:1"
    ]
   },
   {
@@ -1579,7 +1579,7 @@
    "claim": "Directory examples/mcp-chatbot/providers/ exists with working provider files",
    "verdict": "true",
    "evidence": [
-    "examples/mcp-chatbot/providers/openai-gpt4o-mini.provider.yaml:1"
+    "examples/mcp-chatbot/providers/openai-mini.provider.yaml:1"
    ]
   },
   {

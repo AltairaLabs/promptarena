@@ -45,7 +45,7 @@ spec:
         eval_type: llm_judge_session
         eval_params:
           criteria: "Your evaluation criteria here"
-          judge: gpt-4o-judge   # a name from spec.judges in the arena config
+          judge: mock-judge   # a name from spec.judges in the arena config
         min_score: 0.8
   tags:
     - test

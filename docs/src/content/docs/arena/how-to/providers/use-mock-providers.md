@@ -218,7 +218,7 @@ promptarena run --mock-provider --format junit
 ### Step 3: Real Provider Testing
 
 ```bash
-promptarena run --provider openai-gpt4
+promptarena run --provider openai
 ```
 
 ## CI/CD Integration
@@ -258,7 +258,7 @@ jobs:
         env:
           OPENAI_API_KEY: ${{ secrets.OPENAI_API_KEY }}
         run: |
-          promptarena run --provider openai-gpt4 --ci
+          promptarena run --provider openai --ci
 ```
 
 ## Next Steps

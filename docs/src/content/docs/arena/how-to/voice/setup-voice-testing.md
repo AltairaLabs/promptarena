@@ -32,7 +32,7 @@ verified:
     - examples/duplex-streaming/providers/gemini-2-flash.provider.yaml
     - examples/duplex-streaming/providers/mock-duplex.provider.yaml
     - examples/duplex-streaming/providers/mock-tts.provider.yaml
-    - examples/duplex-streaming/providers/openai-gpt4o-mini-text.provider.yaml
+    - examples/duplex-streaming/providers/openai-mini-text.provider.yaml
     - schemas/v1alpha1/arena.json
     - schemas/v1alpha1/promptconfig.json
     - schemas/v1alpha1/provider.json
@@ -58,7 +58,7 @@ config.arena.yaml
 audio/greeting.pcm
 prompts/voice-assistant.prompt.yaml
 providers/gemini-live.provider.yaml
-providers/openai-gpt4o-mini-text.provider.yaml
+providers/openai-mini-text.provider.yaml
 providers/openai-alloy.provider.yaml
 providers/mock-tts.provider.yaml
 providers/mock-duplex.provider.yaml
@@ -104,7 +104,7 @@ spec:
 
   providers:
     - file: providers/gemini-live.provider.yaml
-    - file: providers/openai-gpt4o-mini-text.provider.yaml  # text LLM for the self-play user
+    - file: providers/openai-mini-text.provider.yaml  # text LLM for the self-play user
     - file: providers/mock-duplex.provider.yaml              # keyless runs
 
   tts_providers:
@@ -124,7 +124,7 @@ spec:
       - file: personas/test-user.persona.yaml
     roles:
       - id: selfplay-user
-        provider: openai-gpt4o-mini-text  # keyless runs: mock-duplex (step 6)
+        provider: openai-mini-text  # keyless runs: mock-duplex (step 6)
 
   defaults:
     output:
@@ -159,13 +159,13 @@ spec:
 The text model that writes the self-play user's lines:
 
 ```yaml
-# providers/openai-gpt4o-mini-text.provider.yaml
+# providers/openai-mini-text.provider.yaml
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-gpt4o-mini-text
+  name: openai-mini-text
 spec:
-  id: openai-gpt4o-mini-text
+  id: openai-mini-text
   type: openai
   model: gpt-5.4-mini
 ```

@@ -22,7 +22,7 @@ spec:
   
   # Providers
   providers:
-    - file: providers/openai-gpt4o-mini.provider.yaml
+    - file: providers/openai-mini.provider.yaml
   
   # Scenarios
   scenarios:

@@ -127,15 +127,15 @@ The default scenario uses scripted user turns. These steps hand the tenant side 
 
    A persona file accepts only the keys in the persona schema. An unknown key, such as a misspelt `system_template`, fails the load.
 
-2. Create `providers/openai-gpt4o-mini-text.provider.yaml`:
+2. Create `providers/openai-mini-text.provider.yaml`:
 
    ```yaml
    apiVersion: promptkit.altairalabs.ai/v1alpha1
    kind: Provider
    metadata:
-     name: openai-gpt4o-mini-text
+     name: openai-mini-text
    spec:
-     id: openai-gpt4o-mini-text
+     id: openai-mini-text
      type: openai
      model: gpt-5.4-mini
    ```
@@ -146,7 +146,7 @@ The default scenario uses scripted user turns. These steps hand the tenant side 
    spec:
      providers:
        - file: providers/mock-provider.yaml
-       - file: providers/openai-gpt4o-mini-text.provider.yaml
+       - file: providers/openai-mini-text.provider.yaml
          group: selfplay
 
      self_play:
@@ -154,7 +154,7 @@ The default scenario uses scripted user turns. These steps hand the tenant side 
          - file: personas/savvy-tenant.persona.yaml
        roles:
          - id: selfplay-user
-           provider: openai-gpt4o-mini-text
+           provider: openai-mini-text
    ```
 
    Arena loads personas only from `self_play.personas`. It does not scan the `personas/` directory.

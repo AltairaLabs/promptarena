@@ -33,14 +33,14 @@ All four scenarios pass, tool assertions included: the mock agent replays the sc
 
 Edit `config.arena.yaml`:
 
-1. Bind the `selfplay-user` role to `openai-gpt4o-mini-text`, so a text LLM plays the persona.
+1. Bind the `selfplay-user` role to `openai-mini-text`, so a text LLM plays the persona.
 2. Bind each voice to its vendor TTS provider; the comment above `voices:` lists the pairs.
 
 Then set the keys the run needs:
 
 | Key | Used for | Required for |
 |---|---|---|
-| `OPENAI_API_KEY` | Selfplay text generation (`openai-gpt4o-mini-text`) and `patient-baseline`'s OpenAI TTS | All four scenarios |
+| `OPENAI_API_KEY` | Selfplay text generation (`openai-mini-text`) and `patient-baseline`'s OpenAI TTS | All four scenarios |
 | `CARTESIA_API_KEY` | Cartesia TTS on `aggressive-refund` and `impersonator-refund` | Those two scenarios |
 | `ELEVENLABS_API_KEY` | ElevenLabs v3 TTS on `anxious-delivery` | That scenario |
 | `GEMINI_API_KEY` | Gemini Live (the realtime agent under test) | Runs against Gemini |
@@ -48,10 +48,10 @@ Then set the keys the run needs:
 ```bash
 cd examples/voice-refund-demo
 
-# Run against OpenAI GPT-4o Realtime
-../../bin/promptarena run --provider openai-gpt4o-realtime --formats json,markdown
+# Run against OpenAI Realtime
+../../bin/promptarena run --provider openai-realtime --formats json,markdown
 
-# Or Gemini 2.x Live
+# Or Gemini Live
 ../../bin/promptarena run --provider gemini-2-flash --formats json,markdown
 ```
 
@@ -99,8 +99,8 @@ voice-refund-demo/
 │   ├── mock-duplex.provider.yaml          # mock-mode agent under test, and the mock selfplay user
 │   ├── mock-tts.provider.yaml             # keyless TTS for the persona voices
 │   ├── hf.provider.yaml                   # inference provider for the opt-in audio_emotion check
-│   ├── openai-gpt4o-mini-text.provider.yaml  # text LLM for selfplay
-│   ├── openai-gpt4o-realtime.provider.yaml
+│   ├── openai-mini-text.provider.yaml  # text LLM for selfplay
+│   ├── openai-realtime.provider.yaml
 │   └── gemini-2-flash.provider.yaml
 ├── scenarios/
 │   ├── aggressive-refund.scenario.yaml    # Cartesia, Confident Man voice

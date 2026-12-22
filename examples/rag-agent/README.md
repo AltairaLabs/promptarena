@@ -38,7 +38,7 @@ metadata:
 spec:
   id: openai-judge
   type: openai
-  model: gpt-4o-mini
+  model: gpt-6-luna
 ```
 
 Register it in `config.arena.yaml` and update the `judges:` entry:

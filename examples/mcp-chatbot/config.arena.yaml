@@ -26,7 +26,7 @@ spec:
 
   # Provider Configuration
   providers:
-    - file: providers/openai-gpt4o-mini.provider.yaml
+    - file: providers/openai-mini.provider.yaml
 
   # Default Settings
   defaults:

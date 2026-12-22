@@ -1,11 +1,11 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-gpt4o-audio-output
+  name: openai-audio-output
 spec:
-  id: openai-gpt4o-audio-output
+  id: openai-audio-output
   type: openai
-  model: gpt-4o-audio-preview
+  model: gpt-audio-1.5
   capabilities:
     - audio
   defaults:

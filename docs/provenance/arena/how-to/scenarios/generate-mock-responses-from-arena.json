@@ -94,7 +94,7 @@
   },
   {
    "id": 12,
-   "claim": "openai-gpt4o is a provider name the run command can select",
+   "claim": "openai is a provider name the run command can select",
    "verdict": "true",
    "evidence": [
     "arena/templates/testdata/2025-11-30T19-49Z_openai-gpt4o_default_hardware-faults_18c25790.json:1"

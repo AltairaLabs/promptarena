@@ -32,9 +32,9 @@ customer-support-integrated/
 │   ├── check-subscription-status.yaml
 │   └── create-support-ticket.yaml
 └── providers/
-    ├── openai-gpt4o-mini.yaml
-    ├── claude-3-5-haiku.yaml
-    └── gemini-2-0-flash.yaml
+    ├── openai-mini.yaml
+    ├── claude-haiku.yaml
+    └── gemini-flash.yaml
 ```
 
 ## Tool Definitions
@@ -148,7 +148,7 @@ promptarena run -c examples/customer-support-integrated/arena.yaml \
 
 # Run with specific provider
 promptarena run -c examples/customer-support-integrated/arena.yaml \
-  --provider claude-3-5-haiku
+  --provider claude-haiku
 ```
 
 ## Self-Play Testing

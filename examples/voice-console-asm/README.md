@@ -26,7 +26,7 @@ Speak naturally; the agent replies in voice. Press `q` or `Ctrl-C` to exit.
 ## Requirements
 
 - PortAudio installed at runtime (`brew install portaudio` on macOS).
-- `OPENAI_API_KEY` (the agent uses `gpt-realtime`).
+- `OPENAI_API_KEY` (the agent uses `gpt-realtime-2.1`).
 - **Headphones** — the mic stays open the whole session; speaker audio feeds
   back into the mic without them. For laptop speakers add `--echo-guard`
   (best-effort).
