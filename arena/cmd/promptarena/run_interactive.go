@@ -126,13 +126,14 @@ func processResults(results []engine.RunResult, params *RunParameters, configFil
 	// Create and save summary
 	successCount, errorCount := countResultsByStatus(results)
 	summary := createResultSummary(results, successCount, errorCount, configFile)
+	summary.StoppedEarly = params.stop
 	if err := repository.SaveSummary(summary); err != nil {
 		log.Printf("Warning: failed to save summary: %v", err)
 	}
 
 	// Handle CI mode errors and failures
 	if params.CIMode {
-		return ciFailure(results)
+		return ciFailure(results, params.stop)
 	}
 
 	return nil
@@ -156,6 +157,10 @@ func runSimulations(cmd *cobra.Command, configPath string) error {
 
 	if runParams.rerun, err = loadRerun(runParams.RerunInconclusive); err != nil {
 		return err
+	}
+
+	if runParams.Estimate {
+		return estimateRun(cfg, runParams, cmd.OutOrStdout())
 	}
 
 	// The TUI renders its own run header and streams logs into a panel, so on
@@ -214,6 +219,10 @@ func executeRuns(cfg *arenaconfig.Config, params *RunParameters) ([]engine.RunRe
 	// fail assertions). We still need to convert and report all results.
 	ctx := context.Background()
 	runIDs, execErr := executeWithMode(ctx, eng, plan, params)
+	if params.stop = eng.RunStop(); params.stop != nil {
+		fmt.Printf("Stopped early: %s. %d of %d runs were not run.\n",
+			params.stop.Detail, params.stop.RunsNotRun, len(plan.Combinations))
+	}
 
 	// Convert results from statestore format — always attempt even with errors,
 	// so that reports are generated for whatever did complete.
@@ -251,6 +260,10 @@ func setupEngine(cfg *arenaconfig.Config, params *RunParameters) (*engine.Engine
 	// artifacts base (<outDir>/artifacts/<runID>) to hooks via SessionEvent metadata.
 	eng.WithOutputDir(params.OutDir)
 
+	if guardErr := eng.SetRunGuards(params.Guards); guardErr != nil {
+		return nil, nil, guardErr
+	}
+
 	if err := configureMockProvider(eng, params); err != nil {
 		return nil, nil, err
 	}
@@ -279,6 +292,19 @@ func setupEngine(cfg *arenaconfig.Config, params *RunParameters) (*engine.Engine
 	}
 
 	return eng, plan, nil
+}
+
+// estimateRun prints what the run would use, without running it.
+func estimateRun(cfg *arenaconfig.Config, params *RunParameters, out io.Writer) error {
+	restoreLogs := quietSetupLogs(true, params)
+	defer restoreLogs()
+	eng, plan, err := setupEngine(cfg, params)
+	if err != nil {
+		return err
+	}
+	defer func() { _ = eng.Close() }()
+	printEstimate(out, eng.EstimatePlan(params.rerun.narrow(plan)))
+	return nil
 }
 
 // configureMockProvider enables mock provider mode if requested.

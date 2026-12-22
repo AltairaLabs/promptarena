@@ -145,6 +145,9 @@ type TrialResults struct {
 	// error or timeout cut them short, or a check such as a judge call could
 	// not be made, and nothing they evaluated failed.
 	InconclusiveTrials int `json:"inconclusive_trials,omitempty"`
+	// TrialsNotRun is the number of trials a run guard (RunGuards) kept from
+	// starting. They are not in TrialCount.
+	TrialsNotRun int `json:"trials_not_run,omitempty"`
 	// TotalCost is the summed cost of every trial, in USD.
 	TotalCost float64 `json:"total_cost,omitempty"`
 	// Objectives summarizes each self-play turn objective across trials.

@@ -63,6 +63,9 @@ func (v *SummaryView) renderTUIMode(vm *viewmodels.SummaryViewModel) string {
 	if vm.HasInconclusive() {
 		sb.WriteString(summaryRow("Inconclusive", vm.GetFormattedInconclusive(), labelStyle, valueStyle))
 	}
+	if vm.HasSkipped() {
+		sb.WriteString(summaryRow("Skipped", vm.GetFormattedSkipped(), labelStyle, valueStyle))
+	}
 	sb.WriteString("\n")
 
 	// Assertions (if any).
@@ -125,6 +128,9 @@ func (v *SummaryView) renderCIMode(vm *viewmodels.SummaryViewModel) string {
 	sb.WriteString(fmt.Sprintf("Failed:           %s\n", vm.GetFormattedFailed()))
 	if vm.HasInconclusive() {
 		fmt.Fprintf(&sb, "Inconclusive:     %s\n", vm.GetFormattedInconclusive())
+	}
+	if vm.HasSkipped() {
+		fmt.Fprintf(&sb, "Skipped:          %s\n", vm.GetFormattedSkipped())
 	}
 	sb.WriteString("\n")
 

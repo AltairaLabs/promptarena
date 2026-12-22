@@ -15,7 +15,9 @@ type SummaryData struct {
 	FailedRuns    int
 	// InconclusiveRuns reached no verdict; they are not in FailedRuns.
 	InconclusiveRuns int
-	TotalTokens      int64
+	// SkippedRuns produced no result.
+	SkippedRuns int
+	TotalTokens int64
 	// Of TotalTokens' input, how much was read from and written to the
 	// providers' prompt caches.
 	CacheReadTokens  int64
@@ -178,6 +180,17 @@ func (vm *SummaryViewModel) HasInconclusive() bool {
 func (vm *SummaryViewModel) GetFormattedInconclusive() string {
 	return fmt.Sprintf("%d (%s)", vm.data.InconclusiveRuns,
 		theme.FormatPercentage(vm.data.InconclusiveRuns, vm.data.TotalRuns))
+}
+
+// HasSkipped returns true if any run was skipped
+func (vm *SummaryViewModel) HasSkipped() bool {
+	return vm.data.SkippedRuns > 0
+}
+
+// GetFormattedSkipped returns formatted skipped runs with percentage
+func (vm *SummaryViewModel) GetFormattedSkipped() string {
+	return fmt.Sprintf("%d (%s)", vm.data.SkippedRuns,
+		theme.FormatPercentage(vm.data.SkippedRuns, vm.data.TotalRuns))
 }
 
 // GetFormattedAvgDurationWithSuffix returns formatted average duration with suffix

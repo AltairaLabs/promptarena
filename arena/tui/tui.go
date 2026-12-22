@@ -798,7 +798,7 @@ func (m *Model) buildSummaryFromStateStore(outputDir string) *Summary {
 // assertion totals — to the TUI's buildSummaryFromStateStore, which mirrors
 // this loop for its in-model activeRuns.
 func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []string, outputDir string) *Summary {
-	success, failed, inconclusive := 0, 0, 0
+	success, failed, inconclusive, skipped := 0, 0, 0, 0
 	var totalCost float64
 	var totalTokens, cacheRead, cacheWrite int64
 	var totalDuration time.Duration
@@ -835,10 +835,13 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 		assertionsFailed := res.ConversationAssertions.Total > 0 && !res.ConversationAssertions.Passed
 		if res.Inconclusive {
 			inconclusive++
-		} else if res.Error != "" || assertionsFailed {
+		} else if !res.Skipped && (res.Error != "" || assertionsFailed) {
 			failed++
 		}
 		switch {
+		case res.Skipped:
+			// Neither passed nor failed, as in every report.
+			skipped++
 		case res.Error != "":
 			errors = append(errors, ErrorInfo{
 				RunID:    res.RunID,
@@ -880,6 +883,7 @@ func SummaryFromStore(ctx context.Context, store runResultStorer, runIDs []strin
 		SuccessCount:     success,
 		FailedCount:      failed,
 		Inconclusive:     inconclusive,
+		Skipped:          skipped,
 		TotalCost:        totalCost,
 		TotalTokens:      totalTokens,
 		CacheReadTokens:  cacheRead,
@@ -1008,8 +1012,11 @@ type Summary struct {
 	// Inconclusive counts runs that reached no verdict; they are in neither
 	// SuccessCount nor FailedCount.
 	Inconclusive int
-	TotalCost    float64
-	TotalTokens  int64
+	// Skipped counts runs that never ran, or that a transient provider error
+	// stopped.
+	Skipped     int
+	TotalCost   float64
+	TotalTokens int64
 	// Of TotalTokens' input, how much was read from and written to the
 	// providers' prompt caches.
 	CacheReadTokens  int64
@@ -1103,6 +1110,7 @@ func convertSummaryToData(summary *Summary) *viewmodels.SummaryData {
 		CompletedRuns:    summary.SuccessCount,
 		FailedRuns:       summary.FailedCount,
 		InconclusiveRuns: summary.Inconclusive,
+		SkippedRuns:      summary.Skipped,
 		TotalTokens:      summary.TotalTokens,
 		CacheReadTokens:  summary.CacheReadTokens,
 		CacheWriteTokens: summary.CacheWriteTokens,

@@ -81,9 +81,40 @@ promptarena run --ci --formats json,junit --out out --rerun-inconclusive out
 ```
 
 `--rerun-inconclusive` reads the `json` results in the directory it names, so the
-first run needs the `json` format. It runs each inconclusive scenario again with
-all its trials. The new reports hold the earlier results with the re-run ones
+first run needs the `json` format. It runs each inconclusive or skipped scenario
+again with all its trials. The new reports hold the earlier results with the re-run ones
 replaced, and the exit code covers them all.
+
+### Bound a long run
+
+Many scenarios, trials and self-play turns on real models can take hours and real
+money. Check the size of a run before you start it:
+
+```bash
+promptarena run --estimate
+```
+
+The estimate counts every reply at its `max_tokens` and every self-play turn at its
+`max_turns`, priced as each provider prices its calls. Judges, embeddings, speech,
+tool definitions and the extra calls of a tool loop aren't counted.
+
+Then stop the run if it costs too much or the providers are failing:
+
+```bash
+promptarena run --ci --formats json --out out --max-cost 20 --max-errored 0.3 --min-sample 10
+```
+
+- `--max-cost` starts no more runs once the finished ones have cost that much. The
+  runs in flight finish, so the total can go over by up to `--concurrency` runs. The
+  cost is the one the reports show.
+- `--max-errored` starts no more runs once that share of the finished ones errored
+  before a verdict. A run that failed its assertions doesn't count. Nothing is
+  checked until `--min-sample` runs have finished.
+
+Each trial counts as a run. Runs that never started are reported as skipped, and a
+scenario that ran only some of its trials is inconclusive unless it had already
+failed. `index.json` says why the run stopped in `stopped_early`, and `--ci` exits
+`3` when nothing failed. To finish the rest later, use `--rerun-inconclusive out`.
 
 ## Report formats
 

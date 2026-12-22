@@ -168,11 +168,12 @@ func init() {
 	runCmd.Flags().IntP("concurrency", "j", 6, "Number of concurrent workers")
 	runCmd.Flags().StringP("out", "o", "out", "Output directory")
 	runCmd.Flags().String(flagRerunInconclusive, "",
-		"Re-run only the inconclusive scenarios of an earlier run's results directory, "+
+		"Re-run only the inconclusive and skipped scenarios of an earlier run's results directory, "+
 			"and report them with its other results")
 	runCmd.Flags().Bool("ci", false,
 		"CI mode: no TUI, plain output, exit non-zero when a run errors or an assertion fails "+
 			"(3 when runs were only inconclusive)")
+	registerGuardFlags(runCmd)
 	runCmd.Flags().Bool("simple", false,
 		"Simple mode: no TUI, styled output with a live status bar; exits 0 on failures (use --ci to fail a build)")
 	runCmd.Flags().Bool("html", false, "Deprecated: the HTML report was removed; produces markdown instead")
@@ -265,9 +266,15 @@ type RunParameters struct {
 	EvalTypes         []string // Filter to specific eval types
 	// RerunInconclusive is the results directory --rerun-inconclusive names.
 	RerunInconclusive string
-	rerun             *rerun
-	ConfigFile        string // Configuration file name for TUI display
-	TotalRuns         int    // Total number of runs for TUI progress
+	// Guards stop the run early (--max-cost, --max-errored, --min-sample).
+	Guards engine.RunGuards
+	// Estimate prints what the run would use instead of running it.
+	Estimate bool
+	// stop is why the run stopped early, once it has run.
+	stop       *engine.RunStop
+	rerun      *rerun
+	ConfigFile string // Configuration file name for TUI display
+	TotalRuns  int    // Total number of runs for TUI progress
 
 	// Audio monitor settings (real-time duplex audio)
 	AudioMonitorMode string // "auto" | "on" | "off"
@@ -352,6 +359,9 @@ func extractBasicFlags(cmd *cobra.Command, params *RunParameters) error {
 	}
 	if f := cmd.Flags().Lookup(flagRerunInconclusive); f != nil {
 		params.RerunInconclusive = f.Value.String()
+	}
+	if guardErr := extractGuardFlags(cmd, params); guardErr != nil {
+		return guardErr
 	}
 	if params.SkipPackEvals, err = cmd.Flags().GetBool("skip-pack-evals"); err != nil {
 		return fmt.Errorf("failed to get skip-pack-evals flag: %w", err)
