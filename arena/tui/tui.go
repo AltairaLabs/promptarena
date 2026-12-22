@@ -1012,8 +1012,7 @@ type Summary struct {
 	// Inconclusive counts runs that reached no verdict; they are in neither
 	// SuccessCount nor FailedCount.
 	Inconclusive int
-	// Skipped counts runs that never ran, or that a transient provider error
-	// stopped.
+	// Skipped counts runs that never ran, such as those a run guard stopped.
 	Skipped     int
 	TotalCost   float64
 	TotalTokens int64

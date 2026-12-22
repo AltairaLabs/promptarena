@@ -125,8 +125,8 @@ func TestCountResultsByStatus(t *testing.T) {
 }
 
 func TestCountResultsByStatus_SkippedNotCountedAsPassed(t *testing.T) {
-	// A skipped run (e.g. a transient provider error that was deliberately
-	// skipped) produced no result. It must NOT be counted as a clean pass —
+	// A skipped run (one a run guard kept from starting, say) produced no
+	// result. It must NOT be counted as a clean pass —
 	// that is the false-green that hides aborted runs. It is also not a hard
 	// failure; it belongs in its own skipped bucket.
 	testResults := []engine.RunResult{
@@ -136,7 +136,7 @@ func TestCountResultsByStatus_SkippedNotCountedAsPassed(t *testing.T) {
 	passed, failed := results.CountResultsByStatus(testResults)
 
 	assert.Equal(t, 0, passed, "a skipped run must not be counted as passed")
-	assert.Equal(t, 0, failed, "a transient skip is not a hard failure")
+	assert.Equal(t, 0, failed, "a skip is not a hard failure")
 }
 
 func TestSummaryBuilder_BuildSummary_SkippedSurfaced(t *testing.T) {

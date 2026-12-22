@@ -46,7 +46,9 @@ func TestConversationExecutor_HandleTurnExecutionError(t *testing.T) {
 	require.Equal(t, "failed", result.Error)
 }
 
-func TestConversationExecutor_HandleTurnExecutionError_TransientSkipped(t *testing.T) {
+func TestConversationExecutor_HandleTurnExecutionError_OutageIsAnErrorNotASkip(t *testing.T) {
+	// Skipping the run cleared its error, and a suite whose every run hit the
+	// outage passed --ci having tested nothing.
 	ce := &DefaultConversationExecutor{}
 	req := ConversationRequest{
 		Scenario: &arenaconfig.Scenario{},
@@ -54,10 +56,9 @@ func TestConversationExecutor_HandleTurnExecutionError_TransientSkipped(t *testi
 	transientErr := &providers.ProviderHTTPError{StatusCode: 503, URL: "https://api.example.com/v1/chat", Body: "service unavailable", Provider: "test"}
 	result := ce.handleTurnExecutionError(context.Background(), &req, transientErr, 0, arenaconfig.TurnDefinition{Role: "user"})
 
-	require.True(t, result.Skipped, "transient error should mark result as skipped")
-	require.False(t, result.Failed, "transient error should not mark result as failed")
-	require.Empty(t, result.Error, "transient error should not set Error field")
-	require.Contains(t, result.SkipReason, "503")
+	require.False(t, result.Skipped)
+	require.True(t, result.Failed)
+	require.Contains(t, result.Error, "503")
 }
 
 func TestConversationExecutor_HandleTurnExecutionError_NonTransientFails(t *testing.T) {
