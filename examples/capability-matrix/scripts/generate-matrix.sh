@@ -66,10 +66,9 @@ PROVIDER_CONFIG='{
       {"id": "openai-gpt55-pro", "name": "GPT-5.5 Pro"},
       {"id": "openai-gpt54", "name": "GPT-5.4"},
       {"id": "openai-gpt54-mini", "name": "GPT-5.4 Mini"},
-      {"id": "openai-gpt54-nano", "name": "GPT-5.4 Nano"},
+      {"id": "openai-gpt54-nano", "name": "GPT-5.4 Nano", "note": "Retires 2027-04-01; replaced by GPT-6 Luna"},
       {"id": "openai-gpt52", "name": "GPT-5.2"},
-      {"id": "openai-gpt52-pro", "name": "GPT-5.2 Pro"},
-      {"id": "openai-o3", "name": "o3"}
+      {"id": "openai-gpt52-pro", "name": "GPT-5.2 Pro"}
     ]
   },
   "Anthropic": {
