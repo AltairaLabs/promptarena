@@ -64,7 +64,7 @@ func (r *STTRegistry) GetForProvider(p *config.Provider) (stt.Service, error) {
 }
 
 // createOpenAI creates an OpenAI STT service. When model is empty, the adapter's
-// default (whisper-1) applies; pass a specific model to override.
+// default (gpt-transcribe) applies; pass a specific model to override.
 // stt.OpenAIOption is a type alias for base.HTTPServiceOption, so base.WithModel
 // is accepted directly.
 func (r *STTRegistry) createOpenAI(model string) (stt.Service, error) {

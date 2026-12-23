@@ -3,8 +3,8 @@ kind: Scenario
 metadata:
   name: imagen-generation
   annotations:
-    description: 'Tests Google Imagen 4.0 image generation with PNG format validation.
-      Imagen only generates PNG format images.
+    description: 'Tests image generation with Google Gemini image models, and that
+      the result is an image file.
 
       '
 spec:
@@ -25,6 +25,7 @@ spec:
       params:
         formats:
         - png
+        - jpeg
   - role: user
     parts:
     - type: text
@@ -34,6 +35,7 @@ spec:
       params:
         formats:
         - png
+        - jpeg
     - type: content_includes
       params:
         patterns:

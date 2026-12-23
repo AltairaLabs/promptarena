@@ -109,32 +109,16 @@ func TestCreateProviderImpl_CredentialFileIsRelativeToConfig(t *testing.T) {
 	assert.Equal(t, "Bearer file-key", rec.headers()[0])
 }
 
-func TestResolveLLMCredential_VendorHostsKeepTheirDefaultKey(t *testing.T) {
+// The same rule covers the vendor's own address written out: a base_url gets
+// the key the config names for it. With neither, the default key is used.
+func TestResolvedProviderSpec_DefaultKeyNeedsNoBaseURL(t *testing.T) {
 	t.Setenv("OPENAI_API_KEY", "sk-openai")
-	t.Setenv("ANTHROPIC_API_KEY", "sk-ant")
-	t.Setenv("GEMINI_API_KEY", "g-key")
-	cases := []struct {
-		typ, baseURL, want string
-	}{
-		{"openai", "", "sk-openai"},
-		{"openai", "https://api.openai.com/v1", "sk-openai"},
-		{"claude", "https://api.anthropic.com", "sk-ant"},
-		{"gemini", "https://generativelanguage.googleapis.com/v1beta", "g-key"},
-		{"openai", "https://openrouter.ai/api/v1", ""},
-		{"claude", "http://localhost:4000", ""},
-		{"openai", "https://api.openai.com.evil.example/v1", ""},
-	}
-	for _, c := range cases {
-		t.Run(c.typ+" "+c.baseURL, func(t *testing.T) {
-			p := &config.Provider{ID: "p", Type: c.typ, BaseURL: c.baseURL}
-			cred, err := resolveLLMCredential(context.Background(),
-				credentials.ResolverConfig{ProviderType: c.typ}, p)
-			require.NoError(t, err)
-			got := ""
-			if k, ok := cred.(*credentials.APIKeyCredential); ok {
-				got = k.APIKey()
-			}
-			assert.Equal(t, c.want, got)
-		})
-	}
+	spec, err := resolvedProviderSpec(t.TempDir(), &config.Provider{ID: "p", Type: "openai", Model: "m"})
+	require.NoError(t, err)
+	key, ok := spec.Credential.(*credentials.APIKeyCredential)
+	require.True(t, ok)
+	assert.Equal(t, "sk-openai", key.APIKey())
+
+	withheld := credentials.ForBaseURL(spec.Credential, "p", "openai", "https://api.openai.com/v1")
+	assert.True(t, credentials.IsWithheld(withheld), "the runtime tells a default key from one the config names")
 }
