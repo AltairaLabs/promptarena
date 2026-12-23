@@ -5,7 +5,6 @@ metadata:
 spec:
   type: openai
   model: gpt-6-luna
-  base_url: https://api.openai.com/v1
   include_raw_output: true
   defaults:
     temperature: 0.7

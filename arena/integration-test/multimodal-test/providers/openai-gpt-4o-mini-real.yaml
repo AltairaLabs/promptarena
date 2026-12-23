@@ -7,7 +7,6 @@ spec:
   id: openai-gpt-4o-mini
   type: openai
   model: gpt-6-luna
-  base_url: https://api.openai.com/v1
   
   defaults:
     temperature: 0.7
