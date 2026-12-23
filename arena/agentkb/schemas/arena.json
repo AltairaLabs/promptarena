@@ -606,6 +606,10 @@
       "type": "object",
       "description": "ClientConfig simulates the user's side of a conversation, such as a browser or a phone: its state, and how it answers the client-mode tools the agent calls."
     },
+    "ClientState": {
+      "type": "object",
+      "description": "ClientState is a set of client state values, by top-level key."
+    },
     "ClientToolConfig": {
       "properties": {
         "returns": {
@@ -4950,7 +4954,7 @@
           "description": "ConsentOverrides controls consent simulation for client-side tools.\nKeys are tool names, values are \"grant\", \"deny\", or \"timeout\"."
         },
         "client_state": {
-          "type": "object",
+          "$ref": "#/$defs/ClientState",
           "description": "ClientState changes the scenario's client before this turn's message is\nsent, by top-level key: the user moved, or did something in the app."
         },
         "perturbations": {

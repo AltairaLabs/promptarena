@@ -1234,7 +1234,7 @@ type TurnDefinition struct {
 	ConsentOverrides map[string]string `json:"consent_overrides,omitempty" yaml:"consent_overrides,omitempty"`
 	// ClientState changes the scenario's client before this turn's message is
 	// sent, by top-level key: the user moved, or did something in the app.
-	ClientState map[string]any `json:"client_state,omitempty" yaml:"client_state,omitempty"`
+	ClientState ClientState `json:"client_state,omitempty" yaml:"client_state,omitempty"`
 
 	// Perturbations define variable substitutions for behavioral testing.
 	// Each key is a placeholder name (e.g., "city") and the value is a list of variants.

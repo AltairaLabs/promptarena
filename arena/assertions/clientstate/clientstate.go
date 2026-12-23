@@ -7,14 +7,19 @@
 package clientstate
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"errors"
 	"fmt"
+	"maps"
+	"math/big"
 	"reflect"
 	"regexp"
+	"slices"
 	"strconv"
 	"strings"
+	"time"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 )
@@ -100,10 +105,10 @@ func parse(params map[string]any) (string, func(value any, text string) string, 
 	}
 	if hasEquals {
 		return path, func(value any, _ string) string {
-			if reflect.DeepEqual(normalize(value), normalize(want)) {
+			if equal(Plain(value), Plain(want)) {
 				return ""
 			}
-			return ", want " + jsonText(want)
+			return ", want " + jsonText(Plain(want))
 		}, nil
 	}
 	re, err := regexp.Compile(expr)
@@ -146,17 +151,82 @@ func Lookup(in map[string]any, path string) (any, bool) {
 	return v, true
 }
 
-// normalize gives numbers and maps from YAML, JSON and Go one form to compare.
-func normalize(v any) any {
+// Plain returns a copy of v made only of what JSON holds: objects as
+// map[string]any, lists as []any, text, numbers, booleans and nil. A time that
+// is a whole day, which is what YAML makes of an unquoted date, becomes the
+// date. A value JSON can't hold is returned as it is.
+func Plain(v any) any {
+	switch v := v.(type) {
+	case nil, bool, string, json.Number, int, float64:
+		return v
+	case time.Time:
+		if v.Equal(v.Truncate(day)) {
+			return v.Format(time.DateOnly)
+		}
+		return v.Format(time.RFC3339Nano)
+	case map[string]any:
+		out := make(map[string]any, len(v))
+		for key, item := range v {
+			out[key] = Plain(item)
+		}
+		return out
+	case map[any]any:
+		out := make(map[string]any, len(v))
+		for key, item := range v {
+			out[fmt.Sprint(key)] = Plain(item)
+		}
+		return out
+	case []any:
+		out := make([]any, len(v))
+		for i, item := range v {
+			out[i] = Plain(item)
+		}
+		return out
+	}
 	data, err := json.Marshal(v)
 	if err != nil {
 		return v
 	}
+	dec := json.NewDecoder(bytes.NewReader(data))
+	dec.UseNumber()
 	var out any
-	if json.Unmarshal(data, &out) != nil {
+	if dec.Decode(&out) != nil {
 		return v
 	}
 	return out
+}
+
+const day = 24 * time.Hour
+
+// equal compares two plain values, numbers by value, so 1 equals 1.0.
+func equal(a, b any) bool {
+	switch a := a.(type) {
+	case map[string]any:
+		b, ok := b.(map[string]any)
+		return ok && maps.EqualFunc(a, b, equal)
+	case []any:
+		b, ok := b.([]any)
+		return ok && slices.EqualFunc(a, b, equal)
+	}
+	x, xIsNumber := number(a)
+	y, yIsNumber := number(b)
+	if xIsNumber || yIsNumber {
+		return xIsNumber && yIsNumber && x.Cmp(y) == 0
+	}
+	return reflect.DeepEqual(a, b)
+}
+
+// numberPrecision holds any integer or decimal a tool is likely to use.
+const numberPrecision = 256
+
+func number(v any) (*big.Float, bool) {
+	switch v.(type) {
+	case int, float64, json.Number:
+	default:
+		return nil, false
+	}
+	f, ok := new(big.Float).SetPrec(numberPrecision).SetString(fmt.Sprint(v))
+	return f, ok
 }
 
 func jsonText(v any) string {

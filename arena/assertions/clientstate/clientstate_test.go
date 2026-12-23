@@ -2,7 +2,9 @@ package clientstate
 
 import (
 	"context"
+	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -79,4 +81,28 @@ func TestClientState_Registered(t *testing.T) {
 	h, err := evals.NewEvalTypeRegistry().Get(TypeName)
 	require.NoError(t, err)
 	assert.Equal(t, TypeName, h.Type())
+}
+
+func TestClientState_DatesAndLargeNumbers(t *testing.T) {
+	ctx := WithState(context.Background(), func(context.Context) (map[string]any, error) {
+		return map[string]any{"day": "2026-01-05", "id": json.Number("9007199254740993"), "n": 1}, nil
+	})
+	day := time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC)
+	for name, tc := range map[string]struct {
+		path  string
+		want  any
+		score float64
+	}{
+		"date from yaml":   {"day", day, 1},
+		"another date":     {"day", day.AddDate(0, 0, 1), 0},
+		"large number":     {"id", 9007199254740993, 1},
+		"one less":         {"id", 9007199254740992, 0},
+		"int equals float": {"n", 1.0, 1},
+	} {
+		t.Run(name, func(t *testing.T) {
+			res := eval(t, ctx, map[string]any{"path": tc.path, "equals": tc.want})
+			require.NotNil(t, res.Score)
+			assert.InDelta(t, tc.score, *res.Score, 0, res.Explanation)
+		})
+	}
 }

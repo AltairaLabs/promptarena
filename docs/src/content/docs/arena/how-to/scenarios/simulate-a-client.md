@@ -92,6 +92,7 @@ A tool with `mode: client` runs in the app, browser or device your agent talks t
 - **Scripted turns have no persona.** If the agent calls an `answered_by: persona` tool during one, the run fails. In a scenario with only scripted turns, the config does not load.
 - **The persona stays consistent.** It sees its earlier answers when it writes its next message or fills in another card. Its answers count towards the run's cost.
 - **Failures are told apart.** If the persona's model is unavailable, the run is inconclusive. If the `client` block can't answer a call, for example because the call has no argument that `args.path` names, the run fails.
+- **Placeholders** from a dataset or `perturbations` are not filled in inside `client` and `client_state`.
 - **Voice scenarios** (`duplex`) and objectives with `search` or `rewind` can't have a `client` block.
 
 ## Script the persona's answers

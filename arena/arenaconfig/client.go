@@ -48,9 +48,38 @@ type ClientToolConfig struct {
 	AnsweredBy string `json:"answered_by,omitempty" yaml:"answered_by,omitempty" jsonschema:"enum=persona"`
 }
 
-// validateClients checks every scenario's client block and its turns'
-// client_state.
-func (c *Config) validateClients() error {
+// ClientState is a set of client state values, by top-level key.
+type ClientState map[string]any
+
+// UnmarshalYAML reads the values with dates kept as written.
+func (s *ClientState) UnmarshalYAML(node *yaml.Node) error {
+	datesAsText(node)
+	return node.Decode((*map[string]any)(s))
+}
+
+// UnmarshalYAML reads the block with dates kept as written.
+func (c *ClientConfig) UnmarshalYAML(node *yaml.Node) error {
+	datesAsText(node)
+	type plain ClientConfig
+	return node.Decode((*plain)(c))
+}
+
+// datesAsText has YAML read an unquoted date as the text it is, not as a time,
+// which would reach the agent in another format.
+func datesAsText(node *yaml.Node) {
+	const timestamp, text = "!!timestamp", "!!str"
+	if node.Kind == yaml.ScalarNode && node.ShortTag() == timestamp {
+		node.Tag = text
+	}
+	for _, child := range node.Content {
+		datesAsText(child)
+	}
+}
+
+// ValidateClients checks every scenario's client block and its turns'
+// client_state. Loading a config does it; the engine does it again for one
+// built or changed in Go.
+func (c *Config) ValidateClients() error {
 	modes := c.toolModes()
 	for _, name := range sortedKeys(c.LoadedScenarios) {
 		s := c.LoadedScenarios[name]

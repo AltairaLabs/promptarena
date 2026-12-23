@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
@@ -89,7 +90,9 @@ func clientReport(state *ArenaConversationState) *clientsim.Report {
 		return nil
 	}
 	var r clientsim.Report
-	if json.Unmarshal([]byte(data), &r) != nil {
+	dec := json.NewDecoder(strings.NewReader(data))
+	dec.UseNumber() // large IDs keep their digits
+	if dec.Decode(&r) != nil {
 		return nil
 	}
 	return &r

@@ -2,13 +2,16 @@ package engine
 
 import (
 	"encoding/json"
+	"fmt"
 	"io"
 	"net/http"
 	"net/http/httptest"
 	"strings"
 	"sync"
 	"testing"
+	"time"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -40,7 +43,9 @@ func (r *personaRequest) text(role string) string {
 	return strings.Join(out, "\n")
 }
 
-func (r *personaRequest) asksTool() bool { return strings.Contains(r.text("user"), "needs you to respond") }
+func (r *personaRequest) asksTool() bool {
+	return strings.Contains(r.text("user"), "needs you to respond")
+}
 
 // startPersona serves reply, which returns the text to answer with, or an HTTP
 // status to fail with.
@@ -174,4 +179,73 @@ func TestClientPersona_WrongShapeFails(t *testing.T) {
 			assert.InDelta(t, 0.06, r.Cost.TotalCost, 0.005, "both tries are counted")
 		}
 	})
+}
+
+const factualBuyer = clientKitHead + `Persona
+metadata: {name: buyer}
+spec:
+  id: buyer
+  description: a buyer
+  system_template: "You are a buyer. {{facts}}"
+  goals: [buy]
+  constraints: [be brief]
+  facts: [{id: name, value: Sam}]
+  fact_policy: {on_violation: %s}
+`
+
+// What the app shows the persona, and what it entered there, is not invented.
+func TestClientPersona_StateCountsAsGiven(t *testing.T) {
+	for _, policy := range []string{"flag", "regenerate"} {
+		t.Run(policy, func(t *testing.T) {
+			ps, files := startPersona(t, func(r *personaRequest) (string, int) {
+				switch {
+				case r.asksTool():
+					return `{"hours":"0930 to 1745"}`, http.StatusOK
+				case strings.Contains(r.text("system"), "0930"):
+					return "As I said, 0930 to 1745, for order A-7731.", http.StatusOK
+				}
+				return "It's about order A-7731.", http.StatusOK
+			})
+			files["buyer.persona.yaml"] = fmt.Sprintf(factualBuyer, policy)
+			eng := clientKit(t, strings.Replace(londonClient, "state: {", "state: {order: A-7731, ", 1)+
+				"  turns:\n    - {role: buyer, persona: buyer, turns: 2}\n",
+				"      1:\n"+callAsk+"      2: ok\n      3: ok\n", files)
+			r := runClientKit(t, eng, 1)[0]
+			require.Empty(t, r.Error)
+			require.Len(t, r.ConversationAssertions.Results, 1)
+			fidelity := r.ConversationAssertions.Results[0]
+			assert.Equal(t, true, fidelity.Details["reliable"], fidelity.Message)
+			assert.Len(t, ps.requests, 3, "nothing was regenerated")
+		})
+	}
+}
+
+// Something the app never showed is still invented.
+func TestClientPersona_InventionIsStillFlagged(t *testing.T) {
+	_, files := startPersona(t, func(*personaRequest) (string, int) { return "It's about order B-1234.", http.StatusOK })
+	files["buyer.persona.yaml"] = fmt.Sprintf(factualBuyer, "flag")
+	eng := clientKit(t, strings.Replace(londonClient, "state: {", "state: {order: A-7731, ", 1)+buyerTurn, "      1: ok\n", files)
+	r := runClientKit(t, eng, 1)[0]
+	require.Len(t, r.ConversationAssertions.Results, 1)
+	assert.Contains(t, r.ConversationAssertions.Results[0].Message, `"B-1234"`)
+}
+
+// The run's timeout, not the persona, is what ended the run.
+func TestClientPersona_RunTimeoutIsReportedAsOne(t *testing.T) {
+	_, files := startPersona(t, func(r *personaRequest) (string, int) {
+		if r.asksTool() {
+			time.Sleep(1500 * time.Millisecond)
+		}
+		return politeBuyer(r)
+	})
+	eng := clientKit(t, londonClient+"  turns:\n    - {role: buyer, persona: buyer, turns: 2}\n"+
+		"  conversation_assertions: [{type: content_includes_any, params: {patterns: [ok]}}]\n",
+		"      1: ok\n      2:\n"+callAsk+"      3: ok\n", files)
+	eng.config.Defaults.RunTimeout = "1s"
+	r := runClientKit(t, eng, 1)[0]
+	t.Log(r.Error, r.StopReason, r.StopLimit)
+	assert.Contains(t, r.Error, "run timed out after 1s")
+	assert.Equal(t, limits.LimitMaxExecutionTime, r.StopLimit)
+	assert.Len(t, r.ConversationAssertions.Results, 1, "what happened before it is still checked")
+	assert.True(t, r.Inconclusive)
 }

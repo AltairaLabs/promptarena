@@ -87,6 +87,9 @@ type Session struct {
 	earlier []Answered
 	costs   []types.CostInfo
 	errs    []error
+	// shown is what the persona has been shown of the client, and shownBefore
+	// what it had been shown when it wrote its latest message.
+	shown, shownBefore string
 }
 
 // NewSession returns a run's session over its client. mocks run the
@@ -160,6 +163,29 @@ func (s *Session) Earlier() []Answered {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	return slices.Clone(s.earlier)
+}
+
+// ShowPersona records the text about the client the persona is given to write
+// its next message.
+func (s *Session) ShowPersona(text string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	if text != "" {
+		s.shown += text + "\n"
+	}
+	s.shownBefore = s.shown
+}
+
+// ShownPersona returns what the persona had been shown of the client, and had
+// entered there, when it wrote its latest message. A fact in it was given to
+// the persona, not made up. It is empty on a nil Session.
+func (s *Session) ShownPersona() string {
+	if s == nil {
+		return ""
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return s.shownBefore
 }
 
 // Costs returns what each of the persona's answers cost.

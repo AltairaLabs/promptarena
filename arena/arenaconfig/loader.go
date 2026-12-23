@@ -407,7 +407,7 @@ func (c *Config) loadEvalToolSkillResources(filename string) error {
 	if err := c.validateToolMocks(); err != nil {
 		return err
 	}
-	if err := c.validateClients(); err != nil {
+	if err := c.ValidateClients(); err != nil {
 		return err
 	}
 	return c.loadSkills(filename)

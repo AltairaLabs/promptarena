@@ -36,6 +36,7 @@ func messageOptions(ctx context.Context, req *TurnRequest) (*selfplay.GeneratorO
 			return nil, err
 		}
 		opts.ClientContext = selfplay.ClientContext(state, req.Client.Earlier())
+		req.Client.ShowPersona(opts.ClientContext)
 	}
 	return opts, nil
 }

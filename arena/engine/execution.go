@@ -3,6 +3,7 @@ package engine
 import (
 	"context"
 	"crypto/sha256"
+	"errors"
 	"fmt"
 	"maps"
 	"path/filepath"
@@ -15,6 +16,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/artifacts"
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 	"github.com/AltairaLabs/promptarena/v2/arena/toolresult"
 
@@ -673,7 +675,9 @@ func (e *Engine) executeScenarioRun(
 	if err := rewriteFailures(); err != nil {
 		return saveError(err.Error())
 	}
-	if err := runTools.clientErr(); err != nil {
+	// The run's own timeout stops the persona too, and is already reported.
+	timedOut := runCtx.Err() != nil || convResult.StopLimit == limits.LimitMaxExecutionTime
+	if err := runTools.clientErr(); err != nil && (!timedOut || errors.Is(err, clientsim.ErrMisuse)) {
 		return e.saveRunErrorWithStop(
 			ctx, arenaStore, combo, runID, startTime, err.Error(), clientStopReason(err), "", runEmitter)
 	}

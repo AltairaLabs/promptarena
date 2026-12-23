@@ -27,7 +27,13 @@ var _ Client = (*Local)(nil)
 // NewLocal returns a client that starts from cfg's state. It never writes to
 // cfg, which every run of the scenario shares.
 func NewLocal(cfg *arenaconfig.ClientConfig) *Local {
-	return &Local{tools: cfg.Tools, state: cloneMap(cfg.State)}
+	plain := make(map[string]arenaconfig.ClientToolConfig, len(cfg.Tools))
+	for name, tc := range cfg.Tools {
+		tc.Returns = clone(tc.Returns)
+		tc.Sets = cloneMap(tc.Sets)
+		plain[name] = tc
+	}
+	return &Local{tools: plain, state: cloneMap(cfg.State)}
 }
 
 // Serves reports whether the scenario says what the tool returns or sets.
@@ -160,6 +166,7 @@ func lookup(ref, path string, in map[string]any) (any, error) {
 	return clone(v), nil
 }
 
+// cloneMap copies m into the plain values a path can reach.
 func cloneMap(m map[string]any) map[string]any {
 	out := make(map[string]any, len(m))
 	for key, v := range m {
@@ -168,16 +175,4 @@ func cloneMap(m map[string]any) map[string]any {
 	return out
 }
 
-func clone(v any) any {
-	switch v := v.(type) {
-	case map[string]any:
-		return cloneMap(v)
-	case []any:
-		out := make([]any, len(v))
-		for i, item := range v {
-			out[i] = clone(item)
-		}
-		return out
-	}
-	return v
-}
+func clone(v any) any { return clientstate.Plain(v) }

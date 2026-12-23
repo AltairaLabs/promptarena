@@ -88,7 +88,7 @@ func TestClient_Loads(t *testing.T) {
 			"ask": {AnsweredBy: ClientAnsweredByPersona},
 		},
 	}, s.Client)
-	assert.Equal(t, map[string]any{"location": map[string]any{"lat": 53.8}}, s.Turns[0].ClientState)
+	assert.EqualValues(t, map[string]any{"location": map[string]any{"lat": 53.8}}, s.Turns[0].ClientState)
 }
 
 func TestClient_LoadErrors(t *testing.T) {
@@ -147,4 +147,20 @@ func TestClient_StateFromATurn(t *testing.T) {
 		"  turns:\n    - {role: user, content: hi, client_state: {gps: on}}\n")
 	require.NoError(t, err)
 	assert.Equal(t, "state.gps", cfg.LoadedScenarios["s"].Client.Tools["loc"].Returns)
+}
+
+// YAML reads an unquoted date as a time; a client holds what was written.
+func TestClient_KeepsDatesAsWritten(t *testing.T) {
+	cfg, err := loadClientScenario(t, `  client:
+    state: {day: 2026-01-05, days: [2026-01-06]}
+    tools: {loc: {returns: {at: 2026-01-07T00:00:00Z}, sets: {seen: 2026-01-08}}}
+  turns:
+    - {role: user, content: hi, client_state: {day: 2026-01-09}}
+`)
+	require.NoError(t, err)
+	s := cfg.LoadedScenarios["s"]
+	assert.Equal(t, map[string]any{"day": "2026-01-05", "days": []any{"2026-01-06"}}, s.Client.State)
+	assert.Equal(t, map[string]any{"at": "2026-01-07T00:00:00Z"}, s.Client.Tools["loc"].Returns)
+	assert.Equal(t, map[string]any{"seen": "2026-01-08"}, s.Client.Tools["loc"].Sets)
+	assert.EqualValues(t, map[string]any{"day": "2026-01-09"}, s.Turns[0].ClientState)
 }

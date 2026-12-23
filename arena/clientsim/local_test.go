@@ -4,6 +4,7 @@ import (
 	"context"
 	"encoding/json"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -108,4 +109,26 @@ func TestLocal_DoesNotShareConfig(t *testing.T) {
 	want := map[string]any{"lat": 51.5, "lng": -0.1}
 	assert.Equal(t, want, stateOf(t, b)["location"])
 	assert.Equal(t, want, cfg.State["location"])
+}
+
+// A config built in Go holds whatever types its author used.
+func TestLocal_GoValues(t *testing.T) {
+	type place struct {
+		City string `json:"city"`
+	}
+	cfg := &arenaconfig.ClientConfig{
+		State: map[string]any{
+			"location": map[string]string{"city": "London"}, "shop": place{City: "Leeds"},
+			"orders": map[any]any{1: "A-1"}, "tags": []string{"x", "y"},
+			"day": time.Date(2026, 1, 5, 0, 0, 0, 0, time.UTC),
+		},
+		Tools: map[string]arenaconfig.ClientToolConfig{
+			"get": {Returns: map[string]string{"city": "state.location.city", "shop": "state.shop.city",
+				"order": "state.orders.1", "tag": "state.tags.1", "day": "state.day"}},
+		},
+	}
+	c := NewLocal(cfg)
+	assert.JSONEq(t, `{"city":"London","shop":"Leeds","order":"A-1","tag":"y","day":"2026-01-05"}`, call(t, c, "get", `{}`))
+	require.NoError(t, c.SetState(context.Background(), map[string]any{"location": place{City: "York"}}))
+	assert.Equal(t, map[string]any{"city": "York"}, stateOf(t, c)["location"])
 }

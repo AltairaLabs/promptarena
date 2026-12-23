@@ -256,6 +256,9 @@ func (cg *ContentGenerator) repairInventedSpecifics(
 	for _, k := range []string{VarObjective, VarRewoundMessage, VarRewoundResponse} {
 		given = append(given, baseVariables[k])
 	}
+	if opts != nil {
+		given = append(given, opts.ClientContext)
+	}
 	invented := InventedSpecifics(turn.result.Response.Content, given...)
 	if len(invented) == 0 {
 		return turn, nil

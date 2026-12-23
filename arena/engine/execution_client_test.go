@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"encoding/json"
 	"os"
 	"path/filepath"
 	"strings"
@@ -10,8 +11,11 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 )
 
 const clientKitHead = "apiVersion: promptkit.altairalabs.ai/v1alpha1\nkind: "
@@ -241,11 +245,50 @@ func TestClient_StateIsCheckedAndReported(t *testing.T) {
 			assert.False(t, r.ConversationAssertions.Results[1].Passed)
 
 			require.NotNil(t, r.Client)
-			assert.Equal(t, map[string]any{"location": map[string]any{"city": "Leeds"}, "visits": 1.0}, r.Client.State)
+			assert.Equal(t, map[string]any{"location": map[string]any{"city": "Leeds"}, "visits": json.Number("1")}, r.Client.State)
 			require.Len(t, r.Client.Events, 2)
 			assert.Equal(t, "get_location", r.Client.Events[0].Tool)
 			assert.Equal(t, clientsim.AnsweredByClient, r.Client.Events[0].AnsweredBy)
 			assert.Equal(t, clientsim.AnsweredByTurn, r.Client.Events[1].AnsweredBy)
 		})
 	}
+}
+
+// Composition steps take their tools from a registry, not the run's toolset.
+func TestClient_ServesCompositionSteps(t *testing.T) {
+	eng := clientKit(t, `  client:
+    state: {location: {city: London}}
+    tools:
+      get_location: {sets: {seen: true}, returns: state.location}
+  turns:
+    - {role: user, content: "where am I?"}
+  conversation_assertions:
+    - {type: client_state, params: {path: seen, equals: true}}
+`, "      1: unused\n", nil)
+	eng.config.WorkflowSpec = compositionWorkflow("flow")
+	eng.config.WorkflowSpec.States["start"].PromptTask = "shop"
+	comp := toolComposition("where")
+	comp.Steps[0].Tool = "get_location"
+	eng.config.CompositionSpecs = map[string]*composition.Composition{"flow": comp}
+	eng, err := NewEngineFromConfig(eng.config)
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = eng.Close() })
+
+	r := runClientKit(t, eng, 1)[0]
+	require.Empty(t, r.Error)
+	require.NotNil(t, r.Client)
+	require.Len(t, r.Client.Events, 1)
+	assert.Equal(t, clientsim.AnsweredByClient, r.Client.Events[0].AnsweredBy)
+	require.Len(t, r.ConversationAssertions.Results, 1)
+	assert.True(t, r.ConversationAssertions.Results[0].Passed)
+	assert.Contains(t, r.Messages[len(r.Messages)-1].GetContent(), "London")
+	assert.NotContains(t, eng.toolRegistry.Executors(), "client")
+}
+
+// A config built or changed in Go is checked as a loaded one is.
+func TestClient_GoConfigIsChecked(t *testing.T) {
+	eng := clientKit(t, londonClient+buyerTurn, "      1: ok\n", nil)
+	eng.config.LoadedScenarios["s"].Client.Tools["ask_questions"] = arenaconfig.ClientToolConfig{AnsweredBy: "user"}
+	_, err := NewEngineFromConfig(eng.config)
+	assert.ErrorContains(t, err, `scenario s: client.tools.ask_questions: answered_by: unknown value "user"`)
 }
