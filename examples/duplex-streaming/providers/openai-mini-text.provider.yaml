@@ -14,15 +14,9 @@ metadata:
 spec:
   id: openai-mini-text
   type: openai
-  # Plays the self-play user, whose messages are capped at 200 tokens by
-  # default. A model that reasons first can spend the cap and say nothing, so
-  # this one doesn't reason unless asked to.
+  # A model that doesn't reason first, which would lengthen the pause.
   model: gpt-5.4-mini
   defaults:
     temperature: 0.8
     top_p: 1.0
     max_tokens: 200
-  additional_config:
-    # The caller speaks first, so the first request has no messages yet. The
-    # Responses API, this model's default, rejects that.
-    api_mode: completions

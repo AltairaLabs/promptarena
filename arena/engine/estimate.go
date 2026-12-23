@@ -130,13 +130,14 @@ func (p *planEstimator) selfPlay(
 			return s.WidthOrDefault() * s.BranchingOrDefault()
 		}
 	}
-	message := selfplay.UserTurnMaxTokens(p.e.personas[turn.Persona], natural)
+	limit := selfplay.UserTurnMaxTokens(p.e.personas[turn.Persona], natural)
+	message := selfplay.UserTurnTextTokens(p.e.personas[turn.Persona])
 	persona := p.roleProvider(turn.Role)
 	for d := range depth {
 		next := history
 		for range perDepth(d) {
 			if persona != "" {
-				p.call(persona, history, message)
+				p.call(persona, history, limit)
 			}
 			next = p.exchange(providerID, system, history, message, reply)
 		}

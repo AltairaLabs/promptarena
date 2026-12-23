@@ -134,7 +134,7 @@ func TestAnswerTool_MaxTokens(t *testing.T) {
 	prov := newScriptedProvider(`{"hours":"9"}`)
 	_, _, err := answer(t, prov, hoursQuestion())
 	require.NoError(t, err)
-	assert.Equal(t, 1024, prov.lastRequest(t).MaxTokens)
+	assert.Equal(t, defaultUserTurnMaxTokens, prov.lastRequest(t).MaxTokens)
 
 	persona := overridesTestPersona()
 	persona.Defaults.MaxTokens = intPtr(64)

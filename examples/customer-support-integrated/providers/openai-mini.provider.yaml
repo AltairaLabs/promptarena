@@ -5,9 +5,8 @@ metadata:
 spec:
   id: openai-mini
   type: openai
-  # Plays the self-play user, whose messages are capped at 200 tokens by
-  # default. A model that reasons first can spend the cap and say nothing, so
-  # this one doesn't reason unless asked to.
+  # Plays the self-play user, who writes short messages: a small model that
+  # doesn't reason first is enough.
   model: gpt-5.4-mini
   defaults:
     temperature: 0.7

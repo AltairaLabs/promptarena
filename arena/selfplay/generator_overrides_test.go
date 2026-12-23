@@ -149,7 +149,7 @@ func TestNextUserTurn_MaxTokens(t *testing.T) {
 		want      int
 	}{
 		{name: "default", want: defaultUserTurnMaxTokens},
-		{name: "default with natural termination", natural: true, want: defaultUserTurnMaxTokens + completionMarkerTokens},
+		{name: "default with natural termination", natural: true, want: defaultUserTurnMaxTokens},
 		{name: "persona cap", maxTokens: intPtr(1500), want: 1500},
 		{name: "persona cap is exact with natural termination", maxTokens: intPtr(1500), natural: true, want: 1500},
 	}
@@ -363,4 +363,35 @@ func TestNextUserTurn_SpeaksFirst_MockScript(t *testing.T) {
 	res, err := gen.NextUserTurn(context.Background(), nil, "s1", nil)
 	require.NoError(t, err)
 	assert.Equal(t, "opening line", res.Response.Content)
+}
+
+type cutOffProvider struct {
+	capturingProvider
+	reason string
+}
+
+func (c *cutOffProvider) PredictStream(context.Context, providers.PredictionRequest) (<-chan providers.StreamChunk, error) {
+	ch := make(chan providers.StreamChunk, 1)
+	ch <- providers.StreamChunk{Content: "Hi, I bought a", Delta: "Hi, I bought a", FinishReason: &c.reason}
+	close(ch)
+	return ch, nil
+}
+
+func (c *cutOffProvider) SupportsStreaming() bool { return true }
+
+func TestNextUserTurn_ReportsACutOffMessage(t *testing.T) {
+	for reason, want := range map[string]any{types.FinishReasonMaxOutputTokens: true, types.FinishReasonStop: nil} {
+		prov := &cutOffProvider{*newCapturingProvider(""), reason}
+		res, err := NewContentGenerator(prov, overridesTestPersona()).NextUserTurn(context.Background(), nil, "s1", nil)
+		require.NoError(t, err)
+		assert.Equal(t, "Hi, I bought a", res.Response.Content)
+		assert.Equal(t, want, res.Metadata[MetaCutOff], reason)
+	}
+}
+
+func TestUserTurnTextTokens(t *testing.T) {
+	persona := overridesTestPersona()
+	assert.Equal(t, 300, UserTurnTextTokens(persona))
+	persona.Defaults.MaxTokens = intPtr(64)
+	assert.Equal(t, 64, UserTurnTextTokens(persona))
 }
