@@ -822,7 +822,7 @@
    "claim": "Real TTS requires OPENAI_API_KEY",
    "verdict": "true",
    "evidence": [
-    "examples/duplex-streaming/providers/openai-alloy.provider.yaml"
+    "examples/duplex-streaming/providers/cartesia-friendly-woman.provider.yaml"
    ]
   },
   {

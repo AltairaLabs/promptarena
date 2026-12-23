@@ -158,7 +158,7 @@ Examples showcasing advanced PromptKit capabilities like human-in-the-loop workf
 - **Features**:
 
   - Four scenarios across distinct personas (aggressive, impersonator, anxious, patient)
-  - Multi-vendor expressive TTS (Cartesia, OpenAI nova, ElevenLabs v3) exercising the characterization markup taxonomy
+  - Multi-vendor expressive TTS (Cartesia, ElevenLabs v3) exercising the characterization markup taxonomy
   - `tools_called` + `tools_not_called` conversation assertions enforcing a refund-policy gate (verify warranty → escalate, never refund out-of-policy)
   - `mock_template`-based tool branching on `order_id` so all personas exercise distinct backend outcomes from one tool definition
 

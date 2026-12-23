@@ -23,7 +23,7 @@
 #   cd examples/duplex-streaming
 #   ./sweep-silence-tail.sh [scenario] [provider] [silence-ms-list...]
 #
-# Defaults sweep duplex-scripted-text-openai against gemini-2-flash for
+# Defaults sweep duplex-scripted-text-cartesia against gemini-2-flash for
 # 250 500 1000 1500 2000 ms. Pass any other space-separated list of ms
 # values to override.
 #
@@ -31,7 +31,7 @@
 
 set -u
 
-SCENARIO="${1:-duplex-scripted-text-openai}"
+SCENARIO="${1:-duplex-scripted-text-cartesia}"
 PROVIDER="${2:-gemini-2-flash}"
 shift 2 2>/dev/null || true
 if [[ $# -gt 0 ]]; then

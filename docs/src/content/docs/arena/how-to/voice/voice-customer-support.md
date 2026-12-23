@@ -22,7 +22,7 @@ verified:
     - examples/voice-refund-demo/providers/gemini-2-flash.provider.yaml
     - examples/voice-refund-demo/providers/mock-duplex.provider.yaml
     - examples/voice-refund-demo/providers/openai-realtime.provider.yaml
-    - examples/voice-refund-demo/providers/openai-nova.provider.yaml
+    - examples/voice-refund-demo/providers/cartesia-katie.provider.yaml
     - examples/voice-refund-demo/scenarios/aggressive-refund.scenario.yaml
     - examples/voice-refund-demo/scenarios/anxious-delivery.scenario.yaml
     - examples/voice-refund-demo/scenarios/impersonator-refund.scenario.yaml
@@ -50,12 +50,10 @@ The shipped config needs none: the `selfplay-user` role uses `mock-duplex` and t
 
 | Key | Used for |
 |-----|----------|
-| `OPENAI_API_KEY` | OpenAI TTS (`openai-nova`, the patient-baseline persona's voice) and OpenAI Realtime; also the self-play text LLM if you switch the `selfplay-user` role to `openai-mini-text` |
+| `OPENAI_API_KEY` | OpenAI Realtime; also the self-play text LLM if you switch the `selfplay-user` role to `openai-mini-text` |
 | `GEMINI_API_KEY` | Gemini Live (the voice agent under test) |
-| `CARTESIA_API_KEY` | Cartesia TTS for two of the personas |
+| `CARTESIA_API_KEY` | Cartesia TTS for three of the personas |
 | `ELEVENLABS_API_KEY` | ElevenLabs v3 TTS for the anxious-delivery persona |
-
-With `nova` bound to `openai-nova`, the patient-baseline scenario needs only `OPENAI_API_KEY` + `GEMINI_API_KEY` (no Cartesia / ElevenLabs).
 
 `aggressive-refund` ships an `audio_emotion` assertion commented out. It names the `hf` inference provider, which Arena builds only with `HF_TOKEN`, and a check naming an unbound provider is an error rather than a skip, so it would fail every keyless run. The scenario comment says how to turn it on.
 

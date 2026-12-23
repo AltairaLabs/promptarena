@@ -963,9 +963,13 @@ func (c *Config) validateVoiceBindings() error {
 		if binding.Provider == "" {
 			return fmt.Errorf("voices[%s]: provider is required", binding.ID)
 		}
-		if _, ok := c.LoadedTTSProviders[binding.Provider]; !ok {
+		p, ok := c.LoadedTTSProviders[binding.Provider]
+		if !ok {
 			return fmt.Errorf("voices[%s]: provider id %q not found in tts_providers",
 				binding.ID, binding.Provider)
+		}
+		if p != nil && p.Type == TTSTypeOpenAI {
+			return fmt.Errorf("voices[%s]: provider %s: %s", binding.ID, binding.Provider, OpenAITTSDropped)
 		}
 	}
 	return nil

@@ -25,11 +25,11 @@ spec:
   providers:
     - file: providers/openai.provider.yaml
     - file: providers/openai-stt.provider.yaml
-    - file: providers/openai-tts.provider.yaml
+    - file: providers/cartesia-tts.provider.yaml
 
   voices:
     - id: agent-voice
-      provider: openai-tts
+      provider: cartesia-tts
 
   defaults:
     temperature: 0.7

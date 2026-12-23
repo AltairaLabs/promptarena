@@ -54,6 +54,7 @@ func (v *ConfigValidator) Validate() error {
 	}
 	v.validatePromptConfigs()
 	v.validateProviders()
+	v.validateTTSProviders()
 	v.validateScenarios()
 	v.validateEvals()
 	v.validatePersonas()

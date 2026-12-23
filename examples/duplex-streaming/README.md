@@ -10,7 +10,7 @@ This example runs duplex (bidirectional) audio conversations against a voice mod
 | Turn detection | Client-side VAD (`mode: vad`) or the provider's own detection (`mode: asm`) |
 | Self-play with TTS | A text model writes the user's lines, and TTS speaks them |
 | Multiple providers | Gemini (`gemini-2.5-flash-native-audio-latest`) and OpenAI (`gpt-realtime-2.1`) |
-| Mock provider | Keyless runs of every scenario except `duplex-scripted-text-openai` |
+| Mock provider | Keyless runs of every scenario except `duplex-scripted-text-cartesia` |
 | Audio transforms | Make the caller quieter and add line noise before the agent hears them |
 
 ## Prerequisites
@@ -22,7 +22,7 @@ export GEMINI_API_KEY="your-gemini-api-key"
 export OPENAI_API_KEY="your-openai-api-key"
 ```
 
-The shipped config keeps self-play keyless: the `selfplay-user` role is bound to `mock-duplex`, which writes the user's lines from the `selfplay:` block in `mock-responses.yaml`, and the persona voices `rachel`, `echo` and `alloy-expressive` are bound to `mock-tts`. For self-play against real providers, see [Self-play with real providers](#self-play-with-real-providers).
+The shipped config keeps self-play keyless: the `selfplay-user` role is bound to `mock-duplex`, which writes the user's lines from the `selfplay:` block in `mock-responses.yaml`, and the persona voices `rachel`, `confident-man` and `friendly-woman` are bound to `mock-tts`. For self-play against real providers, see [Self-play with real providers](#self-play-with-real-providers).
 
 ## Quick Start
 
@@ -38,7 +38,7 @@ promptarena run --provider mock-duplex --scenario duplex-tools
 promptarena run --provider mock-duplex --scenario duplex-noisy-line
 ```
 
-`promptarena run --provider mock-duplex` with no `--scenario` runs all 10 scenarios. Without API keys only `duplex-scripted-text-openai` fails: it speaks through the OpenAI `scripted-alloy` voice. The command exits non-zero only with `--ci`.
+`promptarena run --provider mock-duplex` with no `--scenario` runs all 10 scenarios. Without API keys only `duplex-scripted-text-cartesia` fails: it speaks through the Cartesia `scripted-cartesia` voice. The command exits non-zero only with `--ci`.
 
 ### Run with Real Providers
 
@@ -58,7 +58,7 @@ promptarena run --scenario duplex-selfplay --provider gemini-2-flash
 With the shipped config, the self-play turns of a real-provider run are mock lines spoken by the mock TTS clip. For an LLM-written, really spoken caller, edit `config.arena.yaml`:
 
 1. Bind the `selfplay-user` role to `openai-mini-text` (`OPENAI_API_KEY`).
-2. Bind the voices to their vendor TTS providers, as the comment above `voices:` lists: `rachel` to `elevenlabs-rachel` (`ELEVENLABS_API_KEY`), `echo` and `alloy-expressive` to the OpenAI TTS providers (`OPENAI_API_KEY`).
+2. Bind the voices to their vendor TTS providers, as the comment above `voices:` lists: `rachel` to `elevenlabs-rachel` (`ELEVENLABS_API_KEY`), `confident-man` and `friendly-woman` to the Cartesia providers of the same names (`CARTESIA_API_KEY`).
 
 ## Scenarios
 
@@ -183,9 +183,8 @@ duplex-streaming/
 │   ├── mock-duplex-simulate.provider.yaml
 │   ├── replay-duplex.provider.yaml
 │   ├── elevenlabs-rachel.provider.yaml         # TTS
-│   ├── openai-alloy.provider.yaml              # TTS
-│   ├── openai-alloy-expressive.provider.yaml   # TTS
-│   ├── openai-echo.provider.yaml               # TTS
+│   ├── cartesia-confident-man.provider.yaml    # TTS
+│   ├── cartesia-friendly-woman.provider.yaml   # TTS
 │   ├── mock-tts.provider.yaml                  # TTS
 │   └── mock-tts-alt.provider.yaml              # TTS
 ├── scenarios/                   # The 10 scenarios listed in config.arena.yaml
@@ -225,9 +224,9 @@ To check the configuration only:
 
 Duplex runs need a provider that streams audio input: Gemini, an OpenAI realtime model (a model name containing `realtime`), the replay provider or the mock provider (`mock-duplex`). Pass one of them with `--provider`.
 
-### `openAI TTS requires OPENAI_API_KEY environment variable`
+### `cartesia TTS requires CARTESIA_API_KEY environment variable`
 
-A voice is bound to an OpenAI TTS provider. Set `OPENAI_API_KEY`, or bind the voice to `mock-tts` in `voices:`.
+A voice is bound to a Cartesia TTS provider. Set `CARTESIA_API_KEY`, or bind the voice to `mock-tts` in `voices:`.
 
 ### Turns cut off or run together
 

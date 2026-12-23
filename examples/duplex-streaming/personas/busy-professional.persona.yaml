@@ -11,7 +11,7 @@ metadata:
 
 spec:
   id: busy-professional
-  voice: alloy-expressive
+  voice: friendly-woman
   description: "A busy professional checking weather, schedule, and setting reminders"
 
   # System prompt for generating user messages
@@ -57,6 +57,6 @@ spec:
     # Opt into TTS characterization markup. The persona naturally hits
     # moments of light impatience ("[sighs]") and brief warmth
     # ("[smile]") — markup tags surface those shifts to the listener
-    # when paired with an expressive provider (gpt-4o-mini-tts /
+    # when paired with an expressive provider (Cartesia /
     # eleven_v3 / cartesia).
     expressive: true

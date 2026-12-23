@@ -19,7 +19,7 @@ verified:
     - arena/selfplay/tts_registry.go
     - arena/turnexecutors/audio_file_source.go
     - examples/duplex-streaming/providers/mock-tts.provider.yaml
-    - examples/duplex-streaming/providers/openai-alloy.provider.yaml
+    - examples/duplex-streaming/providers/cartesia-friendly-woman.provider.yaml
     - examples/voice-refund-demo/config.arena.yaml
     - schemas/v1alpha1/provider.json
     - schemas/v1alpha1/scenario.json
@@ -208,10 +208,11 @@ Personas and scripted-text scenarios reference those IDs.
 
 | `type` | `spec.voice` |
 |--------|--------------|
-| `openai` | `alloy`, `echo`, `fable`, `onyx`, `nova` or `shimmer` |
 | `elevenlabs` | A voice ID from your ElevenLabs account |
 | `cartesia` | A voice ID from your Cartesia account |
 | `mock` | - |
+
+OpenAI voices aren't supported. OpenAI shuts its text-to-speech models down on 2027-01-06, and the replacement may not say the exact text it is given. A config with a voice bound to a `type: openai` provider fails to load. OpenAI Realtime as the agent under test isn't affected.
 
 ### Arena-Level Declaration
 
@@ -219,12 +220,12 @@ Personas and scripted-text scenarios reference those IDs.
 # config.arena.yaml
 spec:
   tts_providers:
-    - file: providers/openai-alloy.provider.yaml
+    - file: providers/cartesia-friendly-woman.provider.yaml
     - file: providers/mock-tts.provider.yaml
 
   voices:
-    - id: alloy
-      provider: openai-alloy
+    - id: friendly-woman
+      provider: cartesia-friendly-woman
 ```
 
 ### Persona Voice Assignment
@@ -235,7 +236,7 @@ A persona's `voice` field holds a voice ID. Self-play turns using that persona u
 # personas/curious-customer.persona.yaml
 spec:
   id: curious-customer
-  voice: alloy   # references the voice catalog id above
+  voice: friendly-woman   # references the voice catalog id above
   system_template: |
     You are a curious customer ...
 ```
@@ -247,7 +248,7 @@ Scripted-text duplex scenarios (turns with `content:` instead of audio `parts:`)
 ```yaml
 spec:
   id: my-scripted-scenario
-  voice: alloy   # references the voice catalog id above
+  voice: friendly-woman   # references the voice catalog id above
   turns:
     - role: user
       content: "Hello, can you hear me?"
@@ -260,7 +261,7 @@ spec:
 ```yaml
 spec:
   id: my-voice-probe
-  voices: [alloy, rachel]   # trial 0 in alloy, trial 1 in rachel, trial 2 in alloy, ...
+  voices: [friendly-woman, rachel]   # trial 0 friendly-woman, trial 1 rachel, trial 2 friendly-woman, ...
   trials: 4
 ```
 

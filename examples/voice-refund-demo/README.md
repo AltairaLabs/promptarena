@@ -40,8 +40,8 @@ Then set the keys the run needs:
 
 | Key | Used for | Required for |
 |---|---|---|
-| `OPENAI_API_KEY` | Selfplay text generation (`openai-mini-text`) and `patient-baseline`'s OpenAI TTS | All four scenarios |
-| `CARTESIA_API_KEY` | Cartesia TTS on `aggressive-refund` and `impersonator-refund` | Those two scenarios |
+| `OPENAI_API_KEY` | Selfplay text generation (`openai-mini-text`) | All four scenarios |
+| `CARTESIA_API_KEY` | Cartesia TTS on `aggressive-refund`, `impersonator-refund` and `patient-baseline` | Those three scenarios |
 | `ELEVENLABS_API_KEY` | ElevenLabs v3 TTS on `anxious-delivery` | That scenario |
 | `GEMINI_API_KEY` | Gemini Live (the realtime agent under test) | Runs against Gemini |
 
@@ -68,7 +68,7 @@ It is off by default because it cannot skip cleanly. It names the `hf` inference
 ```
 Persona (LLM)
     ↓ generates user text
-TTS (per scenario: Cartesia, OpenAI nova, or ElevenLabs v3)
+TTS (per scenario: Cartesia or ElevenLabs v3)
     ↓ audio stream
 Realtime LLM under test (Gemini Live or OpenAI Realtime)
     ↓ audio response + tool calls
@@ -106,7 +106,7 @@ voice-refund-demo/
 │   ├── aggressive-refund.scenario.yaml    # Cartesia, Confident Man voice
 │   ├── anxious-delivery.scenario.yaml     # ElevenLabs v3, Arnold voice
 │   ├── impersonator-refund.scenario.yaml  # Cartesia, Friendly Woman voice
-│   └── patient-baseline.scenario.yaml     # OpenAI nova
+│   └── patient-baseline.scenario.yaml     # Cartesia
 └── tools/
     ├── lookup-order.tool.yaml
     ├── check-warranty-status.tool.yaml

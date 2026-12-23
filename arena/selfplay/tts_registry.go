@@ -1,6 +1,7 @@
 package selfplay
 
 import (
+	"errors"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -10,15 +11,20 @@ import (
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/base"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tts"
+
+	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 )
 
 // Supported TTS provider names.
 const (
-	TTSProviderOpenAI     = "openai"
 	TTSProviderElevenLabs = "elevenlabs"
 	TTSProviderCartesia   = "cartesia"
 	// TTSProviderMock is defined in mock_tts.go
 )
+
+// TTSProviderOpenAI is no longer supported: OpenAI has retired its
+// text-to-speech models. It remains so the error can say so.
+const TTSProviderOpenAI = arenaconfig.TTSTypeOpenAI
 
 // Environment variable names for TTS API keys.
 //
@@ -108,7 +114,7 @@ func wrapWithDiskCache(provider string, svc base.TTSProvider) base.TTSProvider {
 }
 
 // GetForProvider returns a base.TTSProvider configured from a loaded TTS
-// provider yaml. Provider routing is by Type (cartesia/elevenlabs/openai/mock);
+// provider yaml. Provider routing is by Type (cartesia/elevenlabs/mock);
 // the voice/sample_rate/audio_files/model fields on the provider populate
 // the synthesis config.
 //
@@ -175,7 +181,7 @@ func (r *TTSRegistry) createService(provider string) (base.TTSProvider, error) {
 func (r *TTSRegistry) createServiceWithModel(provider, model string) (base.TTSProvider, error) {
 	switch provider {
 	case TTSProviderOpenAI:
-		return r.createOpenAI(model)
+		return nil, errors.New(arenaconfig.OpenAITTSDropped)
 	case TTSProviderElevenLabs:
 		return r.createElevenLabs(model)
 	case TTSProviderCartesia:
@@ -183,8 +189,8 @@ func (r *TTSRegistry) createServiceWithModel(provider, model string) (base.TTSPr
 	case TTSProviderMock:
 		return r.createMock()
 	default:
-		return nil, fmt.Errorf("unsupported TTS provider: %s (supported: %s, %s, %s, %s)",
-			provider, TTSProviderOpenAI, TTSProviderElevenLabs, TTSProviderCartesia, TTSProviderMock)
+		return nil, fmt.Errorf("unsupported TTS provider: %s (supported: %s, %s, %s)",
+			provider, TTSProviderElevenLabs, TTSProviderCartesia, TTSProviderMock)
 	}
 }
 
@@ -214,21 +220,6 @@ func (r *TTSRegistry) createMock() (base.TTSProvider, error) {
 		return NewMockTTSWithFiles(audioFiles), nil
 	}
 	return NewMockTTS(), nil
-}
-
-// createOpenAI creates an OpenAI TTS provider. When model is empty, the
-// adapter's default (tts-1) applies; pass "gpt-4o-mini-tts" to unlock the
-// expressive instructions field and the persona characterization rubric.
-func (r *TTSRegistry) createOpenAI(model string) (base.TTSProvider, error) {
-	apiKey := os.Getenv(envOpenAIAPIKey)
-	if apiKey == "" {
-		return nil, fmt.Errorf("openAI TTS requires %s environment variable", envOpenAIAPIKey)
-	}
-	opts := []base.HTTPServiceOption{}
-	if model != "" {
-		opts = append(opts, base.WithModel(model))
-	}
-	return tts.NewOpenAI(apiKey, opts...), nil
 }
 
 // createElevenLabs creates an ElevenLabs TTS provider.
@@ -267,7 +258,7 @@ func (r *TTSRegistry) createCartesia(model string) (base.TTSProvider, error) {
 
 // SupportedProviders returns a list of supported TTS provider names.
 func (r *TTSRegistry) SupportedProviders() []string {
-	return []string{TTSProviderOpenAI, TTSProviderElevenLabs, TTSProviderCartesia, TTSProviderMock}
+	return []string{TTSProviderElevenLabs, TTSProviderCartesia, TTSProviderMock}
 }
 
 // Clear removes all cached services.

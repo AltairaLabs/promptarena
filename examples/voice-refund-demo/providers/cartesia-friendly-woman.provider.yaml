@@ -7,5 +7,5 @@ spec:
   id: cartesia-friendly-woman
   type: cartesia
   role: tts
-  voice: 9121c0ae-12a6-4012-8158-6e4a72e6da91
+  voice: db6b0ed5-d5d3-463d-ae85-518a07d3c2b4  # Skylar
   sample_rate: 24000

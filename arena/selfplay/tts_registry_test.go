@@ -9,6 +9,8 @@ import (
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/base"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tts"
+
+	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 )
 
 // mockTTSService is a minimal base.TTSProvider for testing TTSRegistry.
@@ -67,16 +69,9 @@ func TestTTSRegistry_Get_UnsupportedProvider(t *testing.T) {
 func TestTTSRegistry_Get_MissingAPIKey(t *testing.T) {
 	registry := NewTTSRegistry()
 
-	// OpenAI without API key
-	t.Setenv(envOpenAIAPIKey, "")
-	_, err := registry.Get(TTSProviderOpenAI)
-	if err == nil {
-		t.Error("Get(openai) expected error for missing API key")
-	}
-
 	// ElevenLabs without API key
 	t.Setenv(envElevenLabsAPIKey, "")
-	_, err = registry.Get(TTSProviderElevenLabs)
+	_, err := registry.Get(TTSProviderElevenLabs)
 	if err == nil {
 		t.Error("Get(elevenlabs) expected error for missing API key")
 	}
@@ -93,7 +88,6 @@ func TestTTSRegistry_Get_WithAPIKey(t *testing.T) {
 	registry := NewTTSRegistry()
 
 	// Set test API keys
-	t.Setenv(envOpenAIAPIKey, "test-openai-key")
 	t.Setenv(envElevenLabsAPIKey, "test-elevenlabs-key")
 	t.Setenv(envCartesiaAPIKey, "test-cartesia-key")
 
@@ -101,7 +95,6 @@ func TestTTSRegistry_Get_WithAPIKey(t *testing.T) {
 		provider string
 		wantName string
 	}{
-		{TTSProviderOpenAI, "openai"},
 		{TTSProviderElevenLabs, "elevenlabs"},
 		{TTSProviderCartesia, "cartesia"},
 	}
@@ -121,15 +114,15 @@ func TestTTSRegistry_Get_WithAPIKey(t *testing.T) {
 
 func TestTTSRegistry_Get_Caching(t *testing.T) {
 	registry := NewTTSRegistry()
-	t.Setenv(envOpenAIAPIKey, "test-key")
+	t.Setenv(envCartesiaAPIKey, "test-key")
 
 	// Get twice
-	svc1, err := registry.Get(TTSProviderOpenAI)
+	svc1, err := registry.Get(TTSProviderCartesia)
 	if err != nil {
 		t.Fatalf("First Get() error = %v", err)
 	}
 
-	svc2, err := registry.Get(TTSProviderOpenAI)
+	svc2, err := registry.Get(TTSProviderCartesia)
 	if err != nil {
 		t.Fatalf("Second Get() error = %v", err)
 	}
@@ -144,12 +137,11 @@ func TestTTSRegistry_SupportedProviders(t *testing.T) {
 	registry := NewTTSRegistry()
 
 	providers := registry.SupportedProviders()
-	if len(providers) != 4 {
-		t.Errorf("SupportedProviders() returned %d providers, want 4", len(providers))
+	if len(providers) != 3 {
+		t.Errorf("SupportedProviders() returned %d providers, want 3", len(providers))
 	}
 
 	expected := map[string]bool{
-		TTSProviderOpenAI:     true,
 		TTSProviderElevenLabs: true,
 		TTSProviderCartesia:   true,
 		TTSProviderMock:       true,
@@ -233,19 +225,19 @@ func TestTTSRegistry_GetForProvider_ModelOverride(t *testing.T) {
 	// Pinning a model via Provider.Model should bypass the per-provider singleton
 	// cache and yield a service whose ModelName() reflects the override.
 	r := NewTTSRegistry()
-	t.Setenv(envOpenAIAPIKey, "test-key")
+	t.Setenv(envElevenLabsAPIKey, "test-key")
 
-	def, err := r.Get(TTSProviderOpenAI)
+	def, err := r.Get(TTSProviderElevenLabs)
 	if err != nil {
 		t.Fatalf("Get default: %v", err)
 	}
 
 	override, err := r.GetForProvider(&config.Provider{
-		ID:    "openai-mini",
-		Type:  TTSProviderOpenAI,
+		ID:    "rachel-v3",
+		Type:  TTSProviderElevenLabs,
 		Role:  config.RoleTTS,
-		Voice: "alloy",
-		Model: tts.ModelGPT4oMiniTTS,
+		Voice: "rachel",
+		Model: tts.ElevenLabsModelV3,
 	})
 	if err != nil {
 		t.Fatalf("GetForProvider override: %v", err)
@@ -258,8 +250,8 @@ func TestTTSRegistry_GetForProvider_ModelOverride(t *testing.T) {
 	modelExposer, ok := override.(interface{ ModelName() string })
 	if !ok {
 		t.Skip("override service does not expose ModelName(); skipping detailed check")
-	} else if got := modelExposer.ModelName(); got != tts.ModelGPT4oMiniTTS {
-		t.Errorf("override ModelName = %q, want %q", got, tts.ModelGPT4oMiniTTS)
+	} else if got := modelExposer.ModelName(); got != tts.ElevenLabsModelV3 {
+		t.Errorf("override ModelName = %q, want %q", got, tts.ElevenLabsModelV3)
 	}
 }
 
@@ -347,19 +339,19 @@ func TestTTSRegistry_WrapWithDiskCache_NonLegacyBackend(t *testing.T) {
 	// Synthesize we test the wrap path instead: when TTS_CACHE_DIR is set and
 	// the provider IS a tts.Service, it must return a *CachedTTSService.
 	registry := NewTTSRegistry()
-	t.Setenv(envOpenAIAPIKey, "test-key")
+	t.Setenv(envCartesiaAPIKey, "test-key")
 
-	svc, err := registry.Get(TTSProviderOpenAI)
+	svc, err := registry.Get(TTSProviderCartesia)
 	if err != nil {
-		t.Fatalf("Get(openai) with TTS_CACHE_DIR set: %v", err)
+		t.Fatalf("Get(cartesia) with TTS_CACHE_DIR set: %v", err)
 	}
-	// The OpenAI service implements tts.Service, so wrapWithDiskCache must
+	// The Cartesia service implements tts.Service, so wrapWithDiskCache must
 	// wrap it. The returned value must satisfy base.TTSProvider (not just tts.Service).
 	if svc == nil {
 		t.Fatal("Get() returned nil service")
 	}
-	if svc.Name() != "openai" {
-		t.Errorf("wrapped service Name() = %q, want openai", svc.Name())
+	if svc.Name() != "cartesia" {
+		t.Errorf("wrapped service Name() = %q, want cartesia", svc.Name())
 	}
 }
 
@@ -376,5 +368,18 @@ func TestTTSRegistry_Get_MockIsNotWrappedByCache(t *testing.T) {
 	// Mock should come back as the raw MockTTSService, not a *CachedTTSService.
 	if _, ok := svc.(*CachedTTSService); ok {
 		t.Error("mock provider must not be wrapped in CachedTTSService")
+	}
+}
+
+// OpenAI has retired its speech models. The registry says so, whether or not a
+// key is set, rather than letting a run fail on an API error.
+func TestTTSRegistry_OpenAIIsDropped(t *testing.T) {
+	t.Setenv(envOpenAIAPIKey, "test-key")
+	r := NewTTSRegistry()
+	for _, model := range []string{"", "tts-1", "gpt-4o-mini-tts"} {
+		_, err := r.GetForProvider(&config.Provider{ID: "nova", Type: TTSProviderOpenAI, Role: config.RoleTTS, Model: model})
+		if err == nil || err.Error() != arenaconfig.OpenAITTSDropped {
+			t.Errorf("model %q: error = %v, want %q", model, err, arenaconfig.OpenAITTSDropped)
+		}
 	}
 }

@@ -41,9 +41,8 @@ spec:
     # - file: providers/replay-duplex.provider.yaml  # Disabled until we have a recording
     # TTS providers (role: tts) — bound to voice IDs below.
     - file: providers/elevenlabs-rachel.provider.yaml
-    - file: providers/openai-echo.provider.yaml
-    - file: providers/openai-alloy-expressive.provider.yaml
-    - file: providers/openai-alloy.provider.yaml
+    - file: providers/cartesia-confident-man.provider.yaml
+    - file: providers/cartesia-friendly-woman.provider.yaml
     - file: providers/mock-tts.provider.yaml
     - file: providers/mock-tts-alt.provider.yaml
 
@@ -51,20 +50,20 @@ spec:
     # The persona voices default to mock-tts so `--provider mock-duplex` runs
     # every self-play scenario without API keys. For a real-provider self-play
     # run, bind them to the vendor TTS providers instead (needs their keys):
-    #   rachel           -> elevenlabs-rachel        (ELEVENLABS_API_KEY)
-    #   echo             -> openai-echo              (OPENAI_API_KEY)
-    #   alloy-expressive -> openai-alloy-expressive  (OPENAI_API_KEY)
+    #   rachel         -> elevenlabs-rachel        (ELEVENLABS_API_KEY)
+    #   confident-man  -> cartesia-confident-man   (CARTESIA_API_KEY)
+    #   friendly-woman -> cartesia-friendly-woman  (CARTESIA_API_KEY)
     - id: rachel
       provider: mock-tts
-    - id: echo
+    - id: confident-man
       provider: mock-tts
-    - id: alloy-expressive
+    - id: friendly-woman
       provider: mock-tts
     # Scripted-text scenario voices. mock-tts serves CI runs without API keys.
     - id: scripted-mock
       provider: mock-tts
-    - id: scripted-alloy
-      provider: openai-alloy
+    - id: scripted-cartesia
+      provider: cartesia-friendly-woman
     # A second keyless voice, for scenarios that take a voice per trial.
     - id: scripted-mock-alt
       provider: mock-tts-alt
@@ -80,7 +79,7 @@ spec:
     - file: scenarios/duplex-scripted-text.scenario.yaml
     - file: scenarios/duplex-noisy-line.scenario.yaml
     - file: scenarios/duplex-voice-best-of-n.scenario.yaml
-    - file: scenarios/duplex-scripted-text-openai.scenario.yaml
+    - file: scenarios/duplex-scripted-text-cartesia.scenario.yaml
 
   # Tool definitions for voice assistant
   tools:
