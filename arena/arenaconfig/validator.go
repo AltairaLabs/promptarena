@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"os"
 	"path/filepath"
+	"slices"
 	"sort"
 	"strings"
 
@@ -605,8 +606,13 @@ func (v *ConfigValidator) validateMCPMounts() {
 	if abs, err := filepath.Abs(base); err == nil {
 		base = abs
 	}
-	for i := range v.config.MCPServers {
-		s := &v.config.MCPServers[i]
+	servers := slices.Clone(v.config.MCPServers)
+	for _, c := range v.config.Clients {
+		c.Scope = string(mcpsource.ScopeSession)
+		servers = append(servers, c)
+	}
+	for i := range servers {
+		s := &servers[i]
 		raw, ok := s.SourceArgs["mounts"]
 		if s.Source == "" || !ok {
 			continue

@@ -3,13 +3,17 @@ package engine
 import (
 	"context"
 	"errors"
+	"fmt"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions/clientstate"
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
+	arenamcp "github.com/AltairaLabs/promptarena/v2/arena/mcp"
+	"github.com/AltairaLabs/promptarena/v2/arena/mcpsource"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/mcp"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 )
 
@@ -28,23 +32,97 @@ const clientCapability = "client"
 
 // openClient gives the run its own simulated client, when the scenario has
 // one, and binds its state to the context, where client_state checks read it.
-// The returned function closes it.
+// The returned function closes it, and is safe to call after an error.
 func (e *Engine) openClient(
 	ctx context.Context, rt *runTools, scenario *arenaconfig.Scenario,
-) (context.Context, func()) {
-	if scenario.Client == nil {
-		return ctx, func() {}
+) (runCtx context.Context, closeClient func(), err error) {
+	cfg := scenario.Client
+	if cfg == nil {
+		return ctx, func() {}, nil
+	}
+	var client clientsim.Client
+	if cfg.Use == "" {
+		client = clientsim.NewLocal(cfg)
+	} else {
+		// The server is told where to send its questions before the session
+		// that answers them exists; it asks none until a tool is called.
+		ask := func(ctx context.Context, server string, req mcp.ElicitRequest) (mcp.ElicitResult, error) {
+			return rt.client.Elicit(ctx, server, req)
+		}
+		if client, err = e.openMCPClient(ctx, scenario, ask); err != nil {
+			return ctx, func() {}, err
+		}
+	}
+	closeClient = func() {
+		if err := client.Close(); err != nil {
+			logger.Warn("client close failed", "error", err)
+		}
 	}
 	var mocks []tools.Executor
 	if e.toolRegistry != nil {
 		mocks = e.toolRegistry.Executors()
 	}
-	rt.client = clientsim.NewSession(clientsim.NewLocal(scenario.Client), scenario.Client, mocks)
-	return clientstate.WithState(ctx, rt.client.State), func() {
-		if err := rt.client.Client().Close(); err != nil {
-			logger.Warn("client close failed", "error", err)
+	session := clientsim.NewSession(client, cfg, mocks)
+	rt.client = session
+	if cfg.Use != "" {
+		if err := session.Start(ctx, cfg.State); err != nil {
+			return ctx, closeClient, err
 		}
 	}
+	if stateful, ok := client.(interface{ HasState() bool }); ok && !stateful.HasState() {
+		// A client_state check has nothing to read, which it reports.
+		return clientstate.WithState(ctx, func(context.Context) (map[string]any, error) {
+			return nil, fmt.Errorf("client %s has no %s tool", cfg.Use, clientsim.ToolGetState)
+		}), closeClient, nil
+	}
+	return clientstate.WithState(ctx, session.State), closeClient, nil
+}
+
+// openMCPClient starts the run's own copy of the client the scenario uses. Its
+// registry is the client's alone: the run's holds the servers whose tools the
+// agent is offered.
+func (e *Engine) openMCPClient(
+	ctx context.Context, scenario *arenaconfig.Scenario, ask mcp.ElicitationHandler,
+) (clientsim.Client, error) {
+	name := scenario.Client.Use
+	found := e.config.FindClient(name)
+	if found == nil {
+		return nil, clientsim.Misuse(fmt.Errorf("client.use: no client named %q in the config's clients", name))
+	}
+	registry := mcp.NewRegistryWithOptions(mcp.RegistryOptions{ConfigureClient: clientsim.ConfigureMCP(ask)})
+	closeAll := registry.Close
+	fail := func(err error) (clientsim.Client, error) {
+		return nil, errors.Join(fmt.Errorf("open client %s: %w", name, err), closeAll())
+	}
+
+	if found.Source == "" {
+		if err := registry.RegisterServer(arenamcp.ServerConfigFromConfig(found)); err != nil {
+			return fail(err)
+		}
+	} else {
+		entry := *found
+		entry.Scope = string(mcpsource.ScopeSession)
+		if err := prepareEntryArgs(&entry, scenarioVariables(scenario), nil, e.configBaseDir()); err != nil {
+			return fail(err)
+		}
+		opened, err := newMCPSourceScope(registry).openOne(ctx, &entry)
+		if err != nil {
+			return fail(err)
+		}
+		// The connection goes first, then what it was to.
+		closeAll = func() error { return errors.Join(registry.Close(), opened.closer.Close()) }
+	}
+
+	conn, err := registry.GetClient(ctx, name)
+	if err != nil {
+		return fail(err)
+	}
+	server, _ := registry.GetServerConfig(name)
+	client, err := clientsim.NewMCP(ctx, name, conn, server.ToolFilter, closeAll)
+	if err != nil {
+		return fail(err)
+	}
+	return client, nil
 }
 
 // clientErr returns what kept the run's client from doing its part, if

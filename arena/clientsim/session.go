@@ -38,6 +38,9 @@ type Question struct {
 	Tool        string
 	Description string
 	Args        json.RawMessage
+	// Message is what the client asked the user while running the tool, such
+	// as a confirmation. Empty when the tool call is itself the question.
+	Message string
 	// Schema is the JSON schema the answer must match; empty for free text.
 	Schema json.RawMessage
 	// State is what the client holds.
@@ -87,6 +90,8 @@ type Session struct {
 	earlier []Answered
 	costs   []types.CostInfo
 	errs    []error
+	// calling is the tool the client is running.
+	calling string
 	// shown is what the persona has been shown of the client, and shownBefore
 	// what it had been shown when it wrote its latest message.
 	shown, shownBefore string
@@ -302,9 +307,15 @@ func (s *Session) route(
 		res.Content, err = s.ask(ctx, d, c.Args)
 	} else {
 		e.AnsweredBy = AnsweredByClient
+		s.setCalling(d.Name)
 		res, err = s.client.Call(ctx, d.Name, c.Args)
+		s.setCalling("")
 		var toolErr *ToolError
-		if err != nil && !errors.As(err, &toolErr) {
+		switch {
+		case err == nil || errors.As(err, &toolErr):
+		case ctx.Err() != nil:
+			err = s.fail(err) // it was stopped, which is no verdict on the test
+		default:
 			err = s.fail(Misuse(err))
 		}
 	}
@@ -354,17 +365,31 @@ func (s *Session) ask(ctx context.Context, d *tools.ToolDescriptor, args json.Ra
 	if err != nil {
 		return nil, err
 	}
-	reply, cost, err := answer(Question{
+	return s.put(answer, &Question{
 		Tool: d.Name, Description: d.Description, Args: args, Schema: d.OutputSchema, State: state, Earlier: earlier,
-	})
+	}, args)
+}
+
+func (s *Session) setCalling(tool string) {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.calling = tool
+}
+
+// put has the persona answer q, and keeps the answer, with asked as what it
+// was asked, for it to stay consistent with.
+func (s *Session) put(
+	answer func(Question) (json.RawMessage, types.CostInfo, error), q *Question, asked json.RawMessage,
+) (json.RawMessage, error) {
+	reply, cost, err := answer(*q)
 	s.mu.Lock()
 	s.costs = append(s.costs, cost)
 	if err == nil {
-		s.earlier = append(s.earlier, Answered{Tool: d.Name, Args: bytes.Clone(args), Answer: reply})
+		s.earlier = append(s.earlier, Answered{Tool: q.Tool, Args: bytes.Clone(asked), Answer: reply})
 	}
 	s.mu.Unlock()
 	if err != nil {
-		return nil, s.fail(fmt.Errorf("%s: the persona's answer: %w", d.Name, err))
+		return nil, s.fail(fmt.Errorf("%s: the persona's answer: %w", q.Tool, err))
 	}
 	return reply, nil
 }

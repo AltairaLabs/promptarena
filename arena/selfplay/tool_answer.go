@@ -100,6 +100,9 @@ func toolQuestion(q *clientsim.Question) string {
 	if q.Description != "" {
 		fmt.Fprintf(&b, "What it does: %s\n", q.Description)
 	}
+	if q.Message != "" {
+		fmt.Fprintf(&b, "It asks you: %s\n", q.Message)
+	}
 	if len(q.Args) > 0 {
 		fmt.Fprintf(&b, "What it shows you: %s\n", q.Args)
 	}
