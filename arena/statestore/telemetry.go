@@ -1,8 +1,13 @@
 package statestore
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
+	"strings"
+
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -46,6 +51,53 @@ const rewoundCostMetaKey = "rewound_cost"
 // engine's key.
 const searchCostMetaKey = "search_cost"
 
+// Conversation metadata keys for the run's simulated client: what the
+// persona's answers to its tools cost, and what happened on it.
+const (
+	clientCostMetaKey   = "client_cost"
+	clientReportMetaKey = "client_report"
+)
+
+// SaveClientReport records what happened on a run's simulated client. cost is
+// what the persona's answers cost, as a cost map, or nil.
+func (s *ArenaStateStore) SaveClientReport(
+	ctx context.Context, runID string, report *clientsim.Report, cost any,
+) error {
+	state, err := s.Load(ctx, runID)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(report)
+	if err != nil {
+		return err
+	}
+	if state.Metadata == nil {
+		state.Metadata = map[string]any{}
+	}
+	// As text: the store copies metadata by value, and only plain values.
+	state.Metadata[clientReportMetaKey] = string(data)
+	if cost != nil {
+		state.Metadata[clientCostMetaKey] = cost
+	}
+	return s.Save(ctx, state)
+}
+
+// clientReport returns the report SaveClientReport recorded, nil when there is
+// none.
+func clientReport(state *ArenaConversationState) *clientsim.Report {
+	data, ok := state.Metadata[clientReportMetaKey].(string)
+	if !ok {
+		return nil
+	}
+	var r clientsim.Report
+	dec := json.NewDecoder(strings.NewReader(data))
+	dec.UseNumber() // large IDs keep their digits
+	if dec.Decode(&r) != nil {
+		return nil
+	}
+	return &r
+}
+
 // ancillaryMetaCostKeys is the list of Message.Meta keys that carry an
 // ancillary cost contribution (TTS, STT, embedding, image_gen, persona-side
 // LLM via self-play). Mirrors the engine-side list in
@@ -78,6 +130,11 @@ func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.
 	// keep.
 	if search, ok := state.Metadata[searchCostMetaKey].(map[string]any); ok {
 		foldMetaCost(&totalCost, search)
+	}
+	// And the persona's answers to client tools, which are tool results
+	// rather than messages of their own.
+	if client, ok := state.Metadata[clientCostMetaKey].(map[string]any); ok {
+		foldMetaCost(&totalCost, client)
 	}
 
 	return totalCost

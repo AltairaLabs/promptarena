@@ -22,3 +22,34 @@ scenarios:
             arguments:
               accuracy: "high"
       2: "I'm sorry, I was unable to access your location because the request was denied. Could you please provide your location manually so I can assist you?"
+
+  moving-customer:
+    turns:
+      1:
+        tool_calls:
+          - name: "get_location"
+            arguments: {}
+      2: "Our nearest shop to you is in London."
+      3:
+        tool_calls:
+          - name: "get_location"
+            arguments: {}
+      4: "You're in Leeds now, so the Leeds shop is nearest."
+      5:
+        tool_calls:
+          - name: "open_page"
+            arguments: {path: "/returns"}
+      6: "The returns page is open."
+
+  question-card:
+    turns:
+      1: "Hello! How can I help?"
+      2:
+        tool_calls:
+          - name: "ask_questions"
+            arguments:
+              questions:
+                - {id: address, text: "Where should we deliver it?"}
+                - {id: time, text: "What time of day suits you?"}
+      3: "Booked: 12 Mill Lane, Leeds, in the morning."
+      4: "You're welcome!"

@@ -619,6 +619,7 @@ func convertToEngineRunResult(sr *statestore.RunResult) engine.RunResult {
 
 	// Convert A2AAgents
 	result.A2AAgents = convertA2AAgentsToEngine(sr.A2AAgents)
+	result.Client = sr.Client
 
 	// Convert AssistantRole from interface{} to *engine.SelfPlayRoleInfo
 	if sr.AssistantRole != nil {

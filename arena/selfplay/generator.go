@@ -3,7 +3,9 @@ package selfplay
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
+	"slices"
 	"strings"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
@@ -142,19 +144,9 @@ func (cg *ContentGenerator) NextUserTurn(
 	// file paths, URLs). Without this, a duplex assistant message that
 	// carries an externalized audio Part poisons the next selfplay call —
 	// Gemini rejects the request when parts[0].inline_data has no bytes.
-	history = sanitizeHistoryForText(restorePersonaOriginals(history))
+	history = withoutCosts(sanitizeHistoryForText(restorePersonaOriginals(history)))
 
-	// Build base variables for persona assembly: the fixed self-play keys,
-	// then the per-exchange feedback variables (exchange number, objective
-	// status and checks, private notes).
-	baseVariables := map[string]string{
-		"context_slot": "", // Empty for self-play - conversation context comes through messages
-		"domain_hint":  "general",
-		"user_context": "user",
-	}
-	for k, v := range feedbackVariables(cg.persona, history, opts) {
-		baseVariables[k] = v
-	}
+	baseVariables := cg.baseVariables(history, opts)
 
 	turn, err := cg.generate(ctx, history, scenarioID, opts, baseVariables, "")
 	if err != nil {
@@ -211,6 +203,30 @@ func (cg *ContentGenerator) NextUserTurn(
 	return result, nil
 }
 
+// withoutCosts returns history with no message carrying a cost. The pipeline
+// totals the cost of every message that passes through it, so a persona's turn
+// would otherwise be charged for the whole conversation before it.
+func withoutCosts(history []types.Message) []types.Message {
+	out := slices.Clone(history)
+	for i := range out {
+		out[i].CostInfo = nil
+	}
+	return out
+}
+
+// baseVariables builds the variables for persona assembly: the fixed self-play
+// keys, then the per-exchange feedback variables (exchange number, objective
+// status and checks, private notes).
+func (cg *ContentGenerator) baseVariables(history []types.Message, opts *GeneratorOptions) map[string]string {
+	vars := map[string]string{
+		"context_slot": "", // Empty for self-play - conversation context comes through messages
+		"domain_hint":  "general",
+		"user_context": "user",
+	}
+	maps.Copy(vars, feedbackVariables(cg.persona, history, opts))
+	return vars
+}
+
 // generatedTurn is one generation of the persona's message, with its private
 // notes already taken out.
 type generatedTurn struct {
@@ -239,6 +255,9 @@ func (cg *ContentGenerator) repairInventedSpecifics(
 	given := []string{PersonaGivenText(cg.persona), ConversationText(history)}
 	for _, k := range []string{VarObjective, VarRewoundMessage, VarRewoundResponse} {
 		given = append(given, baseVariables[k])
+	}
+	if opts != nil {
+		given = append(given, opts.ClientContext)
 	}
 	invented := InventedSpecifics(turn.result.Response.Content, given...)
 	if len(invented) == 0 {
@@ -350,6 +369,9 @@ func (cg *ContentGenerator) generate(
 	instruction := FactsInstruction(cg.persona)
 	if opts != nil && opts.NaturalTerminationEnabled {
 		instruction += CompletionInstruction
+	}
+	if opts != nil {
+		instruction += opts.ClientContext
 	}
 	instruction += retryNote
 	if instruction != "" {
@@ -463,7 +485,11 @@ func (cg *ContentGenerator) resolveSeed(opts *GeneratorOptions) *int {
 // default applies, plus room for the completion marker when natural
 // termination is enabled.
 func (cg *ContentGenerator) resolveMaxTokens(opts *GeneratorOptions) int {
-	return UserTurnMaxTokens(cg.persona, opts != nil && opts.NaturalTerminationEnabled)
+	limit := UserTurnMaxTokens(cg.persona, opts != nil && opts.NaturalTerminationEnabled)
+	if opts != nil && cg.persona.Defaults.MaxTokens == nil {
+		limit = max(limit, opts.minTokens)
+	}
+	return limit
 }
 
 // UserTurnMaxTokens is the token cap of a message persona generates.

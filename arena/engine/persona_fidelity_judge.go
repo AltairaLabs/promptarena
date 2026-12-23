@@ -63,8 +63,8 @@ func (t *fidelityTracker) judgeMessage(ctx context.Context, exchange int, messag
 }
 
 // judgeCriteria describes the check to the judge: the persona's facts, the
-// rest of what it was told about itself, the conversation before its message
-// and any exchanges a rewind removed, which the persona was handed back.
+// rest of what it was told about itself, what its app showed it, the
+// conversation before its message and any exchanges a rewind removed, which the persona was handed back.
 func (t *fidelityTracker) judgeCriteria(before []types.Message) string {
 	var b strings.Builder
 	b.WriteString("The content is one message from a simulated user (a persona) talking to an agent. " +
@@ -77,6 +77,9 @@ func (t *fidelityTracker) judgeCriteria(before []types.Message) string {
 	}
 	if background != "" {
 		b.WriteString("What else the persona was told about itself:\n" + background + "\n\n")
+	}
+	if shown := t.req.Client.ShownPersona(); shown != "" {
+		b.WriteString("What the persona's app showed it, and what it entered there:\n" + shown + "\n")
 	}
 	if t.rewoundText != "" {
 		b.WriteString("Earlier exchanges that were removed, which the persona was shown:\n" + t.rewoundText + "\n")

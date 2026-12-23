@@ -8,6 +8,8 @@ import (
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
+
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 )
 
 // RunPlan defines the test execution plan
@@ -105,6 +107,10 @@ type RunResult struct {
 
 	// A2A agent metadata (populated from config for report rendering)
 	A2AAgents []A2AAgentInfo `json:"A2AAgents,omitempty"`
+
+	// Client is what happened on the run's simulated client, nil when the
+	// scenario has none.
+	Client *clientsim.Report `json:"Client,omitempty"`
 
 	// TrialResults holds aggregated statistics when a scenario is run with Trials > 1.
 	TrialResults *TrialResults `json:"trial_results,omitempty"`

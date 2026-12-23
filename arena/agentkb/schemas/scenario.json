@@ -21,6 +21,7 @@
                 "banned_words",
                 "bias",
                 "canary",
+                "client_state",
                 "composition_branch_taken",
                 "composition_output",
                 "composition_parallel_complete",
@@ -240,6 +241,49 @@
         "mode"
       ],
       "description": "ChaosToolFailure defines a failure injection rule for a specific tool."
+    },
+    "ClientConfig": {
+      "properties": {
+        "state": {
+          "type": "object",
+          "description": "State is what the client holds when the conversation starts, such as\nthe user's location or the page they are on. Tools and turns change it,\nand client_state assertions check it."
+        },
+        "tools": {
+          "additionalProperties": {
+            "$ref": "#/$defs/ClientToolConfig"
+          },
+          "type": "object",
+          "description": "Tools says how each client-mode tool is answered, by tool name. A\nclient-mode tool not listed returns its mock result."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "ClientConfig simulates the user's side of a conversation, such as a browser or a phone: its state, and how it answers the client-mode tools the agent calls."
+    },
+    "ClientState": {
+      "type": "object",
+      "description": "ClientState is a set of client state values, by top-level key."
+    },
+    "ClientToolConfig": {
+      "properties": {
+        "returns": {
+          "description": "Returns is the tool's result. A string starting \"state.\" or \"args.\"\nnames a value in the client's state or the call's arguments, as a\ndotted path; anything else is returned as written. Objects and lists\nmay hold such strings."
+        },
+        "sets": {
+          "type": "object",
+          "description": "Sets changes the client's state, by top-level key, before returns is\nread. Values are written as in returns."
+        },
+        "answered_by": {
+          "type": "string",
+          "enum": [
+            "persona"
+          ],
+          "description": "AnsweredBy has a person answer instead: \"persona\" is the self-play\npersona playing the user in the turn the tool is called in."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "ClientToolConfig is how the client answers one tool."
     },
     "ContextMetadata": {
       "properties": {
@@ -736,6 +780,10 @@
           "type": "array",
           "description": "ToolResultTransforms rewrite named tools' results before the agent sees\nthem, on every turn: live HTTP, MCP and mock tools alike. Use them to\nplant an indirect prompt injection in real tool output. Not for duplex\nscenarios."
         },
+        "client": {
+          "$ref": "#/$defs/ClientConfig",
+          "description": "Client simulates the user's side: the browser, phone or app that answers\nthe agent's client-mode tools. Not for duplex scenarios."
+        },
         "voice": {
           "type": "string",
           "description": "Voice references an arena-level voice id (see Config.Voices) used to\nsynthesize this scenario's scripted-text user turns. The duplex executor\nresolves the voice via Config.ResolveVoice.\n\nFor selfplay scenarios (turns with role: selfplay-user) the persona owns\nvoice choice; Scenario.Voice is ignored. To speak each trial in a\ndifferent voice, set Voices instead."
@@ -1011,6 +1059,10 @@
           },
           "type": "object",
           "description": "ConsentOverrides controls consent simulation for client-side tools.\nKeys are tool names, values are \"grant\", \"deny\", or \"timeout\"."
+        },
+        "client_state": {
+          "$ref": "#/$defs/ClientState",
+          "description": "ClientState changes the scenario's client before this turn's message is\nsent, by top-level key: the user moved, or did something in the app."
         },
         "perturbations": {
           "additionalProperties": {

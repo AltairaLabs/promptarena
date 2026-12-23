@@ -82,6 +82,7 @@ spec:
 | `limits` | object | Limits a run may reach before it stops: `max_rounds`, `agent_step_max_rounds`, `retry_attempts`, `workflow_max_visits`, `workflow_max_tool_calls`, `workflow_max_wall_time_sec` and `use_pack_limits`. See [Write scenarios](/arena/how-to/scenarios/write-scenarios/). |
 | `tool_result_transforms` | list | Rewrites named tools' results before the agent sees them. |
 | `seed_memories` | list | Memories written to the memory store before the first turn. Each has `content`, and optionally `type`, `confidence` and `metadata`. |
+| `client` | object | Simulates the app, browser or device that serves client-mode tools: its `state`, and in `tools` how each one is answered. See [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/). |
 | `duplex` | object | Bidirectional streaming for voice and audio scenarios. |
 | `voice`, `voices` | string, list | Arena voice ids that synthesize scripted user turns. `voices` cycles one voice per trial and cannot be set with `voice`. |
 
@@ -103,6 +104,7 @@ Every field, including nested objects, is documented in the [Scenario reference]
 | `seed` | int | Overrides the self-play persona's seed. |
 | `streaming` | bool | Overrides the scenario's `streaming` for this turn. |
 | `consent_overrides` | map | Consent simulation for client-side tools. Keys are tool names; values are `grant`, `deny` or `timeout`. |
+| `client_state` | map | Replaces these top-level keys of the client's state before the turn's message is sent. Needs a `client` block in the scenario. |
 | `perturbations` | map | Placeholder name to list of variants. Each variant runs as its own trial with `{name}` substituted in `content`. |
 | `chaos` | object | Fault injection for resilience testing. |
 | `objective` | object | Goal for a self-play turn, checked after every exchange. |

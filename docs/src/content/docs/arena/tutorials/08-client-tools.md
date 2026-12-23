@@ -305,5 +305,6 @@ For a complete working example, see the [`examples/client-tools/`](https://githu
 
 ## Next steps
 
+- [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/) gives the tool a state that changes, and lets a persona answer it.
 - [Tutorial 5: CI Integration](/arena/tutorials/05-ci-integration/) automates client-tool tests in your CI/CD pipeline.
 - [Tutorial 4: MCP Tools](/arena/tutorials/04-mcp-tools/) covers server-side tool testing for comparison.

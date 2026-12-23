@@ -648,7 +648,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	deps := stage.CompositionExecutorDeps{
 		PromptRegistry:  req.PromptRegistry,
 		Provider:        req.Provider,
-		ToolRegistry:    e.registryFor(req),
+		ToolRegistry:    e.compositionRegistry(req),
 		Emitter:         emitter,
 		HookRegistry:    hookReg,
 		BaseVariables:   mergedVars,
@@ -682,6 +682,19 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		)), nil
 	}
 	return append(stages, stage.NewCompositionStage("composition", req.ActiveComposition, deps)), nil
+}
+
+// compositionRegistry returns the registry composition steps find their
+// executors in. Steps don't use the run's toolset, so a run with a client gets
+// a registry of its own that adds the client's executor.
+func (e *PipelineExecutor) compositionRegistry(req *TurnRequest) *tools.Registry {
+	reg := e.registryFor(req)
+	if req.Client == nil {
+		return reg
+	}
+	reg = reg.Child()
+	reg.RegisterExecutor(req.Client.Executor())
+	return reg
 }
 
 // appendPostProviderStages adds the output recording/monitor, media

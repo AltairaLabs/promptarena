@@ -1,0 +1,12 @@
+# What the simulated customer says and enters, scripted so the example runs
+# without a key. With a real model the persona writes these itself.
+defaultResponse: "Thanks, bye."
+scenarios:
+  question-card:
+    turns:
+      2: "Can you book my sofa delivery?"
+      3: "Perfect, thank you."
+  # Its answers to a tool have a script of their own: <scenario>/<tool>.
+  question-card/ask_questions:
+    turns:
+      1: '{"address": "12 Mill Lane, Leeds", "time": "the morning"}'

@@ -36,12 +36,14 @@ func NewSelfPlayExecutor(pipelineExecutor *PipelineExecutor, contentProvider sel
 //nolint:gocritic // Public API - changing to pointer would break callers
 func (e *SelfPlayExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) error {
 	var userMessage types.Message
+	var history []types.Message
 	completionDetected := false
 	if req.SelfPlayMessage != nil {
 		userMessage = *req.SelfPlayMessage
 	} else {
 		// Load history from StateStore if configured
-		history, err := e.loadHistory(ctx, &req)
+		var err error
+		history, err = e.loadHistory(ctx, &req)
 		if err != nil {
 			return err
 		}
@@ -52,6 +54,8 @@ func (e *SelfPlayExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 			return err
 		}
 	}
+
+	e.beginClientTurn(ctx, &req, history, &userMessage)
 
 	// Execute AI response through the pipeline (assistant responds to the natural closing message)
 	if err := e.pipelineExecutor.Execute(ctx, &req, &userMessage); err != nil {
@@ -116,15 +120,9 @@ func (e *SelfPlayExecutor) generateUserMessage(
 		return types.Message{}, false, fmt.Errorf("failed to get content generator: %w", err)
 	}
 
-	// Build generator options from turn request metadata
-	genOpts := &selfplay.GeneratorOptions{
-		Emitter:     emitterFromRequest(req),
-		Temperature: req.SelfPlayUserTemp,
-		Seed:        req.SelfPlaySeed,
-		Variables:   &req.SelfPlayVars,
-	}
-	if nt, ok := req.Metadata["natural_termination_enabled"].(bool); ok && nt {
-		genOpts.NaturalTerminationEnabled = true
+	genOpts, err := messageOptions(ctx, req)
+	if err != nil {
+		return types.Message{}, false, err
 	}
 
 	execResult, err := contentGen.NextUserTurn(ctx, filteredHistory, req.Scenario.ID, genOpts)
@@ -219,6 +217,8 @@ func (e *SelfPlayExecutor) ExecuteTurnStream(
 			return // Error already sent to channel
 		}
 
+		e.beginClientTurn(ctx, &req, history, &userMessage)
+
 		// Handle non-streaming providers
 		if e.handleNonStreamingProvider(ctx, &req, &userMessage, outChan) {
 			if completionDetected {
@@ -286,15 +286,10 @@ func (e *SelfPlayExecutor) generateUserMessageForStream(
 		return types.Message{}, false, err
 	}
 
-	// Build generator options from turn request metadata
-	genOpts := &selfplay.GeneratorOptions{
-		Emitter:     emitterFromRequest(req),
-		Temperature: req.SelfPlayUserTemp,
-		Seed:        req.SelfPlaySeed,
-		Variables:   &req.SelfPlayVars,
-	}
-	if nt, ok := req.Metadata["natural_termination_enabled"].(bool); ok && nt {
-		genOpts.NaturalTerminationEnabled = true
+	genOpts, err := messageOptions(ctx, req)
+	if err != nil {
+		outChan <- MessageStreamChunk{Error: err}
+		return types.Message{}, false, err
 	}
 
 	execResult, err := contentGen.NextUserTurn(ctx, filteredHistory, req.Scenario.ID, genOpts)

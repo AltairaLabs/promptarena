@@ -133,7 +133,7 @@ func (t *fidelityTracker) afterExchange(ctx context.Context, exchange int) {
 		t.repaired = append(t.repaired, fidelityViolation{exchange: exchange, specifics: r})
 	}
 	invented := selfplay.InventedSpecifics(selfplay.PersonaText(&messages[idx]),
-		t.known, selfplay.ConversationText(messages[:idx]), t.seen)
+		t.known, selfplay.ConversationText(messages[:idx]), t.seen, strings.ToLower(t.req.Client.ShownPersona()))
 	t.seen += strings.ToLower(t.lastText)
 	if len(invented) > 0 {
 		t.violations = append(t.violations, fidelityViolation{exchange: exchange, specifics: invented})

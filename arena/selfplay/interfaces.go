@@ -66,4 +66,12 @@ type GeneratorOptions struct {
 	// They override the generator's defaults for the same keys. It is a
 	// pointer so GeneratorOptions stays comparable, as it was in v2.4.0.
 	Variables *map[string]string
+
+	// ClientContext is added to the persona's system prompt: what its app or
+	// device shows and what it has already entered there (ClientContext).
+	ClientContext string
+
+	// minTokens raises the default token cap, for a reply longer than a chat
+	// message.
+	minTokens int
 }

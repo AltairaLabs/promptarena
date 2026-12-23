@@ -765,6 +765,10 @@ type Scenario struct {
 	// scenarios.
 	ToolResultTransforms []ToolResultTransform `json:"tool_result_transforms,omitempty" yaml:"tool_result_transforms,omitempty"` //nolint:lll
 
+	// Client simulates the user's side: the browser, phone or app that answers
+	// the agent's client-mode tools. Not for duplex scenarios.
+	Client *ClientConfig `json:"client,omitempty" yaml:"client,omitempty"`
+
 	// Voice references an arena-level voice id (see Config.Voices) used to
 	// synthesize this scenario's scripted-text user turns. The duplex executor
 	// resolves the voice via Config.ResolveVoice.
@@ -1228,6 +1232,9 @@ type TurnDefinition struct {
 	// ConsentOverrides controls consent simulation for client-side tools.
 	// Keys are tool names, values are "grant", "deny", or "timeout".
 	ConsentOverrides map[string]string `json:"consent_overrides,omitempty" yaml:"consent_overrides,omitempty"`
+	// ClientState changes the scenario's client before this turn's message is
+	// sent, by top-level key: the user moved, or did something in the app.
+	ClientState ClientState `json:"client_state,omitempty" yaml:"client_state,omitempty"`
 
 	// Perturbations define variable substitutions for behavioral testing.
 	// Each key is a placeholder name (e.g., "city") and the value is a list of variants.

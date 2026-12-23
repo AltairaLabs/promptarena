@@ -310,6 +310,10 @@ func NewEngineFromConfigFile(configPath string) (*Engine, error) {
 // providerFilter limits which providers have credentials resolved; nil or empty
 // means all providers are initialized.
 func NewEngineFromConfig(cfg *arenaconfig.Config, providerFilter ...string) (*Engine, error) {
+	if err := cfg.ValidateClients(); err != nil {
+		return nil, err
+	}
+
 	// Build registries and executors from the config
 	providerRegistry, promptRegistry, mcpRegistry, convExecutor,
 		adapterRegistry, a2aCleanup, toolRegistry, skillFactory, err := BuildEngineComponents(cfg, providerFilter)
