@@ -5,7 +5,6 @@ metadata:
 spec:
   type: claude
   model: claude-haiku-5-5
-  base_url: https://api.anthropic.com
   include_raw_output: false
   defaults:
     temperature: 0.7

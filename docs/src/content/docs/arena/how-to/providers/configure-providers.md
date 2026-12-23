@@ -234,7 +234,7 @@ Other gateways use the same shape with these values:
 | Together AI | `meta-llama/Llama-3.3-70B-Instruct-Turbo` | `https://api.together.xyz/v1` | `TOGETHER_API_KEY` |
 | LiteLLM | whatever LiteLLM routes the name to | `http://litellm.internal:4000` | the variable holding your LiteLLM key |
 
-Set the key variable through `credential.credential_env`. Without a `credential` block, a provider whose `base_url` is not its vendor's host sends no key: `OPENAI_API_KEY` goes only to `api.openai.com`, `ANTHROPIC_API_KEY` only to `api.anthropic.com`, and the Google keys only to `googleapis.com`. If a gateway does take your vendor key, name it with `credential_env: OPENAI_API_KEY`.
+Set the key variable through `credential.credential_env`. Without a `credential` block, a provider whose `base_url` is not its vendor's host sends no key. For the vendor's own API, leave `base_url` out: the default key variables are meant for a provider that has none. If a gateway does take your vendor key, name it with `credential_env: OPENAI_API_KEY`.
 
 ### Inference providers
 

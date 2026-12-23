@@ -8,7 +8,6 @@ spec:
   id: mock-integration
   type: openai
   model: gpt-6-luna
-  base_url: "https://api.openai.com/v1"
   
   rate_limit:
     rps: 10

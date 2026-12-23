@@ -1312,8 +1312,9 @@ spec:
   type: openai                      # Required: Provider type
   model: gpt-5.4-mini                # Optional: Model name
 
-  # Optional: API endpoint override
-  base_url: https://api.openai.com/v1
+  # Optional: API endpoint override, for a proxy or gateway. Leave it out for
+  # the vendor's own API. With it, name the key in credential below.
+  base_url: https://llm-proxy.internal/v1
 
   # Optional: Custom HTTP headers injected into every request.
   # Useful for OpenAI-compatible gateways (OpenRouter, LiteLLM, etc.)
@@ -1507,7 +1508,7 @@ Credentials can be configured in multiple ways with the following resolution ord
 1. **`api_key`**: Direct API key value
 2. **`credential_file`**: Read API key from a file. A relative path is relative to the arena config's directory.
 3. **`credential_env`**: Read from specified environment variable
-4. **Default env vars**: Fall back to standard env vars (OPENAI_API_KEY, etc.). Only when `base_url` is empty or on the vendor's host (`api.openai.com`, `api.anthropic.com`, `googleapis.com`); a provider pointed anywhere else gets no key unless it has a `credential` block.
+4. **Default env vars**: Fall back to standard env vars (OPENAI_API_KEY, etc.). For a provider with no `base_url`. A provider that sets one should name its key in a `credential` block; pointed at any host but the vendor's, it gets no key without one.
 
 **Example - Per-Provider Credentials:**
 ```yaml

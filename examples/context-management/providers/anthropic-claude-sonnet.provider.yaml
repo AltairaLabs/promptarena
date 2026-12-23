@@ -6,7 +6,6 @@ spec:
   id: anthropic-claude-sonnet
   type: claude
   model: claude-sonnet-5-5
-  base_url: https://api.anthropic.com
   rate_limit:
     rps: 1
     burst: 50
