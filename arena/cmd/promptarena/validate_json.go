@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"encoding/json"
 	"fmt"
 	"io"
@@ -8,6 +9,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
+	"github.com/AltairaLabs/promptarena/v2/arena/selftest"
 	"github.com/AltairaLabs/promptarena/v2/packc/compiler"
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
@@ -67,6 +69,9 @@ type validateJSONReport struct {
 	Notes    []string          `json:"notes,omitempty"`
 	Errors   []validateFinding `json:"errors"`
 	Warnings []validateFinding `json:"warnings"`
+	// SelfTest is what the turns' assertions made of their counterexamples,
+	// with --assertions.
+	SelfTest *selftest.Report `json:"self_test,omitempty"`
 
 	schemaErrors []config.SchemaValidationError // kept for the richer text rendering
 }
@@ -93,10 +98,20 @@ func buildValidateReport(file, configType string, result *config.SchemaValidatio
 	return report
 }
 
+// validateOptions are the parts of validate a caller can choose.
+type validateOptions struct {
+	// schemaOnly stops after the schema stage.
+	schemaOnly bool
+	// selfTest runs the turns' assertions over their counterexamples.
+	selfTest bool
+}
+
 // collectValidation runs every stage that applies to filePath and returns the
 // report. The error is for a file that could not be checked at all (missing,
 // unreadable, unknown type), not for a file that failed validation.
-func collectValidation(filePath, typeOption string, schemaOnly bool) (*validateJSONReport, error) {
+func collectValidation(
+	ctx context.Context, filePath, typeOption string, opts validateOptions,
+) (*validateJSONReport, error) {
 	data, configType, err := prepareValidationWithType(filePath, typeOption)
 	if err != nil {
 		return nil, err
@@ -106,8 +121,15 @@ func collectValidation(filePath, typeOption string, schemaOnly bool) (*validateJ
 		return nil, fmt.Errorf("validation error: %w", err)
 	}
 	report := buildValidateReport(filePath, configType, result)
-	if result.Valid && !schemaOnly && configType == string(config.ConfigTypeArena) {
+	isArena := configType == string(config.ConfigTypeArena)
+	if opts.selfTest && (opts.schemaOnly || !isArena) {
+		return nil, fmt.Errorf("--%s needs an arena config, and can't be combined with --schema-only", flagSelfTest)
+	}
+	if result.Valid && !opts.schemaOnly && isArena {
 		report.addArenaStages(filePath)
+		if opts.selfTest {
+			report.addCounterexampleStage(ctx, filePath)
+		}
 	}
 	report.Valid = len(report.Errors) == 0
 	return &report, nil
@@ -231,8 +253,10 @@ func (r *validateJSONReport) err() error {
 // writeValidateJSON runs validation and writes the JSON report. It returns a
 // non-nil error when validation fails so the process exits non-zero, while still
 // emitting the JSON report to w first.
-func writeValidateJSON(w io.Writer, filePath, typeOption string, schemaOnly bool) error {
-	report, err := collectValidation(filePath, typeOption, schemaOnly)
+func writeValidateJSON(
+	ctx context.Context, w io.Writer, filePath, typeOption string, opts validateOptions,
+) error {
+	report, err := collectValidation(ctx, filePath, typeOption, opts)
 	if err != nil {
 		return err
 	}

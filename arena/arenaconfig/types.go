@@ -877,6 +877,9 @@ func (s *Scenario) Validate() error {
 		if err := validateAudioTransforms(s, &s.Turns[i], i); err != nil {
 			return fmt.Errorf("scenario %s: %w", s.ID, err)
 		}
+		if err := validateCounterexamples(&s.Turns[i], i); err != nil {
+			return fmt.Errorf("scenario %s: %w", s.ID, err)
+		}
 	}
 	if err := validateToolResultTransforms(s); err != nil {
 		return fmt.Errorf("scenario %s: %w", s.ID, err)
@@ -1249,6 +1252,10 @@ type TurnDefinition struct {
 
 	// Turn-level assertions (for testing only)
 	Assertions []AssertionConfig `json:"assertions,omitempty" yaml:"assertions,omitempty"`
+	// Counterexamples are wrong replies to this turn that its assertions must
+	// catch. A run ignores them; `promptarena validate --assertions` checks
+	// that at least one assertion fails each.
+	Counterexamples []Counterexample `json:"counterexamples,omitempty" yaml:"counterexamples,omitempty"`
 }
 
 // Objective expectations accepted by ObjectiveConfig.Expect.

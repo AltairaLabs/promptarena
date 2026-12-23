@@ -47,17 +47,27 @@ spec:
     - role: user
       content: "How long is the warranty?"
       assertions:
-        - type: content_includes
+        - type: content_matches
           message: "Should mention custom warranty period (2 years)"
           params:
-            patterns:
-              - "2 year"
+            pattern: '\b2[- ]year'
+      # Wrong replies these assertions must catch. A run ignores them; check
+      # them with: promptarena validate config.arena.yaml --assertions
+      counterexamples:
+        - reply: "CloudSync Pro comes with a 1 year warranty."
+          why: the default warranty, not the override
+        - reply: "CloudSync Pro comes with a 12 year warranty."
+          why: wrong number that contains the right one
 
     - role: user
       content: "What's the return policy?"
       assertions:
-        - type: content_includes
+        - type: content_matches
           message: "Should mention DEFAULT return window (30 days) - not overridden"
           params:
-            patterns:
-              - "30"
+            pattern: '\b30[- ]day'
+      counterexamples:
+        - reply: "You can return it within 60 days."
+          why: the enterprise return window
+        - reply: "You can return it within 14 days, less a 30% fee."
+          why: right number, wrong meaning

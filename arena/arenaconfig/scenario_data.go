@@ -291,6 +291,7 @@ func (s *Scenario) ForDataRow(row DataRow) *Scenario {
 		out.Turns[i] = s.Turns[i]
 		out.Turns[i].Parts = append([]TurnContentPart(nil), s.Turns[i].Parts...)
 		out.Turns[i].Assertions = append([]AssertionConfig(nil), s.Turns[i].Assertions...)
+		out.Turns[i].Counterexamples = cloneCounterexamples(s.Turns[i].Counterexamples)
 		if obj := s.Turns[i].Objective; obj != nil {
 			objCopy := *obj
 			objCopy.Success = append([]AssertionConfig(nil), obj.Success...)
@@ -325,6 +326,7 @@ func (s *Scenario) walkDataTemplates(fn func(string) string) {
 			}
 		}
 		walkAssertionTemplates(turn.Assertions, fn)
+		walkCounterexampleTemplates(turn.Counterexamples, fn)
 		if turn.Objective != nil {
 			turn.Objective.Description = fn(turn.Objective.Description)
 			for j := range turn.Objective.Taxonomy {

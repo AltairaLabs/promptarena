@@ -265,6 +265,14 @@ promptarena run --config arena.yaml --mock-provider --mock-config mock-config.ya
 promptarena run --config arena.yaml --mock-provider --mock-config mock-config.yaml --provider mock-provider --scenario product-enterprise
 ```
 
+### Check That the Assertions Can Fail
+
+Some turns list `counterexamples`: replies that are wrong in a known way, such as a "12 year" warranty when it is 2 years. This command runs the turn's assertions on each one, and fails if none of them catches it. No model is called.
+
+```bash
+promptarena validate config.arena.yaml --assertions
+```
+
 ### View Results
 
 ```bash

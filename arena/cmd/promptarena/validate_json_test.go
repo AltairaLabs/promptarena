@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
@@ -52,7 +53,7 @@ spec:
 `), 0o600))
 
 	var buf bytes.Buffer
-	require.NoError(t, writeValidateJSON(&buf, file, "auto", false))
+	require.NoError(t, writeValidateJSON(context.Background(), &buf, file, "auto", validateOptions{}))
 
 	var report validateJSONReport
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &report))
@@ -62,5 +63,5 @@ spec:
 
 func TestWriteValidateJSON_FileNotFound(t *testing.T) {
 	var buf bytes.Buffer
-	require.Error(t, writeValidateJSON(&buf, "/no/such/file.yaml", "auto", false))
+	require.Error(t, writeValidateJSON(context.Background(), &buf, "/no/such/file.yaml", "auto", validateOptions{}))
 }

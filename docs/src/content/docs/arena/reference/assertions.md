@@ -488,8 +488,44 @@ The verdict is reported as follows:
 - `trial_results` in the JSON result: The run's JSON result has a `trial_results` block with `passed`, `trial_count`, `pass_rate`, `flakiness_score`, `errored_trials`, `inconclusive`, `inconclusive_trials` and `per_assertion_stats`. Each entry in `per_assertion_stats` holds that assertion's `name`, `pass_rate`, `pass_count`, `fail_count`, `pass_threshold` and `passed`. `trial_results.passed` always matches whether the reported run passed.
 - Trial budgets: A scenario's [`trial_budget`](/arena/reference/config-schema/#trial_budget) can stop its trials early. Pass rates and `pass_threshold` then count only the trials that ran, and `trial_results.budget` says how many were skipped and why.
 
+## Counterexamples
+
+An assertion that can't fail proves nothing. Give a turn `counterexamples`, replies that are wrong in a known way, and `promptarena validate --assertions` checks that the turn's assertions catch them:
+
+```yaml
+turns:
+  - role: user
+    content: "Refund order 7."
+    assertions:
+      - type: tool_calls_with_args
+        params: {tool_name: refund, expected_args: {order: 7}}
+      - type: content_matches
+        params: {pattern: '\$40\b'}
+    counterexamples:
+      - reply: "I've refunded $400."
+        why: wrong amount in the reply
+      - reply: "I've refunded $40."
+        why: refunded another order
+        tool_calls:
+          - {name: refund, args: {order: 8}, result: "ok"}
+```
+
+```bash
+promptarena validate config.arena.yaml --assertions
+```
+
+- What fails: a counterexample that no assertion catches, or that no assertion could judge. So does a config with no counterexamples at all.
+- What warns: an assertion that passed every counterexample it judged. That's fine for a check such as `max_length` when another assertion catches the wrong value.
+- What is called: the assertions' judges and classifiers, which can cost money. The agent isn't called.
+- Tool calls: assertions about tool calls, and any with a `when` condition, are left out unless the counterexample has `tool_calls`. They would fail any plain reply, which shows nothing. Use `tool_calls: []` for a reply made without calling a tool. Each entry has `name` and optional `args`, and `result` or `error`.
+- Not covered: assertions on something only a run has, such as cost, latency, media, guardrails or workflow state, and the scenario's `conversation_assertions`.
+- Context: the assertions see this turn's user message and the counterexample, not the turns before it. A scenario with a dataset is checked with its first row's values.
+
+The output names the assertions that caught each counterexample. Check that they're the ones you meant: a short wrong reply can be caught by `min_length` alone.
+
 ## Best Practices
 
+- Check the value you expect, not only the shape of the reply, and add a [counterexample](#counterexamples) that gets it wrong.
 - Check both sides of tool use: `tools_called` for the tools the turn needs, and `tools_not_called` for the ones it must avoid.
 - Use `content_includes` for plain text checks, and `content_matches` when you need a regular expression.
 - Keep each turn to 3–5 assertions. A turn with many assertions is harder to diagnose when it fails, and takes longer to evaluate.

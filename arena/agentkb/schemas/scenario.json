@@ -285,6 +285,54 @@
       "type": "object",
       "description": "ContextPolicy defines context management for a scenario"
     },
+    "Counterexample": {
+      "properties": {
+        "reply": {
+          "type": "string",
+          "description": "Reply is the wrong reply."
+        },
+        "why": {
+          "type": "string",
+          "description": "Why says what is wrong with it, e.g. \"total off by one\"."
+        },
+        "tool_calls": {
+          "items": {
+            "$ref": "#/$defs/CounterexampleToolCall"
+          },
+          "type": "array",
+          "description": "ToolCalls are the tool calls the agent made before the reply. Without\nthem, assertions about tool calls are not checked against this\ncounterexample, since they would fail any reply. An empty list says the\nagent called none."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "Counterexample is a reply that is wrong in a known way: a changed value, a missing line, a refund that should have been refused."
+    },
+    "CounterexampleToolCall": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name is the tool's name, as the agent calls it."
+        },
+        "args": {
+          "type": "object",
+          "description": "Args are the arguments of the call."
+        },
+        "result": {
+          "type": "string",
+          "description": "Result is the text the tool returned."
+        },
+        "error": {
+          "type": "string",
+          "description": "Error is set instead of result when the call failed."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "description": "CounterexampleToolCall is one tool call a counterexample makes."
+    },
     "DuplexConfig": {
       "properties": {
         "timeout": {
@@ -1002,6 +1050,13 @@
           },
           "type": "array",
           "description": "Turn-level assertions (for testing only)"
+        },
+        "counterexamples": {
+          "items": {
+            "$ref": "#/$defs/Counterexample"
+          },
+          "type": "array",
+          "description": "Counterexamples are wrong replies to this turn that its assertions must\ncatch. A run ignores them; `promptarena validate --assertions` checks\nthat at least one assertion fails each."
         }
       },
       "additionalProperties": false,

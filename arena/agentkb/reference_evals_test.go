@@ -46,3 +46,18 @@ func TestEvalMeta_MatchesRegistry(t *testing.T) {
 	assert.Empty(t, missingFromMeta, "evalmeta.yaml missing descriptions for registered handlers: %v", missingFromMeta)
 	assert.Empty(t, orphanInMeta, "evalmeta.yaml describes unknown handlers: %v", orphanInMeta)
 }
+
+func TestAssertionReads(t *testing.T) {
+	for evalType, want := range map[string]string{
+		"tools_called": ReadsTools, "cost_budget": ReadsRun, "contains": "", "llm_judge": "", "no_such_eval": "",
+	} {
+		got, err := AssertionReads(evalType)
+		require.NoError(t, err)
+		assert.Equal(t, want, got, evalType)
+	}
+	meta, err := loadEvalMeta()
+	require.NoError(t, err)
+	for id, m := range meta.Handlers {
+		assert.Contains(t, []string{"", ReadsTools, ReadsRun}, m.Reads, id)
+	}
+}
