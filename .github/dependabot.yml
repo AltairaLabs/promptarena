@@ -34,6 +34,12 @@ updates:
       day: "monday"
       time: "09:00"
     open-pull-requests-limit: 5
+    ignore:
+      # A Go project that uses PromptArena and controller-runtime gets the
+      # higher of their apimachinery versions, and controller-runtime v0.25
+      # doesn't compile with 0.38. Drop this once it does.
+      - dependency-name: "k8s.io/apimachinery"
+        versions: [">=0.38.0"]
     labels:
       - "dependencies"
       - "go"
