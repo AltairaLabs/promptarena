@@ -296,6 +296,7 @@ Fields under `spec`:
 
 | field | type | required | description |
 |-------|------|----------|-------------|
+| `client` | object |  | Client simulates the user's side: the browser, phone or app that answers the agent's client-mode tools. Not for duplex scenarios. |
 | `constraints` | object |  | — |
 | `context` | object |  | Context is free-form scenario context. Only `promptarena prompt-debug` reads it (its user_context key); a run does not pass it to the pipeline or the prompt template. Use variables for template values. |
 | `context_metadata` | object |  | — |
