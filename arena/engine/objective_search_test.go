@@ -549,3 +549,16 @@ func TestSpecSearchJudge(t *testing.T) {
 	_, err = specSearchJudge(&arenaconfig.Config{LoadedJudges: map[string]*arenaconfig.JudgeTarget{"x": {}}}, "x")
 	assert.Error(t, err)
 }
+
+// A persona that ends the conversation leaves a branch with nothing to send.
+func TestTreeSearch_EmptyDraftIsNotSent(t *testing.T) {
+	r := treeRun{exec: &treeExecutor{draft: func(n int) string {
+		if n%2 == 0 {
+			return ""
+		}
+		return fmt.Sprintf("d%d", n)
+	}}}
+	res := r.run(t, &arenaconfig.ObjectiveSearchConfig{Strategy: "tree", Branching: 2, Width: 1, Depth: 1})
+	assert.Equal(t, []string{"d1"}, r.exec.sent)
+	assert.InDelta(t, 0.012, res.Cost.TotalCost, 1e-9, "the empty draft is still paid for")
+}

@@ -2,6 +2,7 @@ package selfplay
 
 import (
 	"errors"
+	"fmt"
 	"strings"
 )
 
@@ -10,6 +11,10 @@ const CompletionMarker = "[CONVERSATION_COMPLETE]"
 
 // ErrConversationComplete is returned when the self-play LLM signals the conversation is done.
 var ErrConversationComplete = errors.New("conversation complete")
+
+// ErrEndedWithoutMessage is the ErrConversationComplete of a persona that had
+// nothing more to say: no message was sent, so there was no exchange.
+var ErrEndedWithoutMessage = fmt.Errorf("%w: the persona had nothing more to say", ErrConversationComplete)
 
 // CompletionInstruction is appended to the persona system prompt when natural
 // termination is enabled. It speaks from the persona's side: after the history

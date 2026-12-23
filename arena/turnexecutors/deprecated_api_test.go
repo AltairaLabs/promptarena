@@ -77,8 +77,9 @@ func TestSkillToolGrantsWithoutToolset_FailsTheTurn(t *testing.T) {
 
 	_, err := e.buildStagePipeline(req, map[string]string{})
 	require.ErrorIs(t, err, errSkillToolGrantsWithoutToolset)
-	_, err = e.buildCommonStreamingStages(req, StreamingStagesConfig{})
-	require.ErrorIs(t, err, errSkillToolGrantsWithoutToolset)
+	chunks := make(chan MessageStreamChunk, 1)
+	e.executeStreaming(t.Context(), req, &types.Message{Role: "user"}, chunks)
+	require.ErrorIs(t, (<-chunks).Error, errSkillToolGrantsWithoutToolset)
 
 	assert.NoError(t, checkSkillToolGrants(&TurnRequest{
 		SkillToolGrants: grants, Toolset: &toolset.SessionToolset{},

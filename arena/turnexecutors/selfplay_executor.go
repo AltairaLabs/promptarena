@@ -7,11 +7,9 @@ import (
 	"strconv"
 	"strings"
 
-	"github.com/AltairaLabs/promptarena/v2/arena/consent"
 	"github.com/AltairaLabs/promptarena/v2/arena/selfplay"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/safe"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
@@ -55,6 +53,10 @@ func (e *SelfPlayExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 		}
 	}
 
+	if completionDetected && endsWithoutMessage(&userMessage) {
+		return selfplay.ErrEndedWithoutMessage
+	}
+
 	e.beginClientTurn(ctx, &req, history, &userMessage)
 
 	// Execute AI response through the pipeline (assistant responds to the natural closing message)
@@ -68,6 +70,12 @@ func (e *SelfPlayExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 	}
 
 	return nil
+}
+
+// endsWithoutMessage reports whether the persona ended the conversation with
+// nothing more to say: there is no message to send.
+func endsWithoutMessage(msg *types.Message) bool {
+	return len(msg.Parts) == 0 && strings.TrimSpace(msg.Content) == ""
 }
 
 // GenerateUserMessage drafts the persona's next message from the conversation
@@ -217,6 +225,11 @@ func (e *SelfPlayExecutor) ExecuteTurnStream(
 			return // Error already sent to channel
 		}
 
+		if completionDetected && endsWithoutMessage(&userMessage) {
+			outChan <- MessageStreamChunk{Error: selfplay.ErrEndedWithoutMessage}
+			return
+		}
+
 		e.beginClientTurn(ctx, &req, history, &userMessage)
 
 		// Handle non-streaming providers
@@ -227,8 +240,7 @@ func (e *SelfPlayExecutor) ExecuteTurnStream(
 			return
 		}
 
-		// Execute streaming pipeline
-		e.executeStreamingPipeline(ctx, &req, &userMessage, outChan)
+		e.pipelineExecutor.executeStreaming(ctx, &req, &userMessage, outChan)
 
 		// Signal completion after the assistant response has been streamed
 		if completionDetected {
@@ -427,119 +439,4 @@ func (e *SelfPlayExecutor) handleNonStreamingProvider(
 		FinishReason: &finishReason,
 	}
 	return true
-}
-
-// executeStreamingPipeline builds and executes the streaming stage pipeline
-func (e *SelfPlayExecutor) executeStreamingPipeline(
-	ctx context.Context,
-	req *TurnRequest,
-	userMessage *types.Message,
-	outChan chan<- MessageStreamChunk,
-) {
-	messages := []types.Message{*userMessage}
-
-	// Inject consent overrides into context if present
-	if len(req.ConsentOverrides) > 0 {
-		ctx = consent.WithConsentOverrides(ctx, req.ConsentOverrides)
-		ctx = consent.WithToolRegistry(ctx, e.pipelineExecutor.toolRegistry)
-	}
-
-	// Build and execute stage pipeline
-	pl, err := e.buildStreamingStages(req)
-	if err != nil {
-		outChan <- MessageStreamChunk{Messages: messages, Error: fmt.Errorf("failed to build streaming pipeline: %w", err)}
-		return
-	}
-
-	// Create input element
-	inputElem := stage.StreamElement{
-		Message: userMessage,
-	}
-
-	// Create input channel
-	inputChan := make(chan stage.StreamElement, 1)
-	inputChan <- inputElem
-	close(inputChan)
-
-	// Execute pipeline (returns streaming output channel)
-	outputChan, err := pl.Execute(ctx, inputChan)
-	if err != nil {
-		outChan <- MessageStreamChunk{Messages: messages, Error: err}
-		return
-	}
-
-	// Convert stage stream to provider chunks
-	e.forwardStageElements(outputChan, messages, outChan)
-}
-
-// buildStreamingStages constructs the stage pipeline for streaming.
-// Delegates to the shared buildCommonStreamingStages with self-play-specific options.
-func (e *SelfPlayExecutor) buildStreamingStages(req *TurnRequest) (*stage.StreamPipeline, error) {
-	return e.pipelineExecutor.buildCommonStreamingStages(req, StreamingStagesConfig{
-		IncludeTurnIndex:         true,
-		IncludeStripToolMessages: true,
-		UseHooksProvider:         true,
-	})
-}
-
-// forwardStageElements forwards stage elements from pipeline to output channel
-func (e *SelfPlayExecutor) forwardStageElements(
-	outputChan <-chan stage.StreamElement,
-	messages []types.Message,
-	outChan chan<- MessageStreamChunk,
-) {
-	assistantIndex := 1
-	var assistantMsg types.Message
-	assistantMsg.Role = roleAssistant
-
-	for elem := range outputChan {
-		if elem.Error != nil {
-			outChan <- MessageStreamChunk{Messages: messages, Error: elem.Error}
-			return
-		}
-
-		if e.processAssistantElement(&elem, &messages, &assistantMsg, assistantIndex, outChan) {
-			break
-		}
-	}
-}
-
-// processAssistantElement processes an assistant message element.
-// Returns true if streaming should stop.
-func (e *SelfPlayExecutor) processAssistantElement(
-	elem *stage.StreamElement,
-	messages *[]types.Message,
-	assistantMsg *types.Message,
-	assistantIndex int,
-	outChan chan<- MessageStreamChunk,
-) bool {
-	if elem.Message == nil || elem.Message.Role != roleAssistant {
-		return false
-	}
-
-	*assistantMsg = *elem.Message
-	*messages = e.updateMessagesList(*messages, assistantMsg, assistantIndex)
-
-	finishReason := elementFinishReason(elem)
-
-	outChan <- MessageStreamChunk{
-		Messages:     *messages,
-		MessageIndex: assistantIndex,
-		FinishReason: finishReason,
-	}
-
-	return finishReason != nil
-}
-
-// updateMessagesList updates the messages list with current assistant message
-func (e *SelfPlayExecutor) updateMessagesList(
-	messages []types.Message,
-	assistantMsg *types.Message,
-	assistantIndex int,
-) []types.Message {
-	if len(messages) == assistantIndex {
-		return append(messages, *assistantMsg)
-	}
-	messages[assistantIndex] = *assistantMsg
-	return messages
 }
