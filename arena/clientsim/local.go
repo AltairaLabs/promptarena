@@ -70,7 +70,14 @@ func (l *Local) Call(_ context.Context, tool string, args json.RawMessage) (Resu
 		return Result{}, fmt.Errorf("%s: result: %w", tool, err)
 	}
 	l.state = next
-	return Result{Content: content}, nil
+	res := Result{Content: content}
+	for key := range tc.Sets {
+		if res.Changed == nil {
+			res.Changed = make(map[string]any, len(tc.Sets))
+		}
+		res.Changed[key] = clone(next[key])
+	}
+	return res, nil
 }
 
 // State returns a copy of the state.

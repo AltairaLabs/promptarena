@@ -16,7 +16,16 @@ type Result struct {
 	Content json.RawMessage
 	// Parts are images, audio or other content the model sees.
 	Parts []types.ContentPart
+	// Changed holds the state keys the call set, when the client knows them.
+	Changed map[string]any
 }
+
+// ToolError is a tool that ran and failed, such as a button that isn't on the
+// page. The agent is told, as it would be in production; any other error from
+// Call is a fault in the test.
+type ToolError struct{ Message string }
+
+func (e *ToolError) Error() string { return e.Message }
 
 // Client is the user's side of one run.
 type Client interface {

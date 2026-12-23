@@ -25,6 +25,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
@@ -193,6 +194,10 @@ type TurnRequest struct {
 	// re-reads it after each tool round, so a skill activated or a workflow
 	// state entered mid-turn takes effect on the next round.
 	Toolset *toolset.SessionToolset
+
+	// Client is the run's simulated client, nil when the scenario has none.
+	// The executor tells it who plays the user in the turn.
+	Client *clientsim.Session
 
 	// ToolCatalog, when non-nil, is the catalog a composition step's tools are
 	// computed from (stage.CompositionExecutorDeps.ToolCatalog).

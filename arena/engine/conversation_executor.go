@@ -244,6 +244,9 @@ func (ce *DefaultConversationExecutor) executeNonStreamingTurn(
 	turnIdx int,
 	scenarioTurn arenaconfig.TurnDefinition,
 ) error {
+	if err := applyClientState(ctx, req, &scenarioTurn); err != nil {
+		return err
+	}
 	turnReq := ce.buildTurnRequest(*req, scenarioTurn)
 
 	if ce.isSelfPlayRole(scenarioTurn.Role) {
@@ -298,10 +301,12 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 
 		ce.notifyTurnStarted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID)
 
-		var err error
-		if ce.isSelfPlayRole(scenarioTurn.Role) {
+		err := applyClientState(turnCtx, req, &scenarioTurn)
+		switch {
+		case err != nil:
+		case ce.isSelfPlayRole(scenarioTurn.Role):
 			err = ce.executeStreamingSelfPlayTurns(turnCtx, req, turnIdx, scenarioTurn)
-		} else {
+		default:
 			err = ce.executeStreamingTurn(turnCtx, *req, turnIdx, scenarioTurn)
 		}
 
@@ -446,6 +451,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		ContextBuilder:        req.contextBuilder,
 		PromptProviders:       req.PromptProviders,
 		Toolset:               req.Toolset,
+		Client:                req.Client,
 		ToolCatalog:           req.ToolCatalog,
 		ToolScope:             req.ToolScope,
 		SkillInstructions:     req.SkillInstructions,
@@ -877,6 +883,10 @@ func (ce *DefaultConversationExecutor) executeStreamingTurnAndSendChunks(
 	result *ConversationResult,
 	outChan chan<- ConversationStreamChunk,
 ) bool {
+	if err := applyClientState(ctx, &req, &scenarioTurn); err != nil {
+		ce.sendErrorChunk(outChan, result, err)
+		return false
+	}
 	turnReq := ce.buildTurnRequest(req, scenarioTurn)
 
 	stream, err := ce.getStreamForRole(ctx, turnReq, scenarioTurn)

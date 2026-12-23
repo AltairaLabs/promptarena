@@ -5,6 +5,7 @@ import (
 	"sync"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions/memorystate"
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/capability"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/logger"
@@ -50,6 +51,10 @@ type runTools struct {
 
 	// http runs this run's live HTTP tools.
 	http tools.Executor
+
+	// client is the run's simulated client, which serves its client-mode
+	// tools; nil when the scenario has none.
+	client *clientsim.Session
 
 	mu sync.Mutex
 	// taskType is the run's prompt task outside a workflow.
@@ -187,11 +192,15 @@ func (rt *runTools) inputsLocked() toolset.Inputs {
 			skillGrants = append(skillGrants, toolset.SkillActivation{Name: g.Name, Tools: g.Tools, Revoked: g.Revoked})
 		}
 	}
+	executors := []tools.Executor{rt.http}
+	if rt.client != nil {
+		executors = append(executors, rt.client.Executor())
+	}
 	return toolset.Inputs{
 		View:            view,
 		Skills:          skillGrants,
 		SessionMCPTools: rt.sessionMCP,
-		Executors:       []tools.Executor{rt.http},
+		Executors:       executors,
 	}
 }
 

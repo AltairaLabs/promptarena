@@ -42,6 +42,7 @@ func NewScriptedExecutor(pipelineExecutor *PipelineExecutor) *ScriptedExecutor {
 //
 //nolint:gocritic // Public API - changing to pointer would break callers
 func (e *ScriptedExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) error {
+	req.Client.BeginTurn(ctx, nil)
 	// Build user message from scripted content or parts
 	userMessage, err := e.buildUserMessage(ctx, &req)
 	if err != nil {
@@ -95,6 +96,7 @@ func (e *ScriptedExecutor) ExecuteTurnStream(
 	req TurnRequest,
 ) (<-chan MessageStreamChunk, error) {
 	outChan := make(chan MessageStreamChunk)
+	req.Client.BeginTurn(ctx, nil)
 
 	go func() {
 		defer close(outChan)

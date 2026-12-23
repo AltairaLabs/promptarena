@@ -77,6 +77,28 @@ func TestNextUserTurn_SendsPersonaDefaultsWhenNoOverrides(t *testing.T) {
 	assert.Nil(t, req.Seed, "no seed configured, so none is sent")
 }
 
+// Each turn used to be charged for every message before it.
+func TestNextUserTurn_CostIsItsOwn(t *testing.T) {
+	costOf := func(history []types.Message) types.CostInfo {
+		res, err := NewContentGenerator(newCapturingProvider("Hello."), overridesTestPersona()).
+			NextUserTurn(context.Background(), history, "s1", nil)
+		require.NoError(t, err)
+		return res.CostInfo
+	}
+	history := []types.Message{
+		{Role: "user", Content: "Hi."},
+		{Role: "assistant", Content: "Hello, how can I help?"},
+	}
+	free := costOf(history)
+	history[0].CostInfo = &types.CostInfo{InputTokens: 9000, TotalCost: 5}
+	history[1].CostInfo = &types.CostInfo{InputTokens: 9000, TotalCost: 5}
+	charged := costOf(history)
+
+	assert.Equal(t, free.InputTokens, charged.InputTokens)
+	assert.InDelta(t, free.TotalCost, charged.TotalCost, 1e-9)
+	assert.InDelta(t, 5, history[0].CostInfo.TotalCost, 1e-9, "the conversation keeps its costs")
+}
+
 func TestNextUserTurn_Seed(t *testing.T) {
 	tests := []struct {
 		name        string

@@ -46,6 +46,10 @@ const rewoundCostMetaKey = "rewound_cost"
 // engine's key.
 const searchCostMetaKey = "search_cost"
 
+// clientCostMetaKey is the conversation metadata key holding what the
+// persona's answers to client tools cost. Mirrors the engine's key.
+const clientCostMetaKey = "client_cost"
+
 // ancillaryMetaCostKeys is the list of Message.Meta keys that carry an
 // ancillary cost contribution (TTS, STT, embedding, image_gen, persona-side
 // LLM via self-play). Mirrors the engine-side list in
@@ -78,6 +82,11 @@ func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.
 	// keep.
 	if search, ok := state.Metadata[searchCostMetaKey].(map[string]any); ok {
 		foldMetaCost(&totalCost, search)
+	}
+	// And the persona's answers to client tools, which are tool results
+	// rather than messages of their own.
+	if client, ok := state.Metadata[clientCostMetaKey].(map[string]any); ok {
+		foldMetaCost(&totalCost, client)
 	}
 
 	return totalCost

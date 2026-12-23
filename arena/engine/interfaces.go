@@ -7,6 +7,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
@@ -171,6 +172,10 @@ type ConversationRequest struct {
 	// offers and runs, which the runtime recomputes as the run's workflow
 	// state and skills change. Threaded onto every TurnRequest.
 	Toolset *toolset.SessionToolset
+
+	// Client is the run's simulated client, nil when the scenario has none.
+	// Its executor is in Toolset; turns change its state and say who answers.
+	Client *clientsim.Session
 
 	// ToolCatalog is the engine's tool catalog, which a composition step's
 	// tools are computed from. Threaded onto every TurnRequest.

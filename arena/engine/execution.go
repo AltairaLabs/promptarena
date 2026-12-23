@@ -575,6 +575,10 @@ func (e *Engine) executeScenarioRun(
 	defer mcpCleanup()
 	runCtx = mcpRunCtx
 
+	// The run's own client, which serves its client-mode tools.
+	closeClient := e.openClient(runTools, scenario)
+	defer closeClient()
+
 	// The run's tools, from its first state on. A workflow run's commits
 	// recompute them for each state it enters.
 	var runTransExec *workflow.TransitionExecutor
@@ -654,6 +658,7 @@ func (e *Engine) executeScenarioRun(
 	// before eval/save. The deferred endSession registered above becomes a no-op
 	// once this runs; it only fires if we never reach here (panic / early return).
 	endSession()
+	e.addClientCosts(runCtx, arenaStore, runID, runTools.client, convResult)
 
 	if bail, msg := e.stampTimeoutError(runCtx, convResult, runTimeout); bail {
 		// Keep the stop the runtime reported, though there is no transcript.
@@ -667,6 +672,10 @@ func (e *Engine) executeScenarioRun(
 	// run tested something else: fail it rather than report a pass.
 	if err := rewriteFailures(); err != nil {
 		return saveError(err.Error())
+	}
+	if err := runTools.clientErr(); err != nil {
+		return e.saveRunErrorWithStop(
+			ctx, arenaStore, combo, runID, startTime, err.Error(), clientStopReason(err), "", runEmitter)
 	}
 
 	// Enrich conversation messages with tool descriptor metadata for reports
@@ -780,6 +789,7 @@ func (e *Engine) buildConversationRequest(
 	// activated or a state entered mid-turn takes effect on the next one.
 	if runTools != nil {
 		req.Toolset = runTools.toolset()
+		req.Client = runTools.client
 		req.ToolCatalog = e.toolCatalog()
 		req.ToolScope = runTools.memoryScope
 		if runTools.activeSet != nil {
