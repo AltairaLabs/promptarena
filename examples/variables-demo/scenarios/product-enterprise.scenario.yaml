@@ -47,12 +47,20 @@ spec:
     - role: user
       content: "What's the warranty coverage?"
       assertions:
+        - type: content_matches
+          message: "Should mention the enhanced warranty period (3 years)"
+          params:
+            pattern: '\b3[- ]year'
         - type: content_includes
-          message: "Should mention enhanced warranty (3 years with SLA)"
+          message: "Should mention the SLA"
           params:
             patterns:
-              - "3 year"
               - "SLA"
+      counterexamples:
+        - reply: "CloudSync Enterprise has a 2 year warranty with an SLA."
+          why: the standard product's warranty
+        - reply: "CloudSync Enterprise has a 3 year warranty."
+          why: leaves out the SLA
 
     - role: user
       content: "How long do I have to return it?"

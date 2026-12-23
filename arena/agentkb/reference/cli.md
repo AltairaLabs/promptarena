@@ -146,7 +146,7 @@ Manage PromptArena templates (list, fetch, render, update, repo)
 
 Validate configuration files, and that an arena config builds a valid pack
 
-Flags: `--json`, `--schema-only`, `--type`, `--verbose`
+Flags: `--assertions`, `--json`, `--schema-only`, `--type`, `--verbose`
 
 ## promptarena view
 

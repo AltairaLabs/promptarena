@@ -2,6 +2,7 @@ package main
 
 import (
 	"bytes"
+	"context"
 	"encoding/json"
 	"io/fs"
 	"os"
@@ -55,7 +56,7 @@ spec:
 func validateJSONFor(t *testing.T, path string) validateJSONReport {
 	t.Helper()
 	var buf bytes.Buffer
-	_ = writeValidateJSON(&buf, path, "auto", false)
+	_ = writeValidateJSON(context.Background(), &buf, path, "auto", validateOptions{})
 	var report validateJSONReport
 	require.NoError(t, json.Unmarshal(buf.Bytes(), &report), buf.String())
 	return report
@@ -164,7 +165,7 @@ func TestValidate_NeverPassesWhatPackcRejects(t *testing.T) {
 			continue
 		}
 		rejected++
-		report, err := collectValidation(cfg, "auto", false)
+		report, err := collectValidation(context.Background(), cfg, "auto", validateOptions{})
 		if err != nil || !report.Valid {
 			continue // validate rejected it (or could not check it): not a pass
 		}

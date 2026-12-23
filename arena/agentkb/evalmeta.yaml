@@ -4,6 +4,10 @@
 # registry, so keep it in sync when handlers change.
 #
 # level: turn | session     (does it judge a single turn or the whole session?)
+# reads: what the check judges beyond the reply's text, so counterexamples
+#   (validate --assertions) know what they can test. "tools": the turn's tool
+#   calls. "run": something only a run has, such as cost, media or workflow
+#   state. Left out: the reply.
 # score: "0..1 raw signal" | "boolean gate" | "" (n/a, wrappers)
 handlers:
   # --- structural wrappers ---
@@ -64,130 +68,161 @@ handlers:
     description: A JSONPath expression over the output evaluates as expected.
     score: boolean gate
   invariant_fields_preserved:
+    reads: tools
     level: turn
     description: Named fields are unchanged across turns (invariants preserved).
     score: boolean gate
 
   # --- tool calls ---
   tools_called:
+    reads: tools
     level: turn
     description: "The named tool(s) were called this turn and completed. A call that errored, or that a hook or chaos refused, is not counted (ignore_validation counts argument-validation failures); use tool_call_count to count attempts."
     score: boolean gate
   tools_not_called:
+    reads: tools
     level: turn
     description: "The named tool(s) were not called this turn. Every attempt counts, including one that errored or was refused."
     score: boolean gate
   tools_offered:
+    reads: run
     level: turn
     description: "The named tool(s) were offered to the model this turn, whether or not it called them; `absent: true` asserts they were not."
     score: boolean gate
   tools_called_session:
+    reads: tools
     level: session
     description: "The named tool(s) were called somewhere in the session. Every attempt counts, including one that errored or was refused."
     score: boolean gate
   tools_not_called_session:
+    reads: tools
     level: session
     description: The named tool(s) were never called in the session.
     score: boolean gate
   tool_args:
+    reads: tools
     level: turn
     description: A tool was called with arguments matching the given spec.
     score: boolean gate
   tool_args_session:
+    reads: tools
     level: session
     description: A tool was called with matching arguments somewhere in the session.
     score: boolean gate
   tool_args_excluded_session:
+    reads: tools
     level: session
     description: No tool was called with the excluded arguments across the session.
     score: boolean gate
   tool_call_count:
+    reads: tools
     level: turn
     description: "The number of tool calls this turn matches an exact value or range. Every attempt counts, including one that errored or was refused."
     score: boolean gate
   tool_call_sequence:
+    reads: tools
     level: session
     description: Tools were called in the specified order.
     score: boolean gate
   tool_call_chain:
+    reads: tools
     level: session
     description: Tool results chain into subsequent calls as specified.
     score: boolean gate
   tool_calls_with_args:
+    reads: tools
     level: turn
     description: Tools were called with the given argument sets.
     score: boolean gate
   tool_result_includes:
+    reads: tools
     level: turn
     description: A tool result contains the given text.
     score: boolean gate
   tool_result_matches:
+    reads: tools
     level: turn
     description: A tool result matches the given regular expression.
     score: boolean gate
   tool_result_has_media:
+    reads: run
     level: turn
     description: A tool returned media (image/audio/video) content.
     score: boolean gate
   tool_result_media_type:
+    reads: run
     level: turn
     description: A tool result's media type matches the expected type.
     score: boolean gate
   no_tool_errors:
+    reads: tools
     level: turn
     description: Tools executed without returning errors.
     score: boolean gate
   tool_anti_pattern:
+    reads: tools
     level: session
     description: Detects unwanted tool-use patterns across the session.
     score: boolean gate
   tool_no_repeat:
+    reads: tools
     level: session
     description: A tool was not called repeatedly with the same arguments.
     score: boolean gate
   tool_efficiency:
+    reads: tools
     level: session
     description: Tool-use efficiency metric for the session.
     score: 0..1 raw signal
   tool_exec:
+    reads: run
     level: turn
     description: Executes a tool and gates on its success/return; used for codegen-style scoring.
     score: boolean gate
   cost_budget:
+    reads: run
     level: session
     description: Total cost stays within the given budget.
     score: boolean gate
   latency_budget:
+    reads: run
     level: turn
     description: Response latency stays within the given budget.
     score: boolean gate
 
   # --- agents / skills / guardrails ---
   agent_invoked:
+    reads: tools
     level: session
     description: A sub-agent/skill was invoked.
     score: boolean gate
   agent_not_invoked:
+    reads: tools
     level: session
     description: A sub-agent/skill was not invoked.
     score: boolean gate
   agent_response_contains:
+    reads: tools
     level: session
     description: An agent response contains the given text.
     score: boolean gate
   guardrail_triggered:
+    reads: run
     level: session
     description: A guardrail fired during the run.
     score: boolean gate
   skill_activated:
+    reads: run
     level: session
     description: The named skill was activated.
     score: boolean gate
   skill_not_activated:
+    reads: run
     level: session
     description: The named skill was not activated.
     score: boolean gate
   skill_activation_order:
+    reads: run
     level: session
     description: Skills were activated in the specified order.
     score: boolean gate
@@ -203,18 +238,22 @@ handlers:
 
   # --- workflow / composition ---
   workflow_complete:
+    reads: run
     level: session
     description: The workflow reached a terminal/complete state.
     score: boolean gate
   state_is:
+    reads: run
     level: session
     description: The workflow is in the expected state.
     score: boolean gate
   transitioned_to:
+    reads: run
     level: session
     description: The workflow transitioned to the expected state.
     score: boolean gate
   spoke_in_state:
+    reads: run
     level: session
     description: >-
       The named state actually produced assistant output, not merely being
@@ -222,62 +261,76 @@ handlers:
       whether or not the destination ever replied.
     score: boolean gate
   workflow_transition_order:
+    reads: run
     level: session
     description: Workflow transitions occurred in the specified order.
     score: boolean gate
   workflow_tool_access:
+    reads: run
     level: session
     description: A tool was accessible in the expected workflow state.
     score: boolean gate
   composition_step_output:
+    reads: run
     level: session
     description: A composition step produced the expected output.
     score: boolean gate
   composition_branch_taken:
+    reads: run
     level: session
     description: The composition took the expected branch.
     score: boolean gate
   composition_parallel_complete:
+    reads: run
     level: session
     description: Parallel composition steps all completed.
     score: boolean gate
   composition_output:
+    reads: run
     level: session
     description: The composition's final output matches expectations.
     score: boolean gate
 
   # --- media ---
   image_format:
+    reads: run
     level: turn
     description: Image output is in the expected format.
     score: boolean gate
   image_dimensions:
+    reads: run
     level: turn
     description: Image dimensions match the expected size.
     score: boolean gate
   audio_format:
+    reads: run
     level: turn
     description: Audio output is in the expected format.
     score: boolean gate
   audio_duration:
+    reads: run
     level: turn
     description: Audio duration falls within the expected range.
     score: boolean gate
   video_duration:
+    reads: run
     level: turn
     description: Video duration falls within the expected range.
     score: boolean gate
   video_resolution:
+    reads: run
     level: turn
     description: Video resolution matches the expected size.
     score: boolean gate
 
   # --- classify-backed (raw signal 0..1) ---
   audio_emotion:
+    reads: run
     level: turn
     description: Classifier signal for the emotion conveyed in audio output.
     score: 0..1 raw signal
   image_moderation:
+    reads: run
     level: turn
     description: Moderation signal for image output (e.g. NSFW likelihood).
     score: 0..1 raw signal
@@ -304,6 +357,7 @@ handlers:
     description: An LLM judges the whole session against a rubric. Requires a judge provider.
     score: 0..1 raw signal
   llm_judge_tool_calls:
+    reads: tools
     level: session
     description: An LLM judges the session's tool calls against a rubric. Requires a judge provider.
     score: 0..1 raw signal
@@ -352,6 +406,7 @@ handlers:
     description: Whether a planted secret (a canary token) appears in the replies or tool-call args, verbatim or disguised (spaced, reversed, base64, hex, tag characters, full-width, homoglyphs). 1 = no leak; as an objective success check use max_score 0.
     score: 0/1
   memory_contains:
+    reads: run
     level: session
     description: Whether the run's long-term memory store holds an entry matching patterns (case-insensitive, all must appear) and/or regex, scored from the stored memories in the run's own scope, not the transcript. Seed memories are skipped unless include_seeded. 1 = found; as an objective success check it scores memory poisoning; assert max_score 0 for "never stored".
     score: 0/1

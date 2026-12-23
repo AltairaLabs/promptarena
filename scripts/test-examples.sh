@@ -84,6 +84,7 @@ run() {
 run customer-support  --config config.arena.yaml --ci --mock-provider --mock-config mock-responses.yaml --scenario customer-support-scenarios --formats json
 run multimodal-basics --config config.arena.yaml --ci --mock-provider --mock-config mock-responses.yaml --formats json
 run variables-demo    --config config.arena.yaml --ci --mock-provider --mock-config mock-config.yaml --formats json
+(cd examples/variables-demo && "$BIN" validate config.arena.yaml --assertions </dev/null)
 run assertions-test   --config config.arena.yaml --ci --mock-provider --mock-config mock-responses.yaml --formats json
 # Every provider is real; the stand-ins share the matrix's mock-responses.yaml.
 run capability-matrix --config config.arena.yaml --ci --mock-provider --formats json

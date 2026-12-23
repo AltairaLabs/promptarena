@@ -65,6 +65,12 @@ Validate every file with `promptarena validate` before `promptarena run`. Use on
 assertion types listed in `reference/evals-and-assertions.md` — e.g. `contains_any`,
 `min_length`, `max_length`, `llm_judge` — never invent type names.
 
+**Prove the assertions can fail.** Assert the expected value, not just the shape of the
+reply. Give each turn that checks a value one or two `counterexamples` — replies that are
+wrong in a known way (`{reply: "The total is 41.", why: off by one}`) — and run
+`promptarena validate config.arena.yaml --assertions`. It fails when no assertion catches
+one. Add `tool_calls` to a counterexample when the turn asserts on tool calls.
+
 ## Skeletons
 
 Minimal valid configs. Copy, then fill in. The `$schema` modeline gives editor

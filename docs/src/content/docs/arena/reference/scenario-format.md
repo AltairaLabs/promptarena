@@ -95,6 +95,7 @@ Every field, including nested objects, is documented in the [Scenario reference]
 | `content` | string | Turn text. |
 | `parts` | list | Multimodal content parts. Takes precedence over `content` when non-empty. |
 | `assertions` | list | Assertions evaluated on this turn. |
+| `counterexamples` | list | Wrong replies this turn's assertions must catch, each with `reply`, `why` and optional `tool_calls`. A run ignores them. See [Counterexamples](/arena/reference/assertions/#counterexamples). |
 | `persona` | string | Persona id for a self-play turn. |
 | `turns` | int | Self-play exchange count. The exact count when `max_turns` is absent. |
 | `max_turns` | int | Self-play upper bound. Enables natural termination when above `turns`. |

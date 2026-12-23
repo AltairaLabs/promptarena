@@ -23,6 +23,7 @@ type evalHandlerMeta struct {
 	Level       string `yaml:"level"`
 	Description string `yaml:"description"`
 	Score       string `yaml:"score"`
+	Reads       string `yaml:"reads"`
 }
 
 type evalMeta struct {
@@ -39,6 +40,24 @@ func loadEvalMeta() (evalMeta, error) {
 		return evalMeta{}, fmt.Errorf("parse evalmeta.yaml: %w", err)
 	}
 	return m, nil
+}
+
+// What an assertion judges beyond the reply's text (AssertionReads).
+const (
+	// ReadsTools is the turn's tool calls.
+	ReadsTools = "tools"
+	// ReadsRun is something only a run has, such as its cost or media.
+	ReadsRun = "run"
+)
+
+// AssertionReads returns ReadsTools or ReadsRun for the canonical eval types
+// that judge more than the reply's text, and "" for every other type.
+func AssertionReads(evalType string) (string, error) {
+	meta, err := loadEvalMeta()
+	if err != nil {
+		return "", err
+	}
+	return meta.Handlers[evalType].Reads, nil
 }
 
 // canonicalEvalTypes returns the registry's eval type names with alias names

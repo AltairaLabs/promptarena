@@ -1,6 +1,7 @@
 package main
 
 import (
+	"context"
 	"fmt"
 	"os"
 	"path/filepath"
@@ -33,7 +34,8 @@ Examples:
   promptarena validate arena.yaml
   promptarena validate scenarios/test.yaml --type scenario
   promptarena validate providers/*.yaml
-  promptarena validate arena.yaml --schema-only`,
+  promptarena validate arena.yaml --schema-only
+  promptarena validate arena.yaml --assertions`,
 	RunE: runValidate,
 }
 
@@ -42,7 +44,10 @@ var (
 	validateVerbose    bool
 	validateSchemaOnly bool
 	validateJSONFlag   bool
+	validateSelfTest   bool
 )
+
+const flagSelfTest = "assertions"
 
 func init() {
 	rootCmd.AddCommand(validateCmd)
@@ -50,6 +55,8 @@ func init() {
 	validateCmd.Flags().BoolVar(&validateVerbose, "verbose", false, "Show detailed validation errors")
 	validateCmd.Flags().BoolVar(&validateSchemaOnly, "schema-only", false, "Only validate schema, skip business logic checks")
 	validateCmd.Flags().BoolVar(&validateJSONFlag, "json", false, "Emit the validation result as JSON")
+	validateCmd.Flags().BoolVar(&validateSelfTest, flagSelfTest, false,
+		"Also check that each turn's assertions fail its counterexamples (judges are called, the agent is not)")
 }
 
 func runValidate(cmd *cobra.Command, args []string) error {
@@ -58,11 +65,12 @@ func runValidate(cmd *cobra.Command, args []string) error {
 	}
 
 	filePath := args[0]
+	opts := validateOptions{schemaOnly: validateSchemaOnly, selfTest: validateSelfTest}
 	if validateJSONFlag {
-		return writeValidateJSON(cmd.OutOrStdout(), filePath, validateType, validateSchemaOnly)
+		return writeValidateJSON(cmd.Context(), cmd.OutOrStdout(), filePath, validateType, opts)
 	}
 
-	report, err := collectValidation(filePath, validateType, validateSchemaOnly)
+	report, err := collectValidation(cmd.Context(), filePath, validateType, opts)
 	if err != nil {
 		return err
 	}
@@ -78,7 +86,7 @@ func runValidate(cmd *cobra.Command, args []string) error {
 }
 
 func runValidationChecks(filePath, typeOption string, verbose, schemaOnly bool) error {
-	report, err := collectValidation(filePath, typeOption, schemaOnly)
+	report, err := collectValidation(context.Background(), filePath, typeOption, validateOptions{schemaOnly: schemaOnly})
 	if err != nil {
 		return err
 	}
@@ -105,6 +113,7 @@ func printStageFindings(r *validateJSONReport) {
 		return
 	}
 	fmt.Println("\nRunning business logic validation...")
+	printSelfTest(r)
 	if len(r.Errors) > 0 {
 		fmt.Printf("\n❌ %d problem(s):\n", len(r.Errors))
 		for _, f := range r.Errors {
