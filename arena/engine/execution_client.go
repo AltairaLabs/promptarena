@@ -48,12 +48,17 @@ func (e *Engine) openClient(
 }
 
 // clientErr returns what kept the run's client from doing its part, if
-// anything did.
-func (rt *runTools) clientErr() error {
+// anything did. A run's own timeout stops the persona too, and is reported as
+// a timeout, so of a run that timed out only the test's mistakes count.
+func (rt *runTools) clientErr(timedOut bool) error {
 	if rt.client == nil {
 		return nil
 	}
-	return rt.client.Err()
+	err := rt.client.Err()
+	if timedOut && !errors.Is(err, clientsim.ErrMisuse) {
+		return nil
+	}
+	return err
 }
 
 // clientStopReason tells a failure the test caused, which is a verdict, from

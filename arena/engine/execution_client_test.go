@@ -16,6 +16,8 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
 const clientKitHead = "apiVersion: promptkit.altairalabs.ai/v1alpha1\nkind: "
@@ -291,4 +293,23 @@ func TestClient_GoConfigIsChecked(t *testing.T) {
 	eng.config.LoadedScenarios["s"].Client.Tools["ask_questions"] = arenaconfig.ClientToolConfig{AnsweredBy: "user"}
 	_, err := NewEngineFromConfig(eng.config)
 	assert.ErrorContains(t, err, `scenario s: client.tools.ask_questions: answered_by: unknown value "user"`)
+}
+
+func TestClientErr(t *testing.T) {
+	failing := func(err error) *runTools {
+		cfg := &arenaconfig.ClientConfig{Tools: map[string]arenaconfig.ClientToolConfig{
+			"ask": {AnsweredBy: arenaconfig.ClientAnsweredByPersona},
+		}}
+		s := clientsim.NewSession(clientsim.NewLocal(cfg), cfg, nil)
+		s.BeginTurn(t.Context(), func(context.Context, clientsim.Question) (json.RawMessage, types.CostInfo, error) {
+			return nil, types.CostInfo{}, err
+		})
+		_, _ = s.Executor().Execute(t.Context(), &tools.ToolDescriptor{Name: "ask", Mode: "client"}, nil)
+		return &runTools{client: s}
+	}
+	outage, misuse := failing(assert.AnError), failing(clientsim.Misuse(assert.AnError))
+	assert.ErrorIs(t, outage.clientErr(false), assert.AnError)
+	assert.NoError(t, outage.clientErr(true), "the run's timeout stopped the persona, and is what is reported")
+	assert.ErrorIs(t, misuse.clientErr(true), clientsim.ErrMisuse, "a mistake in the test still fails it")
+	assert.NoError(t, (&runTools{}).clientErr(false))
 }

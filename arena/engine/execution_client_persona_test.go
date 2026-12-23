@@ -243,7 +243,6 @@ func TestClientPersona_RunTimeoutIsReportedAsOne(t *testing.T) {
 		"      1: ok\n      2:\n"+callAsk+"      3: ok\n", files)
 	eng.config.Defaults.RunTimeout = "1s"
 	r := runClientKit(t, eng, 1)[0]
-	t.Log(r.Error, r.StopReason, r.StopLimit)
 	assert.Contains(t, r.Error, "run timed out after 1s")
 	assert.Equal(t, limits.LimitMaxExecutionTime, r.StopLimit)
 	assert.Len(t, r.ConversationAssertions.Results, 1, "what happened before it is still checked")
