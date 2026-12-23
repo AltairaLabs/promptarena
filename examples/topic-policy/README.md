@@ -115,7 +115,7 @@ spec:
   base_url: http://localhost:8000/v1
 ```
 
-A general chat model, which answers through its token log-probabilities:
+A general OpenAI model:
 
 ```yaml
 apiVersion: promptkit.altairalabs.ai/v1alpha1
@@ -126,9 +126,7 @@ spec:
   id: topic-classifier
   type: openai
   role: inference
-  model: gpt-4o-mini
+  model: gpt-6-luna
 ```
 
-OpenAI retires `gpt-4o-mini` on 2027-01-14, and its newer models reject the `max_tokens` field this provider sends. After that date, use another OpenAI-compatible endpoint that accepts `max_tokens` and returns `logprobs`.
-
-The `openai` type reads `OPENAI_API_KEY` when it calls `api.openai.com`. It works with any OpenAI-compatible endpoint that returns `logprobs`; set `base_url` and a `credential` for those. The agent provider is independent of the classifier, so you can swap `providers/agent-mock.provider.yaml` for a real model as well, or keep the mock agent and test only the policy.
+The `openai` type uses `OPENAI_API_KEY` when it sets no `base_url`. It also works with any OpenAI-compatible endpoint that returns `logprobs`: set `base_url`, and a `credential` if the server needs a key. The agent provider is independent of the classifier, so you can swap `providers/agent-mock.provider.yaml` for a real model as well, or keep the mock agent and test only the policy.

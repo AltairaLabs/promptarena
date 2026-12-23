@@ -16,7 +16,7 @@ Evals, guardrails, and conversation history work exactly as for typed text.
 ```bash
 # Voice is built into promptarena; install PortAudio to use it (see voice docs)
 
-export OPENAI_API_KEY=sk-...     # the agent and STT (whisper)
+export OPENAI_API_KEY=sk-...     # the agent and speech-to-text
 export CARTESIA_API_KEY=...    # TTS
 
 # Run from this directory
@@ -31,7 +31,7 @@ Speak naturally; pause to let VAD end your turn. Press `q` or `Ctrl-C` to exit.
 ## Requirements
 
 - PortAudio installed at runtime (`brew install portaudio` on macOS).
-- `OPENAI_API_KEY` — the agent (`gpt-6-luna`) and STT (`whisper-1`) use it.
+- `OPENAI_API_KEY` — the agent (`gpt-6-luna`) and speech-to-text (`gpt-transcribe`) use it.
 - `CARTESIA_API_KEY` — TTS.
   To use a Claude agent instead, swap `providers/openai.provider.yaml` for a
   `type: claude` provider and export `ANTHROPIC_API_KEY` (STT still needs `OPENAI_API_KEY`).

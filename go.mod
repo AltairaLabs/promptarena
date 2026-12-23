@@ -3,8 +3,8 @@ module github.com/AltairaLabs/promptarena/v2
 go 1.27.0
 
 require (
-	github.com/AltairaLabs/PromptKit/pkg/v2 v2.27.0
-	github.com/AltairaLabs/PromptKit/runtime/v2 v2.27.0
+	github.com/AltairaLabs/PromptKit/pkg/v2 v2.28.0
+	github.com/AltairaLabs/PromptKit/runtime/v2 v2.28.0
 	github.com/charmbracelet/bubbles v1.0.1
 	github.com/charmbracelet/bubbletea v1.3.11
 	github.com/charmbracelet/glamour v1.0.1

@@ -14,6 +14,7 @@ import (
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
 // hfProvider returns a Hugging Face inference provider with a literal key, the
@@ -175,20 +176,25 @@ func TestBuildInferenceRegistry_AppliesCapabilityTuning(t *testing.T) {
 	assert.Contains(t, err.Error(), "either additional_config.timeout_seconds or request_timeout")
 }
 
-func TestEnvKeyAllowedFor(t *testing.T) {
-	cases := []struct {
-		typ, baseURL string
-		want         bool
-	}{
-		{"openai", "", true},
-		{"openai", "https://api.openai.com/v1", true},
-		{"openai", "http://localhost:8000/v1", false},
-		{"huggingface", "https://x.endpoints.huggingface.cloud", true},
-		{"huggingface", "https://evil.example/huggingface.cloud", false},
-		{"nvidia-topic-control", "http://nim:8000/v1", true},
-		{"openai", "://bad", false},
+// A classifier someone runs themselves is not sent the vendor's key.
+func TestBuildInferenceRegistry_DefaultKeyStaysOffABaseURL(t *testing.T) {
+	t.Setenv("OPENAI_API_KEY", "sk-vendor")
+	t.Setenv("GATEWAY_KEY", "gw-key")
+	var got []string
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		got = append(got, r.Header.Get("Authorization"))
+		http.Error(w, "{}", http.StatusBadRequest)
+	}))
+	t.Cleanup(srv.Close)
+	for _, cred := range []*config.CredentialConfig{nil, {CredentialEnv: "GATEWAY_KEY"}} {
+		reg, err := buildInferenceRegistry(inferenceCfg(&config.Provider{
+			ID: "own", Type: "openai", Role: config.RoleInference, Model: "m", BaseURL: srv.URL, Credential: cred}))
+		require.NoError(t, err)
+		p, err := reg.Get("own")
+		require.NoError(t, err)
+		_, err = p.Infer(context.Background(), inference.Request{
+			Inputs: []types.Message{{Role: "user", Content: "hi"}}, Labels: []string{"yes", "no"}, Prompt: "Is it on topic?"})
+		require.Error(t, err)
 	}
-	for _, c := range cases {
-		assert.Equal(t, c.want, envKeyAllowedFor(c.typ, c.baseURL), "%s %s", c.typ, c.baseURL)
-	}
+	assert.Equal(t, []string{"", "Bearer gw-key"}, got)
 }

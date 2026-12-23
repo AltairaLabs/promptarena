@@ -4,7 +4,6 @@ import (
 	"context"
 	"errors"
 	"fmt"
-	"net/url"
 	"sort"
 	"strings"
 
@@ -12,7 +11,6 @@ import (
 	_ "github.com/AltairaLabs/promptarena/v2/arena/inferencemock" // registers the keyless "mock" inference type
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/credentials"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
 	_ "github.com/AltairaLabs/PromptKit/runtime/v2/inference/all" // registers inference backend factories via init()
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/base"
@@ -69,19 +67,16 @@ func buildInferenceProvider(configDir, id string, p *config.Provider) (inference
 	if p == nil {
 		return nil, errors.New("no provider definition")
 	}
-	var cred credentials.Credential
-	if p.Credential != nil || envKeyAllowedFor(p.Type, p.BaseURL) {
-		resolved, err := inference.ResolveCredential(context.Background(), p.Type, configDir, p.Credential)
-		if err != nil {
-			return nil, fmt.Errorf("resolving credential: %w", err)
-		}
-		cred = resolved
+	// With a base_url, the runtime sends only a key the config names.
+	cred, err := inference.ResolveCredential(context.Background(), p.Type, configDir, p.Credential)
+	if err != nil {
+		return nil, fmt.Errorf("resolving credential: %w", err)
 	}
 	// A vendor endpoint without a key would fail every call, and a check that
 	// names no provider would then error instead of skipping. Refusing it here
 	// keeps a kit that declares, say, a Hugging Face classifier runnable
 	// without HF_TOKEN. A self-hosted endpoint (base_url set) may need no key.
-	if _, vendor := vendorKeyHosts[p.Type]; vendor && strings.TrimSpace(p.BaseURL) == "" &&
+	if vendorInferenceTypes[p.Type] && strings.TrimSpace(p.BaseURL) == "" &&
 		base.APIKeyFromCredential(cred) == "" {
 		return nil, errors.New("no api key configured (set credential.api_key or credential.credential_env, " +
 			"or export the provider's default key variable such as OPENAI_API_KEY or HF_TOKEN)")
@@ -107,38 +102,6 @@ func buildInferenceProvider(configDir, id string, p *config.Provider) (inference
 	return inference.Instrument(built, id, p.Type), nil
 }
 
-// vendorKeyHosts lists, for types whose default key env var belongs to one
-// vendor, the hosts that key may be sent to. Kept in step with the SDK.
-var vendorKeyHosts = map[string][]string{
-	providerTypeOpenAI: {openAIKeyHost},
-	"huggingface":      {"huggingface.co", "huggingface.cloud"},
-}
-
-// envKeyAllowedFor reports whether a type's default key env var may be used for
-// baseURL: always for the vendor's own endpoint (an empty base_url means the
-// default), never for another host. A gateway or self-hosted classifier gets an
-// explicit credential or none, so OPENAI_API_KEY is never sent to a local NIM.
-func envKeyAllowedFor(providerType, baseURL string) bool {
-	return keyHostAllowed(vendorKeyHosts, providerType, baseURL)
-}
-
-// keyHostAllowed reports whether baseURL is empty or on one of the hosts
-// listed for providerType (a subdomain counts). A type not in the map is
-// always allowed, and an unparseable URL never is.
-func keyHostAllowed(hostsByType map[string][]string, providerType, baseURL string) bool {
-	hosts, ok := hostsByType[providerType]
-	if !ok || strings.TrimSpace(baseURL) == "" {
-		return true
-	}
-	u, err := url.Parse(baseURL)
-	if err != nil {
-		return false
-	}
-	host := strings.ToLower(u.Hostname())
-	for _, h := range hosts {
-		if host == h || strings.HasSuffix(host, "."+h) {
-			return true
-		}
-	}
-	return false
-}
+// vendorInferenceTypes are the types that call a vendor's API, which needs a
+// key, when they set no base_url.
+var vendorInferenceTypes = map[string]bool{"openai": true, "huggingface": true}

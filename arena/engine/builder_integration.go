@@ -3,7 +3,6 @@ package engine
 import (
 	"context"
 	"fmt"
-	"net/http"
 	"os"
 	"path/filepath"
 	"strings"
@@ -387,68 +386,17 @@ func resolvedProviderSpec(configDir string, provider *config.Provider) (provider
 		resolverCfg.PlatformConfig = provider.Platform
 	}
 
-	cred, err := resolveLLMCredential(context.Background(), resolverCfg, provider)
+	cred, err := credentials.Resolve(context.Background(), resolverCfg)
 	if err != nil {
 		return providers.ProviderSpec{}, fmt.Errorf("failed to resolve credentials for provider %s: %w", provider.ID, err)
 	}
 
+	// A provider with a base_url and no credential gets no key: the runtime
+	// drops one read from a default variable when it builds the provider.
 	spec := buildProviderSpec(provider, cred, platform, platformConfig)
 	spec.BaseDir = configDir
 	return spec, nil
 }
-
-// llmVendorKeyHosts lists, for each LLM provider type whose default key env
-// vars belong to one vendor, the hosts that key may be sent to.
-var llmVendorKeyHosts = map[string][]string{
-	providerTypeOpenAI: {openAIKeyHost},
-	"claude":           {"api.anthropic.com"},
-	"gemini":           {googleKeyHost},
-	"imagen":           {googleKeyHost},
-}
-
-const (
-	providerTypeOpenAI = "openai"
-	openAIKeyHost      = "api.openai.com"
-	googleKeyHost      = "googleapis.com"
-)
-
-// resolveLLMCredential resolves an LLM provider's credential, except that a
-// vendor's default key env var (OPENAI_API_KEY, ANTHROPIC_API_KEY, ...) is never
-// sent to a base_url on another host. A provider pointed at a gateway, a proxy or
-// a self-hosted server with no credential block gets no key: that host is not
-// the vendor, and the key would hand it the vendor account. Naming the variable
-// with credential.credential_env (even OPENAI_API_KEY itself) sends it.
-func resolveLLMCredential(
-	ctx context.Context, cfg credentials.ResolverConfig, provider *config.Provider,
-) (credentials.Credential, error) {
-	if provider.Credential == nil && cfg.PlatformConfig == nil &&
-		!keyHostAllowed(llmVendorKeyHosts, provider.Type, provider.BaseURL) {
-		for _, envVar := range credentials.DefaultEnvVars[provider.Type] {
-			if os.Getenv(envVar) != "" {
-				logger.Warn("not sending the vendor API key to a non-vendor base_url; "+
-					"set credential.credential_env to send a key to this host",
-					"provider", provider.ID, "env_var", envVar, "base_url", provider.BaseURL)
-				break
-			}
-		}
-		return withheldKeyCredential{}, nil
-	}
-	return credentials.Resolve(ctx, cfg)
-}
-
-// withheldKeyCredential authenticates nothing. It is not the "none" credential
-// on purpose: given "none", the provider factories read the vendor's env var
-// themselves, which is the key this credential exists to withhold.
-type withheldKeyCredential struct{}
-
-// Apply adds nothing to the request.
-func (withheldKeyCredential) Apply(context.Context, *http.Request) error { return nil }
-
-// HeaderNames returns no headers: Apply sets none.
-func (withheldKeyCredential) HeaderNames() []string { return nil }
-
-// Type names the credential; anything but "none" keeps the factory off the env.
-func (withheldKeyCredential) Type() string { return "withheld" }
 
 // buildProviderSpec translates a provider config and its resolved credential
 // into the spec the runtime factory consumes.
