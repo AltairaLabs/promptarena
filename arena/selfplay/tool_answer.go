@@ -71,7 +71,7 @@ func (cg *ContentGenerator) AnswerTool(
 	variables := cg.baseVariables(history, &answerOpts)
 	// The question is the last message, as the agent's: the persona answers
 	// the app the agent put in front of it.
-	history = append(slices.Clone(history), types.Message{Role: "assistant", Content: toolQuestion(&q)})
+	history = append(slices.Clone(history), types.Message{Role: roleAssistant, Content: toolQuestion(&q)})
 
 	note, lastErr, lastText := "", error(nil), ""
 	for range 2 {
