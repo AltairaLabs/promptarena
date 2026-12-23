@@ -472,6 +472,17 @@ Tools discovered from a source-backed server are registered under their
 **raw** MCP name (`Read`, `Edit`, …) rather than the namespaced
 `mcp__<server>__<tool>` form used by stdio/url entries.
 
+#### `clients`
+
+MCP servers that stand in for the app or device behind client-mode tools. A scenario names one with `client.use`; see [Use a real app as the client](/arena/how-to/scenarios/simulate-a-client/#use-a-real-app-as-the-client). Entries take the same fields as `mcp_servers`, with two differences: the agent is never offered their tools, and `scope` can only be `session`, which is the default.
+
+```yaml
+clients:
+  - name: shop
+    command: python3
+    args: ["server/shop.py"]
+```
+
 #### `runtime`
 
 `runtime` takes a PromptKit runtime config spec: the `spec` of a standalone

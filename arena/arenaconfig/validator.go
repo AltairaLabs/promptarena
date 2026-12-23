@@ -607,21 +607,40 @@ func (v *ConfigValidator) validateMCPMounts() {
 	}
 	for i := range v.config.MCPServers {
 		s := &v.config.MCPServers[i]
-		raw, ok := s.SourceArgs["mounts"]
-		if s.Source == "" || !ok {
-			continue
-		}
-		if !strings.Contains(fmt.Sprint(raw), "{{scenario.") {
-			if _, err := mcpsource.ResolveMounts(raw, base, s.Scope); err != nil {
-				v.errors = append(v.errors, fmt.Errorf("mcp server %q: %w", s.Name, err))
+		v.validateMounts(fmt.Sprintf("mcp server %q", s.Name), s, base, v.config.LoadedScenarios)
+	}
+	for i := range v.config.Clients {
+		c := v.config.Clients[i]
+		c.Scope = string(mcpsource.ScopeSession)
+		users := map[string]*Scenario{}
+		for id, s := range v.config.LoadedScenarios {
+			if s != nil && s.Client != nil && s.Client.Use == c.Name {
+				users[id] = s
 			}
-			continue
 		}
-		for _, id := range sortedScenarioIDs(v.config.LoadedScenarios) {
-			expanded := mcpsource.ExpandArgs(map[string]any{"mounts": raw}, v.config.LoadedScenarios[id].Variables)
-			if _, err := mcpsource.ResolveMounts(expanded["mounts"], base, s.Scope); err != nil {
-				v.errors = append(v.errors, fmt.Errorf("scenario %s: mcp server %q: %w", id, s.Name, err))
-			}
+		v.validateMounts(fmt.Sprintf("client %q", c.Name), &c, base, users)
+	}
+}
+
+// validateMounts checks one server's mounts, with the variables of each of the
+// scenarios it runs in when they use any. what names it in errors.
+func (v *ConfigValidator) validateMounts(
+	what string, s *config.MCPServerConfig, base string, scenarios map[string]*Scenario,
+) {
+	raw, ok := s.SourceArgs["mounts"]
+	if s.Source == "" || !ok {
+		return
+	}
+	if !strings.Contains(fmt.Sprint(raw), "{{scenario.") {
+		if _, err := mcpsource.ResolveMounts(raw, base, s.Scope); err != nil {
+			v.errors = append(v.errors, fmt.Errorf("%s: %w", what, err))
+		}
+		return
+	}
+	for _, id := range sortedScenarioIDs(scenarios) {
+		expanded := mcpsource.ExpandArgs(map[string]any{"mounts": raw}, scenarios[id].Variables)
+		if _, err := mcpsource.ResolveMounts(expanded["mounts"], base, s.Scope); err != nil {
+			v.errors = append(v.errors, fmt.Errorf("scenario %s: %s: %w", id, what, err))
 		}
 	}
 }

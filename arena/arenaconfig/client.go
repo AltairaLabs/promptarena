@@ -2,9 +2,12 @@ package arenaconfig
 
 import (
 	"fmt"
+	"slices"
 	"strings"
 
 	"gopkg.in/yaml.v3"
+
+	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 )
 
 // ClientAnsweredByPersona is the answered_by value that has the self-play
@@ -24,12 +27,17 @@ const clientToolMode = "client"
 // or a phone: its state, and how it answers the client-mode tools the agent
 // calls. Each run has its own.
 type ClientConfig struct {
+	// Use names an entry of the config's clients, an MCP server that is this
+	// scenario's client. Without it, the client is built in: just the state
+	// and tools below.
+	Use string `json:"use,omitempty" yaml:"use,omitempty"`
 	// State is what the client holds when the conversation starts, such as
 	// the user's location or the page they are on. Tools and turns change it,
 	// and client_state assertions check it.
 	State map[string]any `json:"state,omitempty" yaml:"state,omitempty"`
 	// Tools says how each client-mode tool is answered, by tool name. A
-	// client-mode tool not listed returns its mock result.
+	// client-mode tool not listed is answered by the server use names, when it
+	// has a tool of that name, and returns its mock result otherwise.
 	Tools map[string]ClientToolConfig `json:"tools,omitempty" yaml:"tools,omitempty"`
 }
 
@@ -80,6 +88,9 @@ func datesAsText(node *yaml.Node) {
 // client_state. Loading a config does it; the engine does it again for one
 // built or changed in Go.
 func (c *Config) ValidateClients() error {
+	if err := c.checkClients(); err != nil {
+		return err
+	}
 	modes := c.toolModes()
 	for _, name := range sortedKeys(c.LoadedScenarios) {
 		s := c.LoadedScenarios[name]
@@ -88,6 +99,64 @@ func (c *Config) ValidateClients() error {
 		}
 		if err := c.validateClient(s, modes); err != nil {
 			return fmt.Errorf("scenario %s: %w", name, err)
+		}
+	}
+	return nil
+}
+
+// checkClients checks the config's clients: MCP servers as mcp_servers are,
+// each run by one session.
+func (c *Config) checkClients() error {
+	if len(c.Clients) == 0 {
+		return nil
+	}
+	const session = "session"
+	seen := map[string]bool{}
+	servers := slices.Clone(c.Clients)
+	for i := range servers {
+		s := &servers[i]
+		if s.Scope != "" && s.Scope != session {
+			return fmt.Errorf("clients: %s: scope %s: each run has its own client, so only %s is possible",
+				s.Name, s.Scope, session)
+		}
+		if s.Source != "" {
+			s.Scope = session
+		}
+		if seen[s.Name] {
+			return fmt.Errorf("clients: %s is listed twice", s.Name)
+		}
+		seen[s.Name] = true
+		if hasEvalMount(s.SourceArgs["mounts"]) {
+			return fmt.Errorf("clients: %s: a mount with when: eval is for mcp_servers; "+
+				"the agent can't see a client's files, so mount it from the start", s.Name)
+		}
+	}
+	spec := config.RuntimeConfigSpec{MCPServers: servers}
+	if err := spec.Validate(); err != nil {
+		return fmt.Errorf("invalid clients: %w", err)
+	}
+	return nil
+}
+
+func hasEvalMount(raw any) bool {
+	const when, eval = "when", "eval"
+	switch mounts := raw.(type) {
+	case []any:
+		return slices.ContainsFunc(mounts, func(m any) bool {
+			mount, _ := m.(map[string]any)
+			return mount[when] == eval
+		})
+	case []map[string]any:
+		return slices.ContainsFunc(mounts, func(m map[string]any) bool { return m[when] == eval })
+	}
+	return false
+}
+
+// FindClient returns the config's client named name, nil when there is none.
+func (c *Config) FindClient(name string) *config.MCPServerConfig {
+	for i := range c.Clients {
+		if c.Clients[i].Name == name {
+			return &c.Clients[i]
 		}
 	}
 	return nil
@@ -105,11 +174,18 @@ func (c *Config) validateClient(s *Scenario, modes map[string]string) error {
 	if err := validateClientFits(s); err != nil {
 		return err
 	}
+	if s.Client.Use != "" && c.FindClient(s.Client.Use) == nil {
+		return fmt.Errorf("client.use: no client named %q in the config's clients", s.Client.Use)
+	}
 	known := clientStateKeys(s)
 	for _, tool := range sortedKeys(s.Client.Tools) {
 		tc := s.Client.Tools[tool]
 		if modes[tool] != clientToolMode {
 			return fmt.Errorf("client.tools.%s: not a client tool (a tool with mode: client)", tool)
+		}
+		if s.Client.Use != "" && (tc.Returns != nil || tc.Sets != nil) {
+			return fmt.Errorf("client.tools.%s: returns and sets are for the built-in client; "+
+				"with use, %s answers", tool, s.Client.Use)
 		}
 		if err := validateClientTool(&tc, known); err != nil {
 			return fmt.Errorf("client.tools.%s: %w", tool, err)

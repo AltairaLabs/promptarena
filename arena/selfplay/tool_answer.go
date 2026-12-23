@@ -18,6 +18,9 @@ import (
 // may be a filled-in form, when the persona sets no max_tokens.
 const toolAnswerMaxTokens = 1024
 
+// declineWord is what the persona replies to refuse a question.
+const declineWord = "DECLINE"
+
 // ErrAnswerShape is returned when the persona's answer to a tool, and its one
 // retry, did not match the tool's output schema.
 var ErrAnswerShape = errors.New("the answer does not match the tool's output_schema")
@@ -82,6 +85,9 @@ func (cg *ContentGenerator) AnswerTool(
 			lastText, _ = DetectAndStripCompletion(turn.result.Response.Content)
 			lastText = strings.TrimSpace(lastText)
 		}
+		if q.CanDecline && strings.EqualFold(strings.Trim(lastText, ` ."'`), declineWord) {
+			return nil, cost, clientsim.ErrDeclined
+		}
 		answer, err := parseToolAnswer(&q, lastText)
 		if err == nil {
 			return answer, cost, nil
@@ -100,6 +106,9 @@ func toolQuestion(q *clientsim.Question) string {
 	if q.Description != "" {
 		fmt.Fprintf(&b, "What it does: %s\n", q.Description)
 	}
+	if q.Message != "" {
+		fmt.Fprintf(&b, "It asks you: %s\n", q.Message)
+	}
 	if len(q.Args) > 0 {
 		fmt.Fprintf(&b, "What it shows you: %s\n", q.Args)
 	}
@@ -108,6 +117,9 @@ func toolQuestion(q *clientsim.Question) string {
 		fmt.Fprintf(&b, "Reply with only a JSON value that matches this JSON Schema: %s", q.Schema)
 	} else {
 		b.WriteString("Reply with only your answer.")
+	}
+	if q.CanDecline {
+		fmt.Fprintf(&b, " To refuse, reply with only the word %s.", declineWord)
 	}
 	return b.String()
 }

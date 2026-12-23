@@ -244,6 +244,10 @@
     },
     "ClientConfig": {
       "properties": {
+        "use": {
+          "type": "string",
+          "description": "Use names an entry of the config's clients, an MCP server that is this\nscenario's client. Without it, the client is built in: just the state\nand tools below."
+        },
         "state": {
           "type": "object",
           "description": "State is what the client holds when the conversation starts, such as\nthe user's location or the page they are on. Tools and turns change it,\nand client_state assertions check it."
@@ -253,7 +257,7 @@
             "$ref": "#/$defs/ClientToolConfig"
           },
           "type": "object",
-          "description": "Tools says how each client-mode tool is answered, by tool name. A\nclient-mode tool not listed returns its mock result."
+          "description": "Tools says how each client-mode tool is answered, by tool name. A\nclient-mode tool not listed is answered by the server use names, when it\nhas a tool of that name, and returns its mock result otherwise."
         }
       },
       "additionalProperties": false,

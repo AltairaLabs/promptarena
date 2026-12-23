@@ -1,0 +1,9 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: type_text
+spec:
+  description: "Type into the page's text field. Returns the screen as it is afterwards."
+  mode: client
+  input_schema: {type: object, properties: {text: {type: string}}, required: [text]}
+  output_schema: {type: object}

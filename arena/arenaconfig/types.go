@@ -178,6 +178,12 @@ type Config struct {
 	// MCPServers configures MCP (Model Context Protocol) servers whose tools the
 	// LLM can call.
 	MCPServers []config.MCPServerConfig `yaml:"mcp_servers,omitempty" json:"mcp_servers,omitempty"`
+	// Clients are MCP servers that stand in for the user's side, such as a
+	// browser in a container: a scenario's client.use names one, and each run
+	// starts its own. Unlike mcp_servers, the agent is never offered their
+	// tools. It calls the project's own client-mode tools, which the server's
+	// tools of the same name answer.
+	Clients []config.MCPServerConfig `yaml:"clients,omitempty" json:"clients,omitempty"`
 	// A2AAgents configures agent-to-agent (A2A) endpoints.
 	A2AAgents []A2AAgentConfig `yaml:"a2a_agents,omitempty" json:"a2a_agents,omitempty"`
 	// StateStore configures conversation state persistence (memory, redis, or file).

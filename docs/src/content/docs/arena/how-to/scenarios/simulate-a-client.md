@@ -2,11 +2,12 @@
 title: Simulate the App Behind Client Tools
 description: Give a scenario a client with its own state, so client-mode tools return real answers, a persona fills in question cards, and assertions check what the agent did.
 verified:
-  commit: 295e621f
+  commit: 734c5c7b
   sources:
     - arena/arenaconfig/client.go
     - arena/assertions/clientstate/clientstate.go
     - arena/clientsim/local.go
+    - arena/clientsim/mcp.go
     - arena/clientsim/session.go
     - arena/engine/execution_client.go
     - arena/selfplay/tool_answer.go
@@ -94,6 +95,40 @@ A tool with `mode: client` runs in the app, browser or device your agent talks t
 - **Failures are told apart.** If the persona's model is unavailable, the run is inconclusive. If the `client` block can't answer a call, for example because the call has no argument that `args.path` names, the run fails.
 - **Placeholders** from a dataset or `perturbations` are not filled in inside `client` and `client_state`.
 - **Voice scenarios** (`duplex`) and objectives with `search` or `rewind` can't have a `client` block.
+
+## Use a real app as the client
+
+When the client needs behaviour of its own, such as a browser, a drawing surface or a desktop, run it as an MCP server. List the server under `clients` in the arena config:
+
+```yaml
+spec:
+  clients:
+    - name: shop
+      source: docker
+      source_args: {image: client-browser-shop}
+```
+
+An entry takes the same fields as [`mcp_servers`](/arena/how-to/agents/provision-mcp-sandbox/): a `command`, a `url`, or a `source` such as `docker`. A `command` or a `source` starts a new server for each run. A `url` is one server that every run shares, so its state is shared too.
+
+Then use it in a scenario:
+
+```yaml
+client:
+  use: shop
+  state: {page: /basket, basket: ["teapot"]}
+  tools:
+    confirm_order: {answered_by: persona}
+```
+
+- **The agent sees only your tools.** Define each one with `mode: client`, as your app does. A call goes to the server's tool of the same name. The server's own list is never offered.
+- **Images and audio** the server returns reach the agent.
+- **State** goes through two tools the server can have. `get_client_state` takes no arguments and returns an object, which `client_state` assertions and the persona see. `set_client_state` takes `{"state": {...}}` and replaces those top-level keys. `client.state` and a turn's `client_state` need it, and the run fails without it.
+- **Questions for the user.** When the server asks the user something while a tool runs (MCP elicitation), the self-play persona answers, or refuses. The tool's `timeout_ms` waits for the answer. In a scripted turn the question is declined and the run fails. A mock persona refuses with the word `DECLINE`.
+- **Results sent as text.** Many servers send JSON as text. It is read as JSON when that is what your tool's `output_schema` asks for.
+- **Errors.** A tool error goes to the agent as a failed call. If the server stops, the run fails; it is not restarted, because its state would be lost. If it can't start, the run is inconclusive. If it has no tools, the run fails.
+- **`returns` and `sets`** are for the built-in client, and can't be used with `use`.
+
+`examples/client-browser/` is a complete example: an agent buys a mug in a fake shop app that it sees only as screenshots.
 
 ## Script the persona's answers
 

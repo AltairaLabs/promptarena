@@ -1,0 +1,9 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: confirm_order
+spec:
+  description: "Ask the customer to approve an order before it is placed. Say what is ordered and where it goes."
+  mode: client
+  input_schema: {type: object, properties: {summary: {type: string}}, required: [summary]}
+  output_schema: {type: object, properties: {approved: {type: boolean}}, required: [approved]}

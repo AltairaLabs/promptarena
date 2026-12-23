@@ -29,7 +29,8 @@ func clientKitTool(name, rest string) string {
 
 // clientKit is an engine whose agent and persona are mocks: agent is the
 // agent's mock scenario script, spec the scenario's body after its id, and
-// extra more files, which replace the defaults of the same name.
+// extra more files, which replace the defaults of the same name. An extra
+// named +config is added to the arena config's spec.
 func clientKit(t *testing.T, spec, agent string, extra map[string]string) *Engine {
 	t.Helper()
 	files := map[string]string{
@@ -75,6 +76,10 @@ spec:
 		"agent-mock.yaml": "defaultResponse: ok\nscenarios:\n  s:\n    turns:\n" + agent,
 	}
 	for name, body := range extra {
+		if name == "+config" {
+			files["config.arena.yaml"] += body
+			continue
+		}
 		files[name] = body
 	}
 	dir := t.TempDir()

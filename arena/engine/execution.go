@@ -576,8 +576,12 @@ func (e *Engine) executeScenarioRun(
 	runCtx = mcpRunCtx
 
 	// The run's own client, which serves its client-mode tools.
-	runCtx, closeClient := e.openClient(runCtx, runTools, scenario)
+	runCtx, closeClient, clientErr := e.openClient(runCtx, runTools, scenario)
 	defer closeClient()
+	if clientErr != nil {
+		return e.saveRunErrorWithStop(ctx, arenaStore, combo, runID, startTime,
+			clientErr.Error(), clientStopReason(clientErr), "", runEmitter)
+	}
 
 	// The run's tools, from its first state on. A workflow run's commits
 	// recompute them for each state it enters.

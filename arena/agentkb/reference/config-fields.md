@@ -10,6 +10,7 @@ Fields under `spec`:
 |-------|------|----------|-------------|
 | `a2a_agents` | array |  | A2AAgents configures agent-to-agent (A2A) endpoints. |
 | `agents` | object |  | Agents configures named agents: the entry agent and each member's description, tags and delegation rules. |
+| `clients` | array |  | Clients are MCP servers that stand in for the user's side, such as a browser in a container: a scenario's client.use names one, and each run starts its own. Unlike mcp_servers, the agent is never offered their tools. It calls the project's own client-mode tools, which the server's tools of the same name answer. |
 | `compositions` | object |  | Compositions declares named composition step graphs (RFC 0010), keyed by name, that a workflow state with `orchestration: composition` runs. |
 | `defaults` | object | ✓ | Defaults holds global defaults applied when a scenario does not specify its own (temperature, max_tokens, concurrency, output, …). |
 | `deploy` | object |  | Deploy configures `promptarena deploy`: the target provider plus base and per-environment adapter config. |

@@ -1,0 +1,13 @@
+# What the customer says and approves, scripted so the example runs without a
+# key.
+defaultResponse: "Thank you."
+scenarios:
+  checkout:
+    turns:
+      2: "I'd like one blue mug, sent to 12 Mill Lane, Leeds."
+      # The marker is how a persona ends a conversation that has a max_turns.
+      3: "Great, thanks. [CONVERSATION_COMPLETE]"
+  # Answers to a tool are scripted apart from messages: <scenario>/<tool>.
+  checkout/confirm_order:
+    turns:
+      1: '{"approved": true}'

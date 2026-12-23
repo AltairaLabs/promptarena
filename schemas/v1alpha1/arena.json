@@ -590,6 +590,10 @@
     },
     "ClientConfig": {
       "properties": {
+        "use": {
+          "type": "string",
+          "description": "Use names an entry of the config's clients, an MCP server that is this\nscenario's client. Without it, the client is built in: just the state\nand tools below."
+        },
         "state": {
           "type": "object",
           "description": "State is what the client holds when the conversation starts, such as\nthe user's location or the page they are on. Tools and turns change it,\nand client_state assertions check it."
@@ -599,7 +603,7 @@
             "$ref": "#/$defs/ClientToolConfig"
           },
           "type": "object",
-          "description": "Tools says how each client-mode tool is answered, by tool name. A\nclient-mode tool not listed returns its mock result."
+          "description": "Tools says how each client-mode tool is answered, by tool name. A\nclient-mode tool not listed is answered by the server use names, when it\nhas a tool of that name, and returns its mock result otherwise."
         }
       },
       "additionalProperties": false,
@@ -783,6 +787,13 @@
           },
           "type": "array",
           "description": "MCPServers configures MCP (Model Context Protocol) servers whose tools the\nLLM can call."
+        },
+        "clients": {
+          "items": {
+            "$ref": "#/$defs/MCPServerConfig"
+          },
+          "type": "array",
+          "description": "Clients are MCP servers that stand in for the user's side, such as a\nbrowser in a container: a scenario's client.use names one, and each run\nstarts its own. Unlike mcp_servers, the agent is never offered their\ntools. It calls the project's own client-mode tools, which the server's\ntools of the same name answer."
         },
         "a2a_agents": {
           "items": {

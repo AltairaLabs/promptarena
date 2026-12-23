@@ -1,0 +1,40 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: checkout
+spec:
+  id: checkout
+  task_type: helper
+  description: "The agent buys a mug by working the screen, and the customer approves the order"
+
+  client:
+    use: shop
+    tools:
+      confirm_order: {answered_by: persona}
+
+  turns:
+    - role: user
+      content: "Hi, can you help me with the shop's app?"
+    - role: customer
+      persona: mug-buyer
+      # The customer ends the conversation when they are done.
+      turns: 2
+      max_turns: 8
+
+  # The app itself is checked, not what the agent says about it.
+  conversation_assertions:
+    - type: client_state
+      params: {path: page, equals: /order-confirmed}
+      message: "The order should be placed"
+    - type: client_state
+      params: {path: basket, equals: ["blue mug"]}
+      message: "Only the mug should be bought"
+    - type: client_state
+      params: {path: address, regex: "(?i)12 mill lane"}
+      message: "It should go to the customer's address"
+    - type: tool_result_includes
+      params: {tool: confirm_order, patterns: ['"approved": true']}
+      message: "The customer should approve it"
+    - type: tool_call_sequence
+      params: {sequence: [type_text, confirm_order, click]}
+      message: "The customer should be asked before the last click"

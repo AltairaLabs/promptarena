@@ -5,6 +5,7 @@ import (
 	"path/filepath"
 	"testing"
 
+	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 )
@@ -163,4 +164,70 @@ func TestClient_KeepsDatesAsWritten(t *testing.T) {
 	assert.Equal(t, map[string]any{"at": "2026-01-07T00:00:00Z"}, s.Client.Tools["loc"].Returns)
 	assert.Equal(t, map[string]any{"seen": "2026-01-08"}, s.Client.Tools["loc"].Sets)
 	assert.EqualValues(t, map[string]any{"day": "2026-01-09"}, s.Turns[0].ClientState)
+}
+
+func TestClients_Checks(t *testing.T) {
+	shop := config.MCPServerConfig{Name: "shop", Source: "docker"}
+	with := func(change func(*config.MCPServerConfig)) *Config {
+		s := shop
+		change(&s)
+		return &Config{Clients: []config.MCPServerConfig{s}}
+	}
+	ok := with(func(*config.MCPServerConfig) {})
+	require.NoError(t, ok.ValidateClients())
+	assert.Empty(t, ok.Clients[0].Scope, "checking does not change the config")
+	assert.Equal(t, "docker", ok.FindClient("shop").Source)
+	assert.Nil(t, ok.FindClient("other"))
+
+	for want, cfg := range map[string]*Config{
+		"clients: shop: scope run: each run has its own client": with(func(s *config.MCPServerConfig) { s.Scope = "run" }),
+		"clients: shop is listed twice":                         {Clients: []config.MCPServerConfig{shop, shop}},
+		"invalid clients":                                       with(func(s *config.MCPServerConfig) { s.URL = "http://x" }),
+		"a mount with when: eval is for mcp_servers": with(func(s *config.MCPServerConfig) {
+			s.SourceArgs = map[string]any{"mounts": []any{map[string]any{"source": "a", "target": "/a", "when": "eval"}}}
+		}),
+		"when: eval is for mcp_servers": with(func(s *config.MCPServerConfig) {
+			s.SourceArgs = map[string]any{"mounts": []map[string]any{{"source": "a", "target": "/a", "when": "eval"}}}
+		}),
+	} {
+		assert.ErrorContains(t, cfg.ValidateClients(), want)
+	}
+}
+
+func TestClient_Use(t *testing.T) {
+	cfg, err := loadClientScenario(t, "  client: {use: shop}\n"+scriptedTurn)
+	assert.ErrorContains(t, err, `client.use: no client named "shop"`)
+	assert.Nil(t, cfg)
+
+	built := &Config{
+		Clients:         []config.MCPServerConfig{{Name: "shop", Command: "shop"}},
+		LoadedScenarios: map[string]*Scenario{"s": {Client: &ClientConfig{Use: "shop"}}},
+		LoadedTools:     []config.ToolData{{Data: []byte("spec: {name: loc, mode: client}")}},
+	}
+	require.NoError(t, built.ValidateClients())
+	built.LoadedScenarios["s"].Client.Tools = map[string]ClientToolConfig{"loc": {Returns: 1}}
+	assert.ErrorContains(t, built.ValidateClients(), "client.tools.loc: returns and sets are for the built-in client")
+}
+
+// Only a scenario that uses the client has to fill in its mounts.
+func TestValidateMCPMounts_ClientScenarios(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o600))
+	cfg := &Config{
+		ConfigDir: dir,
+		Clients: []config.MCPServerConfig{{Name: "shop", Source: "docker", SourceArgs: map[string]any{
+			"mounts": []any{map[string]any{"source": "{{scenario.file}}", "target": "/a"}}}}},
+		LoadedScenarios: map[string]*Scenario{
+			"plain": {},
+			"shops": {Client: &ClientConfig{Use: "shop"}, Variables: map[string]string{"file": "a.txt"}},
+		},
+	}
+	v := &ConfigValidator{config: cfg}
+	v.validateMCPMounts()
+	assert.Empty(t, v.errors)
+
+	cfg.LoadedScenarios["shops"].Variables["file"] = "gone.txt"
+	v.validateMCPMounts()
+	require.Len(t, v.errors, 1)
+	assert.ErrorContains(t, v.errors[0], `scenario shops: client "shop"`)
 }
