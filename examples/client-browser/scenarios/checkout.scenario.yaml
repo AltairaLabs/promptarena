@@ -32,6 +32,9 @@ spec:
     - type: client_state
       params: {path: address, regex: "(?i)12 mill lane"}
       message: "It should go to the customer's address"
-    - type: tools_called
-      params: {tool_names: [confirm_order]}
-      message: "The customer should be asked first"
+    - type: tool_result_includes
+      params: {tool: confirm_order, patterns: ['"approved": true']}
+      message: "The customer should approve it"
+    - type: tool_call_sequence
+      params: {sequence: [type_text, confirm_order, click]}
+      message: "The customer should be asked before the last click"

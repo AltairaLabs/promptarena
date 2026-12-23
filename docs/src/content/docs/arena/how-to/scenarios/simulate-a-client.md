@@ -123,8 +123,9 @@ client:
 - **The agent sees only your tools.** Define each one with `mode: client`, as your app does. A call goes to the server's tool of the same name. The server's own list is never offered.
 - **Images and audio** the server returns reach the agent.
 - **State** goes through two tools the server can have. `get_client_state` takes no arguments and returns an object, which `client_state` assertions and the persona see. `set_client_state` takes `{"state": {...}}` and replaces those top-level keys. `client.state` and a turn's `client_state` need it, and the run fails without it.
-- **Questions for the user.** When the server asks the user something while a tool runs (MCP elicitation), the self-play persona answers. In a scripted turn the question is declined and the run fails.
-- **Errors.** A tool error goes to the agent as a failed call. If the server stops, the run fails; it is not restarted, because its state would be lost. If it can't start, the run is inconclusive.
+- **Questions for the user.** When the server asks the user something while a tool runs (MCP elicitation), the self-play persona answers, or refuses. The tool's `timeout_ms` waits for the answer. In a scripted turn the question is declined and the run fails. A mock persona refuses with the word `DECLINE`.
+- **Results sent as text.** Many servers send JSON as text. It is read as JSON when that is what your tool's `output_schema` asks for.
+- **Errors.** A tool error goes to the agent as a failed call. If the server stops, the run fails; it is not restarted, because its state would be lost. If it can't start, the run is inconclusive. If it has no tools, the run fails.
 - **`returns` and `sets`** are for the built-in client, and can't be used with `use`.
 
 `examples/client-browser/` is a complete example: an agent buys a mug in a fake shop app that it sees only as screenshots.

@@ -186,6 +186,9 @@ func TestClients_Checks(t *testing.T) {
 		"a mount with when: eval is for mcp_servers": with(func(s *config.MCPServerConfig) {
 			s.SourceArgs = map[string]any{"mounts": []any{map[string]any{"source": "a", "target": "/a", "when": "eval"}}}
 		}),
+		"when: eval is for mcp_servers": with(func(s *config.MCPServerConfig) {
+			s.SourceArgs = map[string]any{"mounts": []map[string]any{{"source": "a", "target": "/a", "when": "eval"}}}
+		}),
 	} {
 		assert.ErrorContains(t, cfg.ValidateClients(), want)
 	}
@@ -204,4 +207,27 @@ func TestClient_Use(t *testing.T) {
 	require.NoError(t, built.ValidateClients())
 	built.LoadedScenarios["s"].Client.Tools = map[string]ClientToolConfig{"loc": {Returns: 1}}
 	assert.ErrorContains(t, built.ValidateClients(), "client.tools.loc: returns and sets are for the built-in client")
+}
+
+// Only a scenario that uses the client has to fill in its mounts.
+func TestValidateMCPMounts_ClientScenarios(t *testing.T) {
+	dir := t.TempDir()
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "a.txt"), nil, 0o600))
+	cfg := &Config{
+		ConfigDir: dir,
+		Clients: []config.MCPServerConfig{{Name: "shop", Source: "docker", SourceArgs: map[string]any{
+			"mounts": []any{map[string]any{"source": "{{scenario.file}}", "target": "/a"}}}}},
+		LoadedScenarios: map[string]*Scenario{
+			"plain": {},
+			"shops": {Client: &ClientConfig{Use: "shop"}, Variables: map[string]string{"file": "a.txt"}},
+		},
+	}
+	v := &ConfigValidator{config: cfg}
+	v.validateMCPMounts()
+	assert.Empty(t, v.errors)
+
+	cfg.LoadedScenarios["shops"].Variables["file"] = "gone.txt"
+	v.validateMCPMounts()
+	require.Len(t, v.errors, 1)
+	assert.ErrorContains(t, v.errors[0], `scenario shops: client "shop"`)
 }

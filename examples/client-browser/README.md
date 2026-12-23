@@ -29,7 +29,7 @@ promptarena run
 
 | Scenario | What it checks |
 |---|---|
-| `checkout` | The order is placed, for the mug only, to the right address, after the customer approved it. |
+| `checkout` | The order is placed, for the mug only, to the right address, and the customer approved it before the last click. |
 | `what-is-in-my-basket` | The agent looks at the screen again after the customer changes the basket. |
 
 To see a check fail, delete turn 8 of `checkout` in `mock-responses.yaml`, the

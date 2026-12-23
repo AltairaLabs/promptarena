@@ -205,3 +205,19 @@ func TestContentGenerator_IsAToolAnswerer(t *testing.T) {
 	_, ok := gen.(ToolAnswerer)
 	assert.True(t, ok)
 }
+
+func TestAnswerTool_Decline(t *testing.T) {
+	q := hoursQuestion()
+	prov := newScriptedProvider("DECLINE.")
+	_, _, err := answer(t, prov, q)
+	require.ErrorIs(t, err, ErrAnswerShape, "a tool call itself can't be declined")
+	assert.NotContains(t, prov.lastRequest(t).Messages[len(prov.lastRequest(t).Messages)-1].GetContent(), "DECLINE")
+
+	q.CanDecline = true
+	prov = newScriptedProvider("DECLINE.")
+	_, cost, err := answer(t, prov, q)
+	require.ErrorIs(t, err, clientsim.ErrDeclined)
+	assert.Positive(t, cost.InputTokens)
+	req := prov.lastRequest(t)
+	assert.Contains(t, req.Messages[len(req.Messages)-1].GetContent(), "To refuse, reply with only the word DECLINE")
+}

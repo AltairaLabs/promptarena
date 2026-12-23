@@ -19,6 +19,7 @@ import zlib
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
 
 WIDTH, HEIGHT = 480, 400
+MAX_ITEMS = 5  # what fits above the basket page's buttons
 
 # A 5x7 font: each character is five columns, lowest bit at the top.
 FONT = {
@@ -76,10 +77,15 @@ class Shop:
         if page == "/home":
             return ["MUGS AND TEAPOTS", f"IN YOUR BASKET: {len(basket)}"]
         if page == "/basket":
-            return ["YOUR BASKET"] + [f"- {item}" for item in basket or ["empty"]]
+            lines = [f"- {item}" for item in basket] or ["- empty"]
+            if len(lines) > MAX_ITEMS:
+                lines[MAX_ITEMS - 1:] = [f"AND {len(lines) - MAX_ITEMS + 1} MORE"]
+            return ["YOUR BASKET"] + lines
         if page == "/checkout":
             return ["CHECK OUT", "TYPE YOUR ADDRESS:", f"{self.state['address']}_"]
-        return ["ORDER CONFIRMED", f"SENDING TO: {self.state['address']}"]
+        if page == "/order-confirmed":
+            return ["ORDER CONFIRMED", f"SENDING TO: {self.state['address']}"]
+        return ["PAGE NOT FOUND"]
 
     def click(self, x, y):
         for _, (left, top, width, height), action in self.buttons():

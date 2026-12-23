@@ -4,6 +4,9 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"slices"
+	"sync/atomic"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions/clientstate"
@@ -27,6 +30,9 @@ const StopReasonClient = "client_error"
 // carries their cost. Stored in the same map shape as self_play_cost.
 const clientCostMetaKey = "client_cost"
 
+// finalStateTimeout bounds reading the client's state for the run's result.
+const finalStateTimeout = 5 * time.Second
+
 // clientCapability labels that cost in the report's cost breakdown.
 const clientCapability = "client"
 
@@ -41,13 +47,19 @@ func (e *Engine) openClient(
 		return ctx, func() {}, nil
 	}
 	var client clientsim.Client
+	var asked atomic.Pointer[clientsim.Session]
 	if cfg.Use == "" {
 		client = clientsim.NewLocal(cfg)
 	} else {
 		// The server is told where to send its questions before the session
-		// that answers them exists; it asks none until a tool is called.
+		// that answers them exists. One it asks while it starts is declined.
 		ask := func(ctx context.Context, server string, req mcp.ElicitRequest) (mcp.ElicitResult, error) {
-			return rt.client.Elicit(ctx, server, req)
+			if s := asked.Load(); s != nil {
+				return s.Elicit(ctx, server, req)
+			}
+			logger.Warn("client asked the user something while it was starting; declined",
+				"client", server, "question", req.Message)
+			return mcp.ElicitResult{Action: mcp.ElicitActionDecline}, nil
 		}
 		if client, err = e.openMCPClient(ctx, scenario, ask); err != nil {
 			return ctx, func() {}, err
@@ -64,7 +76,9 @@ func (e *Engine) openClient(
 	}
 	session := clientsim.NewSession(client, cfg, mocks)
 	rt.client = session
+	asked.Store(session)
 	if cfg.Use != "" {
+		e.warnUnservedClient(cfg, client)
 		if err := session.Start(ctx, cfg.State); err != nil {
 			return ctx, closeClient, err
 		}
@@ -76,6 +90,27 @@ func (e *Engine) openClient(
 		}), closeClient, nil
 	}
 	return clientstate.WithState(ctx, session.State), closeClient, nil
+}
+
+// warnUnservedClient warns when the client answers none of the project's
+// client-mode tools, which is more likely a name that differs than a choice.
+func (e *Engine) warnUnservedClient(cfg *arenaconfig.ClientConfig, client clientsim.Client) {
+	if e.toolRegistry == nil {
+		return
+	}
+	var missing []string
+	for name, d := range e.toolRegistry.GetTools() {
+		if d.Mode != "client" {
+			continue
+		}
+		if client.Serves(name) {
+			return
+		}
+		missing = append(missing, name)
+	}
+	slices.Sort(missing)
+	logger.Warn("the client has none of the project's client-mode tools, so they return their mock results; "+
+		"its tools must have the same names", "client", cfg.Use, "tools", missing)
 }
 
 // openMCPClient starts the run's own copy of the client the scenario uses. Its
@@ -176,7 +211,10 @@ func (e *Engine) recordClient(
 	if result != nil {
 		addCostFromMetaKey(&result.Cost, map[string]any{clientCostMetaKey: cost}, clientCostMetaKey)
 	}
-	if err := store.SaveClientReport(ctx, runID, client.Report(ctx), cost); err != nil {
+	// A server that hangs must not hold up a run that is over.
+	reportCtx, cancel := context.WithTimeout(ctx, finalStateTimeout)
+	defer cancel()
+	if err := store.SaveClientReport(ctx, runID, client.Report(reportCtx), cost); err != nil {
 		logger.Warn("the run's client activity was not recorded", "run_id", runID, "error", err)
 	}
 }

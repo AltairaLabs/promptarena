@@ -139,11 +139,15 @@ func (c *Config) checkClients() error {
 }
 
 func hasEvalMount(raw any) bool {
-	mounts, _ := raw.([]any)
-	for _, m := range mounts {
-		if mount, ok := m.(map[string]any); ok && mount["when"] == "eval" {
-			return true
-		}
+	const when, eval = "when", "eval"
+	switch mounts := raw.(type) {
+	case []any:
+		return slices.ContainsFunc(mounts, func(m any) bool {
+			mount, _ := m.(map[string]any)
+			return mount[when] == eval
+		})
+	case []map[string]any:
+		return slices.ContainsFunc(mounts, func(m map[string]any) bool { return m[when] == eval })
 	}
 	return false
 }

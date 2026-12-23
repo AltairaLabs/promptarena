@@ -194,3 +194,17 @@ func TestClientMCP_Source(t *testing.T) {
 	assert.Equal(t, "shop:v2", src.args["image"], "scenario variables are filled in, as for mcp_servers")
 	assert.EqualValues(t, 1, src.closed.Load())
 }
+
+// The question arrives before any run can answer it. It used to crash.
+func TestClientMCP_ServerThatAsksWhileStarting(t *testing.T) {
+	eng := clientKit(t, useShop+oneMessage, "      1:\n"+callOpen+"      2: ok\n", shopFiles(fakemcp.AsksEarly, ""))
+	r := runClientKit(t, eng, 1)[0]
+	require.Empty(t, r.Error)
+	assert.JSONEq(t, `{"page":"/cart"}`, toolResults(r)[0])
+}
+
+func TestClientMCP_ServerWithoutTools(t *testing.T) {
+	eng := clientKit(t, "  client: {use: shop}\n"+oneMessage, "      1:\n"+callOpen+"      2: ok\n", shopFiles(fakemcp.NoTools, ""))
+	r := runClientKit(t, eng, 1)[0]
+	assert.Contains(t, r.Error, "client shop has no tools")
+}

@@ -41,6 +41,8 @@ type Question struct {
 	// Message is what the client asked the user while running the tool, such
 	// as a confirmation. Empty when the tool call is itself the question.
 	Message string
+	// CanDecline says the persona may refuse to answer (ErrDeclined).
+	CanDecline bool
 	// Schema is the JSON schema the answer must match; empty for free text.
 	Schema json.RawMessage
 	// State is what the client holds.
@@ -55,6 +57,10 @@ type Answered struct {
 	Args   json.RawMessage
 	Answer json.RawMessage
 }
+
+// ErrDeclined is what an AnswerFunc returns when the persona refuses a question
+// it may decline. It is an answer, not a failure.
+var ErrDeclined = errors.New("declined")
 
 // AnswerFunc has the persona playing the user answer a tool call. The cost is
 // what the answer cost, whether or not it succeeded.
@@ -90,8 +96,11 @@ type Session struct {
 	earlier []Answered
 	costs   []types.CostInfo
 	errs    []error
-	// calling is the tool the client is running.
+	// calling is the tool the client is running, clock its timeout, and turn
+	// the context of the turn it runs in.
 	calling string
+	clock   *callClock
+	turn    context.Context //nolint:containedctx // calls outlive their tool's context while the persona answers
 	// shown is what the persona has been shown of the client, and shownBefore
 	// what it had been shown when it wrote its latest message.
 	shown, shownBefore string
@@ -121,7 +130,7 @@ func (s *Session) BeginTurn(ctx context.Context, answer AnswerFunc) {
 	}
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	s.answer = nil
+	s.answer, s.turn = nil, ctx
 	if answer != nil {
 		s.answer = func(q Question) (json.RawMessage, types.CostInfo, error) { return answer(ctx, q) }
 	}
@@ -201,11 +210,22 @@ func (s *Session) Costs() []types.CostInfo {
 }
 
 // Err returns every failure that kept the client from doing its part, joined.
-// Those the test caused match ErrMisuse.
+// It matches ErrMisuse when the test caused the first: what goes wrong after,
+// such as a server's odd reply to a persona whose model was down, follows from
+// it.
 func (s *Session) Err() error {
 	s.mu.Lock()
 	defer s.mu.Unlock()
-	return errors.Join(s.errs...)
+	if len(s.errs) == 0 || errors.Is(s.errs[0], ErrMisuse) {
+		return errors.Join(s.errs...)
+	}
+	errs := slices.Clone(s.errs)
+	for i, err := range errs {
+		if errors.Is(err, ErrMisuse) {
+			errs[i] = errors.New(err.Error())
+		}
+	}
+	return errors.Join(errs...)
 }
 
 // Report is what happened on a run's client, for its result.
@@ -307,17 +327,7 @@ func (s *Session) route(
 		res.Content, err = s.ask(ctx, d, c.Args)
 	} else {
 		e.AnsweredBy = AnsweredByClient
-		s.setCalling(d.Name)
-		res, err = s.client.Call(ctx, d.Name, c.Args)
-		s.setCalling("")
-		var toolErr *ToolError
-		switch {
-		case err == nil || errors.As(err, &toolErr):
-		case ctx.Err() != nil:
-			err = s.fail(err) // it was stopped, which is no verdict on the test
-		default:
-			err = s.fail(Misuse(err))
-		}
+		res, err = s.callClient(ctx, d, c.Args)
 	}
 	if err != nil {
 		return nil, err
@@ -329,13 +339,44 @@ func (s *Session) route(
 	return &tools.ToolExecutionResult{Status: tools.ToolStatusComplete, Content: res.Content, Parts: res.Parts}, nil
 }
 
+// callClient runs the call on the client. An error the agent should see is a
+// ToolError; any other is recorded.
+func (s *Session) callClient(ctx context.Context, d *tools.ToolDescriptor, args json.RawMessage) (Result, error) {
+	s.mu.Lock()
+	callCtx, clock := newCallClock(ctx, s.turn, d)
+	s.calling, s.clock = d.Name, clock
+	s.mu.Unlock()
+	defer func() {
+		s.mu.Lock()
+		s.calling, s.clock = "", nil
+		s.mu.Unlock()
+		clock.stop()
+	}()
+
+	res, err := s.client.Call(callCtx, d.Name, args)
+	var toolErr *ToolError
+	switch {
+	case err == nil || errors.As(err, &toolErr):
+		return res, err
+	case callCtx.Err() != nil:
+		return res, s.fail(err) // it was stopped, which is no verdict on the test
+	}
+	return res, s.fail(Misuse(err))
+}
+
 // checkResult holds a result to the tool's output_schema. The runtime does
-// too, but only tells the agent, which would hide a mistake in the test.
+// too, but only tells the agent, which would hide a mistake in the test. Text
+// that is JSON is read as the JSON when that is what the schema asks for: many
+// MCP servers send every result as text.
 func (s *Session) checkResult(d *tools.ToolDescriptor, res *Result) error {
 	if len(d.OutputSchema) == 0 || len(res.Parts) > 0 {
 		return nil
 	}
 	if _, _, err := s.validator.CoerceResult(d, res.Content); err != nil {
+		if inner := jsonInText(res.Content); inner != nil && s.validator.ValidateResult(d, inner) == nil {
+			res.Content = inner
+			return nil
+		}
 		return fmt.Errorf("%s: the result does not match the tool's output_schema: %w", d.Name, err)
 	}
 	return nil
@@ -370,11 +411,8 @@ func (s *Session) ask(ctx context.Context, d *tools.ToolDescriptor, args json.Ra
 	}, args)
 }
 
-func (s *Session) setCalling(tool string) {
-	s.mu.Lock()
-	defer s.mu.Unlock()
-	s.calling = tool
-}
+// declinedAnswer is what a refused question is recorded as.
+var declinedAnswer = json.RawMessage(`"declined"`)
 
 // put has the persona answer q, and keeps the answer, with asked as what it
 // was asked, for it to stay consistent with.
@@ -382,12 +420,20 @@ func (s *Session) put(
 	answer func(Question) (json.RawMessage, types.CostInfo, error), q *Question, asked json.RawMessage,
 ) (json.RawMessage, error) {
 	reply, cost, err := answer(*q)
+	declined := errors.Is(err, ErrDeclined)
 	s.mu.Lock()
 	s.costs = append(s.costs, cost)
-	if err == nil {
-		s.earlier = append(s.earlier, Answered{Tool: q.Tool, Args: bytes.Clone(asked), Answer: reply})
+	if err == nil || declined {
+		kept := Answered{Tool: q.Tool, Args: bytes.Clone(asked), Answer: reply}
+		if declined {
+			kept.Answer = declinedAnswer
+		}
+		s.earlier = append(s.earlier, kept)
 	}
 	s.mu.Unlock()
+	if declined {
+		return nil, ErrDeclined
+	}
 	if err != nil {
 		return nil, s.fail(fmt.Errorf("%s: the persona's answer: %w", q.Tool, err))
 	}
