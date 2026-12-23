@@ -49,7 +49,7 @@ func TestEstimatePlan_SelfPlayCountsThePersonaAndMaxTurns(t *testing.T) {
 	require.Len(t, est.Providers, 2)
 	assert.Equal(t, "persona-llm", est.Providers[1].ProviderID)
 	assert.Equal(t, 3, est.Providers[1].Calls)
-	assert.Equal(t, 3*300, est.Providers[1].OutputTokens, "natural termination leaves room for the marker")
+	assert.Equal(t, 3*2048, est.Providers[1].OutputTokens, "three messages at the persona's cap")
 
 	// Depth 1 sends 2 candidates, depths 2 and 3 send 2 for each of 4 branches.
 	turn.Objective = &arenaconfig.ObjectiveConfig{

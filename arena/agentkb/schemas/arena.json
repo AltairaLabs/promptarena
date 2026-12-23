@@ -2953,7 +2953,7 @@
         "max_tokens": {
           "type": "integer",
           "minimum": 1,
-          "description": "MaxTokens caps each generated turn exactly. Unset keeps the built-in cap\nof 200 tokens (300 when natural termination is enabled, to leave room\nfor the completion marker)."
+          "description": "MaxTokens caps each generated turn exactly, what the model spends\nthinking first included. Unset keeps the built-in cap of 2048 tokens. A\nmessage that hits the cap is cut off, which is logged as a warning. To\nkeep messages short, say so in the persona's prompt."
         }
       },
       "additionalProperties": false,

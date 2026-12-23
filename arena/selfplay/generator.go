@@ -189,6 +189,12 @@ func (cg *ContentGenerator) NextUserTurn(
 	if len(repaired) > 0 {
 		result.Metadata[MetaFidelityRepaired] = repaired
 	}
+	if cutOff(result) {
+		logger.Warn("A simulated user's message was cut off at its token cap, which also covers the model's thinking; "+
+			"raise defaults.max_tokens in the persona",
+			"persona", cg.persona.ID, "provider", cg.provider.ID(), "max_tokens", cg.resolveMaxTokens())
+		result.Metadata[MetaCutOff] = true
+	}
 	result.Metadata["role"] = "self-play-user"
 	result.Metadata["self_play_provider"] = cg.provider.ID()
 	// Surface the resolved system prompt so the duplex executor can stamp
@@ -336,7 +342,7 @@ func (cg *ContentGenerator) generate(
 	}
 	providerConfig := &stage.ProviderConfig{
 		Temperature: temperature,
-		MaxTokens:   cg.resolveMaxTokens(opts),
+		MaxTokens:   cg.resolveMaxTokens(),
 		Seed:        cg.resolveSeed(opts),
 		Source:      events.SourceSelfPlay,
 	}
@@ -463,13 +469,15 @@ func addCostInfo(into, from *types.CostInfo) {
 	}
 }
 
-// Token caps for generated user turns when the persona sets no max_tokens.
-const (
-	defaultUserTurnMaxTokens = 200 // Short user messages
-	// completionMarkerTokens is the extra room left for the completion marker
-	// when natural termination is enabled.
-	completionMarkerTokens = 100
-)
+// defaultUserTurnMaxTokens caps a generated message when the persona sets no
+// max_tokens. The persona's prompt is what keeps messages short: the cap also
+// covers what a model spends thinking first, which is often a few hundred
+// tokens, and a message that hits it is cut off mid-sentence.
+const defaultUserTurnMaxTokens = 2048
+
+// userTurnTextTokens is as long as a persona's message is likely to be, once
+// the thinking that is never sent is left out.
+const userTurnTextTokens = 300
 
 // resolveTemperature returns the turn's temperature: the per-turn override
 // when set, else the persona default, else the package default.
@@ -496,26 +504,33 @@ func (cg *ContentGenerator) resolveSeed(opts *GeneratorOptions) *int {
 }
 
 // resolveMaxTokens returns the token cap for a generated turn. A persona's
-// max_tokens is used exactly as configured. Otherwise the short-user-message
-// default applies, plus room for the completion marker when natural
-// termination is enabled.
-func (cg *ContentGenerator) resolveMaxTokens(opts *GeneratorOptions) int {
-	limit := UserTurnMaxTokens(cg.persona, opts != nil && opts.NaturalTerminationEnabled)
-	if opts != nil && cg.persona.Defaults.MaxTokens == nil {
-		limit = max(limit, opts.minTokens)
-	}
-	return limit
+// max_tokens is used exactly as configured.
+func (cg *ContentGenerator) resolveMaxTokens() int {
+	return UserTurnMaxTokens(cg.persona, false)
 }
 
-// UserTurnMaxTokens is the token cap of a message persona generates.
-func UserTurnMaxTokens(persona *arenaconfig.UserPersonaPack, naturalTermination bool) int {
+// UserTurnMaxTokens is the token cap of a message persona generates, what its
+// model thinks first included. The second argument is unused.
+func UserTurnMaxTokens(persona *arenaconfig.UserPersonaPack, _ bool) int {
 	if persona != nil && persona.Defaults.MaxTokens != nil {
 		return *persona.Defaults.MaxTokens
 	}
-	if naturalTermination {
-		return defaultUserTurnMaxTokens + completionMarkerTokens
-	}
 	return defaultUserTurnMaxTokens
+}
+
+// UserTurnTextTokens is how many tokens of a persona's message to expect in the
+// conversation: fewer than its cap, since thinking is not sent.
+func UserTurnTextTokens(persona *arenaconfig.UserPersonaPack) int {
+	return min(UserTurnMaxTokens(persona, false), userTurnTextTokens)
+}
+
+// MetaCutOff is set on a persona message that stopped at its token cap.
+const MetaCutOff = "cut_off"
+
+// cutOff reports whether the persona's message stopped at its token cap.
+func cutOff(result *pipeline.ExecutionResult) bool {
+	n := len(result.Messages)
+	return n > 0 && result.Messages[n-1].FinishReason == types.FinishReasonMaxOutputTokens
 }
 
 // convertStageResult converts stage.ExecutionResult to pipeline.ExecutionResult

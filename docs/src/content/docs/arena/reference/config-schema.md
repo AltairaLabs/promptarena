@@ -1962,7 +1962,7 @@ spec:
   defaults:                          # Optional: Generation parameters
     temperature: 0.8                 # Sampling temperature (default: 0.7)
     seed: 42                         # Reproducibility seed (omit/0 sends none)
-    max_tokens: 200                  # Exact cap per generated turn (unset: 200, or 300 with natural termination)
+    max_tokens: 500                  # Exact cap per generated turn, thinking included (default: 2048)
 
   mode: user                         # Optional: user (default) or adversarial
   private_notes: false               # Optional: strip <notes>...</notes> and feed them back as {{persona_notes}}

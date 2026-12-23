@@ -241,9 +241,10 @@ type PersonaStyle struct {
 type PersonaDefaults struct {
 	Temperature *float32 `json:"temperature,omitempty" yaml:"temperature,omitempty"`
 	Seed        *int     `json:"seed,omitempty" yaml:"seed,omitempty"`
-	// MaxTokens caps each generated turn exactly. Unset keeps the built-in cap
-	// of 200 tokens (300 when natural termination is enabled, to leave room
-	// for the completion marker).
+	// MaxTokens caps each generated turn exactly, what the model spends
+	// thinking first included. Unset keeps the built-in cap of 2048 tokens. A
+	// message that hits the cap is cut off, which is logged as a warning. To
+	// keep messages short, say so in the persona's prompt.
 	MaxTokens *int `json:"max_tokens,omitempty" yaml:"max_tokens,omitempty" jsonschema:"minimum=1"`
 }
 

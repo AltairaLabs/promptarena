@@ -14,10 +14,6 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
-// toolAnswerMaxTokens is the token cap of an answer to a client tool, which
-// may be a filled-in form, when the persona sets no max_tokens.
-const toolAnswerMaxTokens = 1024
-
 // declineWord is what the persona replies to refuse a question.
 const declineWord = "DECLINE"
 
@@ -55,7 +51,6 @@ func (cg *ContentGenerator) AnswerTool(
 	// An answer can't end the conversation.
 	answerOpts.NaturalTerminationEnabled = false
 	answerOpts.ClientContext = ClientContext(q.State, q.Earlier)
-	answerOpts.minTokens = toolAnswerMaxTokens
 	// A mock persona's script is keyed by scenario and turn. A tool answer is
 	// not one of the persona's messages, so it has a script of its own:
 	// <scenario>/<tool>, by how often the persona has answered that tool.

@@ -70,8 +70,4 @@ type GeneratorOptions struct {
 	// ClientContext is added to the persona's system prompt: what its app or
 	// device shows and what it has already entered there (ClientContext).
 	ClientContext string
-
-	// minTokens raises the default token cap, for a reply longer than a chat
-	// message.
-	minTokens int
 }
