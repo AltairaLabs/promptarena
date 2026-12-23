@@ -13,6 +13,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -157,6 +158,21 @@ func TestAnswerTool_ProviderErrorIsNotAShapeError(t *testing.T) {
 	_, _, err := answer(t, &downProvider{*newCapturingProvider("")}, hoursQuestion())
 	require.ErrorContains(t, err, "503 overloaded")
 	assert.NotErrorIs(t, err, ErrAnswerShape)
+}
+
+// A scripted persona's answers have a script apart from its messages.
+func TestAnswerTool_MockScript(t *testing.T) {
+	repo := mock.NewInMemoryMockRepository("unscripted")
+	repo.SetResponse("s1/ask", 1, "first")
+	repo.SetResponse("s1/ask", 2, "second")
+	gen := NewContentGenerator(mock.NewProviderWithRepository("p", "m", false, repo), overridesTestPersona())
+	q := clientsim.Question{Tool: "ask"}
+	for _, want := range []string{`"first"`, `"second"`} {
+		got, _, err := gen.AnswerTool(context.Background(), askingHistory, "s1", q, nil)
+		require.NoError(t, err)
+		assert.Equal(t, want, string(got))
+		q.Earlier = append(q.Earlier, clientsim.Answered{Tool: "ask", Answer: got}, clientsim.Answered{Tool: "other"})
+	}
 }
 
 func TestAnswerTool_NoPersona(t *testing.T) {

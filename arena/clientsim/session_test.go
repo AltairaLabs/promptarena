@@ -248,6 +248,22 @@ func TestSession_Apply(t *testing.T) {
 	assert.Equal(t, []Event{{AnsweredBy: AnsweredByTurn, Changed: map[string]any{"page": "/offers"}}}, s.Events())
 }
 
+func TestSession_Report(t *testing.T) {
+	s := shopSession()
+	plain := clientTool("note")
+	plain.MockResult = json.RawMessage("not json")
+	_, err := run(t, s, plain, `{}`)
+	require.NoError(t, err)
+	_, err = run(t, s, clientTool("open_page"), `{"url":"/cart"}`)
+	require.NoError(t, err)
+	r := s.Report(context.Background())
+	assert.Equal(t, "/cart", r.State["page"])
+	data, err := json.Marshal(r.Events)
+	require.NoError(t, err, "a result that isn't JSON does not spoil the report")
+	assert.JSONEq(t, `[{"tool":"note","answered_by":"mock","args":{},"result":"not json"},
+		{"tool":"open_page","answered_by":"client","args":{"url":"/cart"},"result":"/cart","changed":{"page":"/cart"}}]`, string(data))
+}
+
 func TestSession_SyncExecute(t *testing.T) {
 	out, err := shopSession().Executor().Execute(context.Background(), clientTool("get_location"), json.RawMessage(`{}`))
 	require.NoError(t, err)

@@ -1,8 +1,12 @@
 package statestore
 
 import (
+	"context"
+	"encoding/json"
 	"fmt"
 	"slices"
+
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
@@ -46,9 +50,50 @@ const rewoundCostMetaKey = "rewound_cost"
 // engine's key.
 const searchCostMetaKey = "search_cost"
 
-// clientCostMetaKey is the conversation metadata key holding what the
-// persona's answers to client tools cost. Mirrors the engine's key.
-const clientCostMetaKey = "client_cost"
+// Conversation metadata keys for the run's simulated client: what the
+// persona's answers to its tools cost, and what happened on it.
+const (
+	clientCostMetaKey   = "client_cost"
+	clientReportMetaKey = "client_report"
+)
+
+// SaveClientReport records what happened on a run's simulated client. cost is
+// what the persona's answers cost, as a cost map, or nil.
+func (s *ArenaStateStore) SaveClientReport(
+	ctx context.Context, runID string, report *clientsim.Report, cost any,
+) error {
+	state, err := s.Load(ctx, runID)
+	if err != nil {
+		return err
+	}
+	data, err := json.Marshal(report)
+	if err != nil {
+		return err
+	}
+	if state.Metadata == nil {
+		state.Metadata = map[string]any{}
+	}
+	// As text: the store copies metadata by value, and only plain values.
+	state.Metadata[clientReportMetaKey] = string(data)
+	if cost != nil {
+		state.Metadata[clientCostMetaKey] = cost
+	}
+	return s.Save(ctx, state)
+}
+
+// clientReport returns the report SaveClientReport recorded, nil when there is
+// none.
+func clientReport(state *ArenaConversationState) *clientsim.Report {
+	data, ok := state.Metadata[clientReportMetaKey].(string)
+	if !ok {
+		return nil
+	}
+	var r clientsim.Report
+	if json.Unmarshal([]byte(data), &r) != nil {
+		return nil
+	}
+	return &r
+}
 
 // ancillaryMetaCostKeys is the list of Message.Meta keys that carry an
 // ancillary cost contribution (TTS, STT, embedding, image_gen, persona-side

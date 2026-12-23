@@ -10,6 +10,7 @@ import (
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 )
 
@@ -209,4 +210,42 @@ func TestClient_PersonaToolInScriptedTurnFailsTheRun(t *testing.T) {
 		assert.Equal(t, StopReasonClient, r.StopReason)
 		assert.False(t, r.Inconclusive, "the test is wrong, so it fails")
 	})
+}
+
+// The check reads the client, so an agent that only says it moved fails it.
+func TestClient_StateIsCheckedAndReported(t *testing.T) {
+	for _, tc := range []struct{ want, turnCity string }{{"passes", "Leeds"}, {"fails", "York"}} {
+		t.Run(tc.want, func(t *testing.T) {
+			eng := clientKit(t, `  client:
+    state: {location: {city: London}, visits: 0}
+    tools:
+      get_location: {sets: {visits: 1}, returns: state.location}
+  turns:
+    - {role: user, content: "where am I?"}
+    - role: user
+      content: "and now?"
+      client_state: {location: {city: Leeds}}
+      assertions: [{type: client_state, params: {path: location.city, equals: `+tc.turnCity+`}}]
+  conversation_assertions:
+    - {type: client_state, params: {path: visits, equals: 1}}
+    - {type: client_state, params: {path: location.city, regex: ^London$}}
+`, "      1:\n"+callLocation+"      2: ok\n      3: You are in Leeds.\n", nil)
+			r := runClientKit(t, eng, 1)[0]
+			if tc.want == "fails" {
+				assert.Contains(t, r.Error, "client_state")
+				return
+			}
+			require.Empty(t, r.Error)
+			require.Len(t, r.ConversationAssertions.Results, 2)
+			assert.True(t, r.ConversationAssertions.Results[0].Passed)
+			assert.False(t, r.ConversationAssertions.Results[1].Passed)
+
+			require.NotNil(t, r.Client)
+			assert.Equal(t, map[string]any{"location": map[string]any{"city": "Leeds"}, "visits": 1.0}, r.Client.State)
+			require.Len(t, r.Client.Events, 2)
+			assert.Equal(t, "get_location", r.Client.Events[0].Tool)
+			assert.Equal(t, clientsim.AnsweredByClient, r.Client.Events[0].AnsweredBy)
+			assert.Equal(t, clientsim.AnsweredByTurn, r.Client.Events[1].AnsweredBy)
+		})
+	}
 }

@@ -1,0 +1,30 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: question-card
+spec:
+  id: question-card
+  task_type: shop
+  description: "The agent shows a question card and the simulated customer fills it in"
+
+  client:
+    state:
+      page: /orders
+    tools:
+      ask_questions: {answered_by: persona}
+
+  turns:
+    - role: customer
+      persona: busy-customer
+      turns: 2
+
+  conversation_assertions:
+    - type: tools_called
+      params: {tool_names: [ask_questions]}
+      message: "Should ask on a card"
+    - type: tool_result_includes
+      params: {tool: ask_questions, patterns: ["Mill Lane"]}
+      message: "Should be given what the customer entered"
+    - type: content_includes_any
+      params: {patterns: ["Mill Lane"]}
+      message: "Should confirm the address the customer entered on the card"

@@ -177,6 +177,40 @@ func (s *Session) Err() error {
 	return errors.Join(s.errs...)
 }
 
+// Report is what happened on a run's client, for its result.
+type Report struct {
+	// State is what the client held when the run ended.
+	State map[string]any `json:"state,omitempty"`
+	// Events are the tool calls and state changes, in order.
+	Events []Event `json:"events,omitempty"`
+}
+
+// Report returns the run's client activity. State is empty when the client
+// can no longer give it.
+func (s *Session) Report(ctx context.Context) *Report {
+	state, err := s.client.State(ctx)
+	if err != nil {
+		state = nil
+	}
+	return &Report{State: state, Events: s.Events()}
+}
+
+// jsonValue returns data, or its text as a JSON string when it isn't JSON, so
+// that a mock's plain text can't make the run's result unreadable.
+func jsonValue(data []byte) json.RawMessage {
+	if len(bytes.TrimSpace(data)) == 0 {
+		return nil
+	}
+	if json.Valid(data) {
+		return bytes.Clone(data)
+	}
+	text, err := json.Marshal(string(data))
+	if err != nil {
+		return nil
+	}
+	return text
+}
+
 func (s *Session) record(e *Event) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
@@ -206,7 +240,7 @@ func Misuse(err error) error { return misuseError{err} }
 func (s *Session) call(
 	ctx context.Context, d *tools.ToolDescriptor, c tools.ToolCall,
 ) (*tools.ToolExecutionResult, error) {
-	e := &Event{Tool: d.Name, Args: bytes.Clone(c.Args)}
+	e := &Event{Tool: d.Name, Args: jsonValue(c.Args)}
 	res, err := s.route(ctx, d, c, e)
 	var toolErr *ToolError
 	switch {
@@ -216,7 +250,7 @@ func (s *Session) call(
 	case err != nil:
 		e.Error = err.Error()
 	default:
-		e.Result = bytes.Clone(res.Content)
+		e.Result = jsonValue(res.Content)
 	}
 	s.record(e)
 	return res, err

@@ -576,7 +576,7 @@ func (e *Engine) executeScenarioRun(
 	runCtx = mcpRunCtx
 
 	// The run's own client, which serves its client-mode tools.
-	closeClient := e.openClient(runTools, scenario)
+	runCtx, closeClient := e.openClient(runCtx, runTools, scenario)
 	defer closeClient()
 
 	// The run's tools, from its first state on. A workflow run's commits
@@ -658,7 +658,7 @@ func (e *Engine) executeScenarioRun(
 	// before eval/save. The deferred endSession registered above becomes a no-op
 	// once this runs; it only fires if we never reach here (panic / early return).
 	endSession()
-	e.addClientCosts(runCtx, arenaStore, runID, runTools.client, convResult)
+	e.recordClient(runCtx, arenaStore, runID, runTools.client, convResult)
 
 	if bail, msg := e.stampTimeoutError(runCtx, convResult, runTimeout); bail {
 		// Keep the stop the runtime reported, though there is no transcript.

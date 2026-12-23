@@ -1,0 +1,25 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: ask_questions
+spec:
+  description: "Show the user a card with questions to answer"
+  mode: client
+  input_schema:
+    type: object
+    properties:
+      questions:
+        type: array
+        items:
+          type: object
+          properties:
+            id: {type: string}
+            text: {type: string}
+          required: [id, text]
+    required: [questions]
+  # The simulated user's answer has to match this.
+  output_schema:
+    type: object
+    description: "One answer per question, by question id"
+    additionalProperties: {type: string}
+    minProperties: 1

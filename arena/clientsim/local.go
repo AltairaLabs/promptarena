@@ -6,11 +6,11 @@ import (
 	"encoding/json"
 	"fmt"
 	"maps"
-	"strconv"
 	"strings"
 	"sync"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/clientstate"
 )
 
 // Local is the built-in client: state held in memory, and tools that read and
@@ -153,36 +153,11 @@ func resolveString(s string, state, args map[string]any) (any, error) {
 }
 
 func lookup(ref, path string, in map[string]any) (any, error) {
-	v, ok := Lookup(in, path)
+	v, ok := clientstate.Lookup(in, path)
 	if !ok {
 		return nil, fmt.Errorf("%s: not found", ref)
 	}
 	return clone(v), nil
-}
-
-// Lookup returns the value at a dotted path: a key of an object, or an index
-// into a list, at each step.
-func Lookup(in map[string]any, path string) (any, bool) {
-	var v any = in
-	for _, key := range strings.Split(path, ".") {
-		switch at := v.(type) {
-		case map[string]any:
-			next, ok := at[key]
-			if !ok {
-				return nil, false
-			}
-			v = next
-		case []any:
-			i, err := strconv.Atoi(key)
-			if err != nil || i < 0 || i >= len(at) {
-				return nil, false
-			}
-			v = at[i]
-		default:
-			return nil, false
-		}
-	}
-	return v, true
 }
 
 func cloneMap(m map[string]any) map[string]any {

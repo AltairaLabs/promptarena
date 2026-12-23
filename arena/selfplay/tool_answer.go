@@ -53,6 +53,16 @@ func (cg *ContentGenerator) AnswerTool(
 	answerOpts.NaturalTerminationEnabled = false
 	answerOpts.ClientContext = ClientContext(q.State, q.Earlier)
 	answerOpts.minTokens = toolAnswerMaxTokens
+	// A mock persona's script is keyed by scenario and turn. A tool answer is
+	// not one of the persona's messages, so it has a script of its own:
+	// <scenario>/<tool>, by how often the persona has answered that tool.
+	answerOpts.SelfplayTurnIndex = 1
+	for _, a := range q.Earlier {
+		if a.Tool == q.Tool {
+			answerOpts.SelfplayTurnIndex++
+		}
+	}
+	scenarioID += "/" + q.Tool
 
 	history = withoutCosts(sanitizeHistoryForText(restorePersonaOriginals(history)))
 	variables := cg.baseVariables(history, &answerOpts)

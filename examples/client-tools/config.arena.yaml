@@ -6,16 +6,33 @@ spec:
   prompt_configs:
     - id: chat
       file: prompts/chat.yaml
+    - id: shop
+      file: prompts/shop.yaml
 
   providers:
     - file: providers/mock-provider.yaml
+    # The simulated customer's model. A mock here, so the example runs without
+    # a key; use a real model for real runs.
+    - file: providers/mock-persona.yaml
+      group: selfplay
 
   scenarios:
     - file: scenarios/consent-grant.scenario.yaml
     - file: scenarios/consent-deny.scenario.yaml
+    - file: scenarios/moving-customer.scenario.yaml
+    - file: scenarios/question-card.scenario.yaml
 
   tools:
     - file: tools/get_location.tool.yaml
+    - file: tools/open_page.tool.yaml
+    - file: tools/ask_questions.tool.yaml
+
+  self_play:
+    personas:
+      - file: personas/busy-customer.persona.yaml
+    roles:
+      - id: customer
+        provider: mock-persona
 
   defaults:
     temperature: 0.0

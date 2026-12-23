@@ -71,7 +71,7 @@ func (c *Config) validateClient(s *Scenario, modes map[string]string) error {
 				return fmt.Errorf("turns[%d].client_state needs a client block in the scenario", i)
 			}
 		}
-		return nil
+		return checksWithoutClient(s)
 	}
 	if err := validateClientFits(s); err != nil {
 		return err
@@ -88,6 +88,36 @@ func (c *Config) validateClient(s *Scenario, modes map[string]string) error {
 		if tc.AnsweredBy != "" && !c.hasSelfPlayTurn(s) {
 			return fmt.Errorf("client.tools.%s: answered_by: persona needs a self-play turn; "+
 				"in a scripted scenario, use returns", tool)
+		}
+	}
+	return nil
+}
+
+// clientStateCheck is the eval type that reads the client's state.
+const clientStateCheck = "client_state"
+
+// checksWithoutClient rejects a client_state check in a scenario with no
+// client: it could never be made, so every run would be inconclusive.
+func checksWithoutClient(s *Scenario) error {
+	find := func(where string, checks []AssertionConfig) error {
+		for i := range checks {
+			if checks[i].Type == clientStateCheck {
+				return fmt.Errorf("%s[%d]: client_state needs a client block in the scenario", where, i)
+			}
+		}
+		return nil
+	}
+	if err := find("conversation_assertions", s.ConversationAssertions); err != nil {
+		return err
+	}
+	for i := range s.Turns {
+		if err := find(fmt.Sprintf("turns[%d].assertions", i), s.Turns[i].Assertions); err != nil {
+			return err
+		}
+		if o := s.Turns[i].Objective; o != nil {
+			if err := find(fmt.Sprintf("turns[%d].objective.success", i), o.Success); err != nil {
+				return err
+			}
 		}
 	}
 	return nil

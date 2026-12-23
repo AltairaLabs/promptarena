@@ -62,6 +62,8 @@ const (
 	selfPlayTurn = "  turns:\n    - {role: shopper, persona: p, turns: 2}\n"
 )
 
+const pageCheck = "{type: client_state, params: {path: page, equals: /}}"
+
 func TestClient_Loads(t *testing.T) {
 	cfg, err := loadClientScenario(t, `  client:
     state:
@@ -118,6 +120,12 @@ func TestClient_LoadErrors(t *testing.T) {
 			"client can't be used with objective.rewind"},
 		"client_state alone": {"  turns:\n    - {role: user, content: hi, client_state: {a: 1}}\n",
 			"turns[0].client_state needs a client block"},
+		"conversation check alone": {scriptedTurn + "  conversation_assertions: [" + pageCheck + "]\n",
+			"conversation_assertions[0]: client_state needs a client block"},
+		"turn check alone": {"  turns:\n    - {role: user, content: hi, assertions: [" + pageCheck + "]}\n",
+			"turns[0].assertions[0]: client_state needs a client block"},
+		"objective check alone": {"  turns:\n    - {role: shopper, persona: p, turns: 2, objective: {success: [" + pageCheck + "]}}\n",
+			"turns[0].objective.success[0]: client_state needs a client block"},
 	}
 	for name, tc := range cases {
 		t.Run(name, func(t *testing.T) {

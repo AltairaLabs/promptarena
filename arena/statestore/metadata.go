@@ -105,6 +105,7 @@ func (s *ArenaStateStore) GetResult(ctx context.Context, runID string) (*RunResu
 		MediaOutputs:  mediaOutputs,
 		RecordingPath: arenaState.RunMetadata.RecordingPath,
 		A2AAgents:     arenaState.RunMetadata.A2AAgents,
+		Client:        clientReport(arenaState),
 	}
 
 	result.ConversationAssertions = buildConversationAssertionsSummary(

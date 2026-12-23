@@ -5,6 +5,7 @@ import (
 	"errors"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/clientstate"
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
@@ -26,17 +27,20 @@ const clientCostMetaKey = "client_cost"
 const clientCapability = "client"
 
 // openClient gives the run its own simulated client, when the scenario has
-// one. The returned function closes it.
-func (e *Engine) openClient(rt *runTools, scenario *arenaconfig.Scenario) func() {
+// one, and binds its state to the context, where client_state checks read it.
+// The returned function closes it.
+func (e *Engine) openClient(
+	ctx context.Context, rt *runTools, scenario *arenaconfig.Scenario,
+) (context.Context, func()) {
 	if scenario.Client == nil {
-		return func() {}
+		return ctx, func() {}
 	}
 	var mocks []tools.Executor
 	if e.toolRegistry != nil {
 		mocks = e.toolRegistry.Executors()
 	}
 	rt.client = clientsim.NewSession(clientsim.NewLocal(scenario.Client), scenario.Client, mocks)
-	return func() {
+	return clientstate.WithState(ctx, rt.client.State), func() {
 		if err := rt.client.Client().Close(); err != nil {
 			logger.Warn("client close failed", "error", err)
 		}
@@ -70,37 +74,26 @@ func applyClientState(ctx context.Context, req *ConversationRequest, turn *arena
 	return req.Client.Apply(ctx, turn.ClientState)
 }
 
-// addClientCosts adds what the persona's answers to client tools cost to the
-// run's stored total and to result.
-func (e *Engine) addClientCosts(
+// recordClient stores what happened on the run's client, for its result, and
+// adds what the persona's answers cost to the run's stored total and to result.
+func (e *Engine) recordClient(
 	ctx context.Context, store *statestore.ArenaStateStore, runID string,
 	client *clientsim.Session, result *ConversationResult,
 ) {
 	if client == nil {
 		return
 	}
+	// The run's context may have timed out; what happened is still recorded.
+	ctx = context.WithoutCancel(ctx)
+	var cost any
 	costs := client.Costs()
-	if len(costs) == 0 {
-		return
-	}
-	var meta any
 	for i := range costs {
-		meta = addCostToMeta(meta, &costs[i], clientCapability)
+		cost = addCostToMeta(cost, &costs[i], clientCapability)
 	}
 	if result != nil {
-		addCostFromMetaKey(&result.Cost, map[string]any{clientCostMetaKey: meta}, clientCostMetaKey)
+		addCostFromMetaKey(&result.Cost, map[string]any{clientCostMetaKey: cost}, clientCostMetaKey)
 	}
-	// The run's context may have timed out; its cost is still owed.
-	ctx = context.WithoutCancel(ctx)
-	state, err := store.Load(ctx, runID)
-	if err == nil {
-		if state.Metadata == nil {
-			state.Metadata = map[string]any{}
-		}
-		state.Metadata[clientCostMetaKey] = meta
-		err = store.Save(ctx, state)
-	}
-	if err != nil {
-		logger.Warn("the cost of the persona's client tool answers was not recorded", "run_id", runID, "error", err)
+	if err := store.SaveClientReport(ctx, runID, client.Report(ctx), cost); err != nil {
+		logger.Warn("the run's client activity was not recorded", "run_id", runID, "error", err)
 	}
 }

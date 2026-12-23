@@ -1,0 +1,19 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: open_page
+spec:
+  description: "Open a page of the shop app on the user's device: /orders, /delivery or /returns"
+  mode: client
+  input_schema:
+    type: object
+    properties:
+      path:
+        type: string
+        enum: ["/orders", "/delivery", "/returns"]
+    required: [path]
+  output_schema:
+    type: object
+    properties:
+      page: {type: string}
+    required: [page]

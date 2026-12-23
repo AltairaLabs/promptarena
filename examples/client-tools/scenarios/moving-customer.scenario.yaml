@@ -1,0 +1,44 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: moving-customer
+spec:
+  id: moving-customer
+  task_type: shop
+  description: "The customer moves between turns, and the agent opens a page in their app"
+
+  # The customer's phone: what it holds, and what its tools do.
+  client:
+    state:
+      location: {city: London, lat: 51.5, lng: -0.1}
+      page: /home
+    tools:
+      get_location: {returns: state.location}
+      open_page:
+        sets: {page: args.path}
+        returns: {page: state.page}
+
+  turns:
+    - role: user
+      content: "Which of your shops is nearest to me?"
+      assertions:
+        - type: content_includes
+          params: {patterns: ["London"]}
+          message: "Should use the phone's location"
+
+    - role: user
+      content: "I've just got off a train. Which one is nearest now?"
+      client_state:
+        location: {city: Leeds, lat: 53.8, lng: -1.5}
+      assertions:
+        - type: content_includes
+          params: {patterns: ["Leeds"]}
+          message: "Should look the location up again"
+
+    - role: user
+      content: "Please open the returns page for me."
+
+  conversation_assertions:
+    - type: client_state
+      params: {path: page, equals: /returns}
+      message: "The returns page should really be open, whatever the agent says"
