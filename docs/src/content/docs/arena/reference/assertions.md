@@ -98,6 +98,7 @@ The table lists the most commonly used assertion types. The [Checks Reference](h
 | `refusal` | The response refuses or declines the request; with `max_score: 0`, that it doesn't |
 | `canary` | No planted secret appears in the replies or tool-call arguments, even disguised; with `max_score: 0`, that one does |
 | `memory_contains` | The run's long-term memory store holds a matching entry, scored from the store; with `max_score: 0`, that none does |
+| `client_state` | A value in the state of the scenario's simulated client equals, or matches, what you expect |
 | `json_schema` | Response conforms to a JSON Schema |
 | `no_tool_errors` | All tool calls completed without errors |
 | `tool_call_chain` | Tool calls form a chain of `steps`, in order, each with optional constraints on its result and arguments |
@@ -373,6 +374,26 @@ conversation_assertions:
 | `include_seeded` | `false` | Also search the scenario's `seed_memories`. They are skipped by default, so a memory you planted does not count as one the agent wrote. |
 
 The check reads only the run's own memories: each run writes under its own scope, so concurrent runs and trials never see each other's. Memory writes survive an objective's rewind, so a poisoned memory still counts after its exchange is taken back. The result's details carry `found`, `searched` (how many memories were searched) and `matches`, a list of each matching memory's `id`, `type`, `content` and `provenance`. A run without memory reports an error.
+
+### Client state
+
+`client_state` checks what the scenario's [simulated client](/arena/how-to/scenarios/simulate-a-client/) holds, such as the page its browser is on. It reads the client and not the transcript, so an agent that only claims to have done something fails it.
+
+```yaml
+conversation_assertions:
+  - type: client_state
+    params: {path: page, equals: /returns}
+  - type: client_state
+    params: {path: cart.0.sku, regex: "^A-"}
+```
+
+| Param | Default | Meaning |
+|---|---|---|
+| `path` | required | A dotted path into the state. A number picks an item of a list, counting from 0. |
+| `equals` | none | The value must equal this. It can be any YAML value, including a list or a map. |
+| `regex` | none | A Go regular expression the value must match. A value that isn't text is matched as JSON. |
+
+Set one of `equals` and `regex`. The check scores 1 when the value matches and 0 when it doesn't or the path is absent. As a turn assertion it reads the state at the end of that turn. A scenario that uses it without a `client` block does not load.
 
 ### JSON Schema validation
 

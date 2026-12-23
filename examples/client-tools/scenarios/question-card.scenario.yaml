@@ -12,8 +12,15 @@ spec:
       page: /orders
     tools:
       ask_questions: {answered_by: persona}
+      open_page:
+        sets: {page: args.path}
+        returns: {page: state.page}
 
   turns:
+    - role: user
+      content: "Hi, are you there?"
+
+    # The persona takes over from here, in chat and on the card.
     - role: customer
       persona: busy-customer
       turns: 2

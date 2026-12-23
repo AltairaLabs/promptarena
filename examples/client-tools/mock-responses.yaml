@@ -43,12 +43,13 @@ scenarios:
 
   question-card:
     turns:
-      1:
+      1: "Hello! How can I help?"
+      2:
         tool_calls:
           - name: "ask_questions"
             arguments:
               questions:
                 - {id: address, text: "Where should we deliver it?"}
                 - {id: time, text: "What time of day suits you?"}
-      2: "Booked: 12 Mill Lane, Leeds, in the morning."
-      3: "You're welcome!"
+      3: "Booked: 12 Mill Lane, Leeds, in the morning."
+      4: "You're welcome!"

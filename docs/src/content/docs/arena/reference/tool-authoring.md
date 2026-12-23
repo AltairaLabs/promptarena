@@ -174,7 +174,7 @@ spec:
 
 ## Client (`mode: client`)
 
-A `client` tool is answered by the mock executor: it returns `mock_template` or `mock_result` output, or `{"result": "mock response"}` if neither is set. A turn's `consent_overrides` map a tool name to `grant`, `deny` or `timeout` to simulate the consent decision; any other value fails to load. The optional `client` block carries the following settings.
+A scenario's `client` block says how a `client` tool is answered; see [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/). Without one, the tool is answered by the mock executor: it returns `mock_template` or `mock_result` output, or `{"result": "mock response"}` if neither is set. A turn's `consent_overrides` map a tool name to `grant`, `deny` or `timeout` to simulate the consent decision; any other value fails to load. The optional `client` block carries the following settings.
 
 ```yaml
 spec:

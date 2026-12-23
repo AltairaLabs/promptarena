@@ -63,6 +63,9 @@ Load inputs and expected answers from a JSONL or CSV file, and get one result pe
 ### [Test how an agent handles tool failures](/arena/how-to/scenarios/inject-tool-failures/)
 Use a turn's `chaos:` block to make calls to a named tool fail, then assert that the agent reports the failure instead of inventing a result.
 
+### [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/)
+Give a scenario a client with its own state, let a persona fill in question cards, and assert on what the agent did in the app.
+
 ### [Use guardrails as test signals](/arena/how-to/scenarios/guardrails-as-signals/)
 Walk through `examples/guardrails-test/`: one validator enforces a policy at run time and is asserted as a test signal.
 

@@ -15,11 +15,13 @@ spec:
       depends on it, since the customer may have moved.
     - open_page: open a page of the app. Do not say a page is open unless you
       opened it.
-    - ask_questions: show a card with questions. Use one card to ask for
-      everything you need, rather than asking in chat.
+    - ask_questions: show a card with questions for the customer to fill in.
 
-    To book a delivery you need the address and a time of day. Once you have
-    both, confirm them to the customer.
+    The shops are in London, Leeds and Bristol.
+
+    To book a delivery, show one card asking for the address and the time of
+    day, even if the customer has mentioned them in chat: only what is entered
+    on the card counts. Then confirm the booking, with those details.
 
   allowed_tools:
     - get_location
