@@ -37,9 +37,9 @@ func TestBuildInteractiveTTSConfig_ResolvesVendorVoice(t *testing.T) {
 	de := &DuplexConversationExecutor{}
 	cfg := &arenaconfig.Config{
 		LoadedTTSProviders: map[string]*config.Provider{
-			"openai-tts": {ID: "openai-tts", Role: config.RoleTTS, Voice: "alloy"},
+			"vendor-tts": {ID: "vendor-tts", Role: config.RoleTTS, Voice: "alloy"},
 		},
-		Voices: []config.VoiceBinding{{ID: "agent-voice", Provider: "openai-tts"}},
+		Voices: []config.VoiceBinding{{ID: "agent-voice", Provider: "vendor-tts"}},
 	}
 	req := &ConversationRequest{Config: cfg, VoiceOutputVoice: "agent-voice"}
 

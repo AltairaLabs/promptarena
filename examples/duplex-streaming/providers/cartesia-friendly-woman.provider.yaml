@@ -2,10 +2,10 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-nova
+  name: cartesia-friendly-woman
 spec:
-  id: openai-nova
-  type: openai
+  id: cartesia-friendly-woman
+  type: cartesia
   role: tts
-  voice: nova
+  voice: db6b0ed5-d5d3-463d-ae85-518a07d3c2b4  # Skylar
   sample_rate: 24000

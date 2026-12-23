@@ -2,10 +2,10 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-echo
+  name: cartesia-katie
 spec:
-  id: openai-echo
-  type: openai
+  id: cartesia-katie
+  type: cartesia
   role: tts
-  voice: echo
+  voice: f786b574-daa5-4673-aa0c-cbe3e8534c02  # Katie
   sample_rate: 24000

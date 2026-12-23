@@ -27,8 +27,8 @@ This how-to walks through the expressive-persona path in `examples/voice-refund-
 ## What it proves
 
 - Personas emit canonical `[tag]` markup. The canonical tags are `whispers`, `shouts`, `laughs`, `sighs`, `excited`, `sad`, `smiles`, `calm` and `pause` (for example `[pause:500ms]`).
-- Each TTS provider adapter parses the tags and lowers them into its native format: pass-through for ElevenLabs v3, the `instructions:` field for `gpt-4o-mini-tts`, and a single emotion for Cartesia. Cartesia also raises the volume for shout tags, and drops `whispers`, `calm` and `pause`. Adapters drop tags outside the taxonomy.
-- The persona prompt needs no per-provider fork. The rubric the runtime injects depends on the provider: the full taxonomy for ElevenLabs v3 and `gpt-4o-mini-tts`, emotions only for Cartesia, and none for older OpenAI and ElevenLabs models.
+- Each TTS provider adapter parses the tags and lowers them into its native format: pass-through for ElevenLabs v3 and a single emotion for Cartesia. Cartesia also raises the volume for shout tags, and drops `whispers`, `calm` and `pause`. Adapters drop tags outside the taxonomy.
+- The persona prompt needs no per-provider fork. The rubric the runtime injects depends on the provider: the full taxonomy for ElevenLabs v3, emotions only for Cartesia, and none for older ElevenLabs models.
 
 ## Opt in via the persona
 
@@ -117,7 +117,7 @@ voices:
     provider: elevenlabs-arnold    # was: cartesia-confident-man
 ```
 
-Pick a provider that takes expressive markup: ElevenLabs `eleven_v3`, OpenAI `gpt-4o-mini-tts` or Cartesia. Older models such as OpenAI `tts-1` get no rubric and strip the tags.
+Pick a provider that takes expressive markup: ElevenLabs `eleven_v3` or Cartesia. Older ElevenLabs models get no rubric and strip the tags.
 
 A scenario-level `voices:` list overrides the persona's voice, one voice per trial. The persona's bracket tags reach the new provider, and its adapter lowers them into its native format. The persona prompt does not change.
 

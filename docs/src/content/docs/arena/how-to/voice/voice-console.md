@@ -81,7 +81,7 @@ Pass the STT provider id and the TTS voice id:
 ```bash
 promptarena chat --voice \
   --voice-stt openai-whisper \
-  --voice-output-voice alloy \
+  --voice-output-voice agent-voice \
   --config config.arena.yaml
 ```
 

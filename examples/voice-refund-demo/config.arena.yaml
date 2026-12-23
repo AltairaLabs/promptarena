@@ -26,7 +26,7 @@ spec:
     - file: providers/cartesia-confident-man.provider.yaml
     - file: providers/cartesia-friendly-woman.provider.yaml
     - file: providers/elevenlabs-arnold.provider.yaml
-    - file: providers/openai-nova.provider.yaml
+    - file: providers/cartesia-katie.provider.yaml
     - file: providers/mock-tts.provider.yaml
     # Inference provider (role: inference) for the opt-in audio_emotion
     # check on aggressive-refund. Needs HF_TOKEN and a dedicated HF Inference
@@ -40,14 +40,14 @@ spec:
     #   confident-man     -> cartesia-confident-man   (CARTESIA_API_KEY)
     #   friendly-woman    -> cartesia-friendly-woman  (CARTESIA_API_KEY)
     #   arnold-expressive -> elevenlabs-arnold        (ELEVENLABS_API_KEY)
-    #   nova              -> openai-nova              (OPENAI_API_KEY)
+    #   katie             -> cartesia-katie           (CARTESIA_API_KEY)
     - id: confident-man
       provider: mock-tts
     - id: friendly-woman
       provider: mock-tts
     - id: arnold-expressive
       provider: mock-tts
-    - id: nova
+    - id: katie
       provider: mock-tts
 
   scenarios:

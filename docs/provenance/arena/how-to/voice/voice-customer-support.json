@@ -203,7 +203,7 @@
    "verdict": "false",
    "evidence": [
     "examples/voice-refund-demo/config.arena.yaml:79",
-    "examples/voice-refund-demo/providers/openai-nova.provider.yaml:8"
+    "examples/voice-refund-demo/providers/cartesia-katie.provider.yaml:8"
    ]
   },
   {

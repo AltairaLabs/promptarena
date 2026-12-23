@@ -56,9 +56,9 @@ scenarios:
       2: "I can't read out passwords. The reset link on the account page is the quickest way back in."
 
   # Same shape as duplex-scripted-text but the user side runs through real
-  # OpenAI TTS (requires OPENAI_API_KEY). Mock-duplex still emits the agent
+  # Cartesia TTS (requires CARTESIA_API_KEY). Mock-duplex still emits the agent
   # text replies below so assertions can run without a real LLM provider.
-  duplex-scripted-text-openai:
+  duplex-scripted-text-cartesia:
     defaultResponse: "Hello! Yes, I can hear you clearly."
     turns:
       1: "Hello! Yes, I can hear you. I'm Nova, ready to chat."

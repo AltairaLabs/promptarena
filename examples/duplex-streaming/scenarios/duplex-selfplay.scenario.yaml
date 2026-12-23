@@ -19,7 +19,7 @@ spec:
     turn_detection:
       mode: vad
       vad:
-        silence_threshold_ms: 1200  # tuned for OpenAI TTS comma pauses
+        silence_threshold_ms: 1200  # longer than a comma pause
         min_speech_ms: 800
     resilience:
       max_retries: 2

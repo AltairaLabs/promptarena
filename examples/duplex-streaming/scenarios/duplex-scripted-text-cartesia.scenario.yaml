@@ -1,26 +1,26 @@
 # yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/latest/scenario.json
 #
-# Scripted-Text Duplex Scenario — Real OpenAI TTS variant
+# Scripted-Text Duplex Scenario — Real Cartesia TTS variant
 #
-# Same shape as duplex-scripted-text but uses OpenAI TTS (tts-1, alloy voice)
-# to synthesize each user turn into real audio. Requires OPENAI_API_KEY.
+# Same shape as duplex-scripted-text but uses Cartesia TTS
+# to synthesize each user turn into real audio. Requires CARTESIA_API_KEY.
 # Excluded from CI.
 #
-# `voice:` references the arena voice catalog (scripted-alloy → openai-alloy
-# provider yaml). The duplex executor resolves it via Config.ResolveVoice.
+# `voice:` references the arena voice catalog (scripted-cartesia →
+# cartesia-friendly-woman provider yaml). The duplex executor resolves it via Config.ResolveVoice.
 #
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Scenario
 metadata:
-  name: duplex-scripted-text-openai
+  name: duplex-scripted-text-cartesia
 
 spec:
-  id: duplex-scripted-text-openai
+  id: duplex-scripted-text-cartesia
   task_type: voice-assistant
-  description: "Scripted text user turns routed through real OpenAI TTS"
+  description: "Scripted text user turns routed through real Cartesia TTS"
 
-  # Voice catalog reference — resolved to openai-alloy provider at runtime.
-  voice: scripted-alloy
+  # Voice catalog reference — resolved to the cartesia-friendly-woman provider at runtime.
+  voice: scripted-cartesia
 
   duplex:
     timeout: "30s"

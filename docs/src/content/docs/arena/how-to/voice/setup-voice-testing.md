@@ -42,8 +42,8 @@ Run automated multi-turn voice tests, where a self-play persona speaks through T
 
 ## Prerequisites
 
-- For a run against real providers: a Gemini API key (the duplex model) and an OpenAI API key
-  (the self-play text model and TTS)
+- For a run against real providers: a Gemini API key (the duplex model), an OpenAI API key
+  (the self-play text model) and a Cartesia API key (TTS)
 - For a keyless run, for example in CI: no API keys; the project includes mock providers
 - Audio files in PCM format (16kHz, 16-bit, mono)
 
@@ -59,7 +59,7 @@ audio/greeting.pcm
 prompts/voice-assistant.prompt.yaml
 providers/gemini-live.provider.yaml
 providers/openai-mini-text.provider.yaml
-providers/openai-alloy.provider.yaml
+providers/cartesia-voice.provider.yaml
 providers/mock-tts.provider.yaml
 providers/mock-duplex.provider.yaml
 personas/test-user.persona.yaml
@@ -108,13 +108,13 @@ spec:
     - file: providers/mock-duplex.provider.yaml              # keyless runs
 
   tts_providers:
-    - file: providers/openai-alloy.provider.yaml  # real TTS
+    - file: providers/cartesia-voice.provider.yaml  # real TTS
     - file: providers/mock-tts.provider.yaml       # keyless runs
 
   voices:
     # Keyless runs: change provider to mock-tts (step 6).
     - id: test-voice
-      provider: openai-alloy
+      provider: cartesia-voice
 
   scenarios:
     - file: scenarios/voice-selfplay.scenario.yaml
@@ -173,16 +173,16 @@ spec:
 The real TTS vendor:
 
 ```yaml
-# providers/openai-alloy.provider.yaml
+# providers/cartesia-voice.provider.yaml
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-alloy
+  name: cartesia-voice
 spec:
-  id: openai-alloy
-  type: openai
+  id: cartesia-voice
+  type: cartesia
   role: tts
-  voice: alloy
+  voice: f786b574-daa5-4673-aa0c-cbe3e8534c02  # a voice ID from your Cartesia account
   sample_rate: 24000
 ```
 
@@ -307,6 +307,7 @@ spec:
 ```bash
 export GEMINI_API_KEY="your-key"
 export OPENAI_API_KEY="your-key"
+export CARTESIA_API_KEY="your-key"
 promptarena validate config.arena.yaml
 promptarena run --scenario voice-selfplay --provider gemini-live --ci
 ```

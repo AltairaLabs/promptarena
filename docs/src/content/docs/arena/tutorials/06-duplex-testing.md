@@ -23,7 +23,7 @@ verified:
     - examples/duplex-streaming/prompts/voice-assistant.prompt.yaml
     - examples/duplex-streaming/providers/gemini-2-flash.provider.yaml
     - examples/duplex-streaming/providers/mock-tts.provider.yaml
-    - examples/duplex-streaming/providers/openai-alloy.provider.yaml
+    - examples/duplex-streaming/providers/cartesia-friendly-woman.provider.yaml
     - schemas/v1alpha1/arena.json
     - schemas/v1alpha1/persona.json
     - schemas/v1alpha1/promptconfig.json

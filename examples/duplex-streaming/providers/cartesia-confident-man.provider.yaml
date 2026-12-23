@@ -2,11 +2,10 @@
 apiVersion: promptkit.altairalabs.ai/v1alpha1
 kind: Provider
 metadata:
-  name: openai-alloy-expressive
+  name: cartesia-confident-man
 spec:
-  id: openai-alloy-expressive
-  type: openai
+  id: cartesia-confident-man
+  type: cartesia
   role: tts
-  model: gpt-4o-mini-tts
-  voice: alloy
+  voice: 5ee9feff-1265-424a-9d7f-8e4d431a12c7  # Ronald
   sample_rate: 24000
