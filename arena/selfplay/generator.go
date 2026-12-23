@@ -293,6 +293,15 @@ func retryOptions(seed *int, opts *GeneratorOptions) *GeneratorOptions {
 	return &retry
 }
 
+// roleAssistant is the agent's role in the conversation. The persona sees it as
+// the user's, once the roles are swapped.
+const roleAssistant = "assistant"
+
+// openingRequest asks a persona that speaks first for its message. It stands
+// where the agent's last message would be: providers reject a request that has
+// no messages.
+const openingRequest = "[The conversation is starting, and nobody has spoken yet. Write your first message.]"
+
 // generate runs the persona pipeline once. A non-empty retryNote is appended
 // to the system prompt, telling the persona what was wrong with its previous
 // draft.
@@ -341,6 +350,12 @@ func (cg *ContentGenerator) generate(
 	selfplayTurnIndex := 0
 	if opts != nil {
 		selfplayTurnIndex = opts.SelfplayTurnIndex
+	}
+	if len(history) == 0 {
+		history = []types.Message{{Role: roleAssistant, Content: openingRequest}}
+		if selfplayTurnIndex == 0 {
+			selfplayTurnIndex = 1 // asking for the first message is not a turn
+		}
 	}
 	if selfplayTurnIndex > 0 {
 		selfplayContextStage = arenastages.NewSelfPlayUserTurnContextStageWithHintAndTurnState(

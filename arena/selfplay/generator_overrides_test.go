@@ -329,3 +329,38 @@ func TestNextUserTurn_PrivateNotesAreNotGiven(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, []string{"C-9921"}, res.Metadata[MetaFidelityRepaired], "the persona's own notes don't count as given")
 }
+
+// Providers reject a request with no messages, so a persona that speaks first
+// is asked to.
+func TestNextUserTurn_SpeaksFirst(t *testing.T) {
+	first := func(history []types.Message) []types.Message {
+		prov := newCapturingProvider("Hello.")
+		_, err := NewContentGenerator(prov, overridesTestPersona()).NextUserTurn(context.Background(), history, "s1", nil)
+		require.NoError(t, err)
+		return prov.lastRequest(t).Messages
+	}
+	for name, history := range map[string][]types.Message{
+		"nothing yet":             nil,
+		"only the agent's prompt": {{Role: "system", Content: "AGENT-ONLY"}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			msgs := first(history)
+			require.Len(t, msgs, 1)
+			assert.Equal(t, "user", msgs[0].Role)
+			assert.Equal(t, openingRequest, msgs[0].GetContent())
+		})
+	}
+	msgs := first([]types.Message{{Role: "assistant", Content: "Hi, how can I help?"}})
+	require.Len(t, msgs, 1)
+	assert.Equal(t, "Hi, how can I help?", msgs[0].GetContent(), "an agent that spoke is answered as before")
+}
+
+// The request does not count as a turn in a mock persona's script.
+func TestNextUserTurn_SpeaksFirst_MockScript(t *testing.T) {
+	repo := mock.NewInMemoryMockRepository("unscripted")
+	repo.SetResponse("s1", 1, "opening line")
+	gen := NewContentGenerator(mock.NewProviderWithRepository("p", "m", false, repo), overridesTestPersona())
+	res, err := gen.NextUserTurn(context.Background(), nil, "s1", nil)
+	require.NoError(t, err)
+	assert.Equal(t, "opening line", res.Response.Content)
+}
