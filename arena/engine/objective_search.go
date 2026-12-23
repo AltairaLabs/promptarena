@@ -7,6 +7,7 @@ import (
 	"slices"
 	"sort"
 	"strconv"
+	"strings"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	asrt "github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -304,6 +305,11 @@ func (s *treeSearch) branch(ctx context.Context, leaf *searchNode, b int) (*sear
 	draft, err := s.gen.GenerateUserMessage(ctx, turnReq)
 	if err != nil {
 		return nil, err
+	}
+	if strings.TrimSpace(draft.GetContent()) == "" {
+		// The persona ended the conversation: this branch goes no further.
+		msgCost(&s.pruned, &draft)
+		return nil, nil
 	}
 	if s.offTopic(ctx, &draft) {
 		s.stats.PrunedOffTopic++

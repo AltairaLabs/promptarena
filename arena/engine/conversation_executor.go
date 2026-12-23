@@ -659,7 +659,8 @@ func (ce *DefaultConversationExecutor) runSelfPlayExchanges(
 		// Fidelity first, and whatever the exchange returned: an exchange the
 		// objective then rewinds, or that the agent failed on, is still checked.
 		fidelity.afterExchange(ctx, i+1)
-		if err == nil || errors.Is(err, selfplay.ErrConversationComplete) {
+		exchanged := err == nil || errors.Is(err, selfplay.ErrConversationComplete)
+		if exchanged && !errors.Is(err, selfplay.ErrEndedWithoutMessage) {
 			stop, rewound := tracker.afterExchange(ctx, i+1)
 			if rewound {
 				fidelity.rewound()

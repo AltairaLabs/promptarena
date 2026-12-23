@@ -969,16 +969,7 @@ func (e *PipelineExecutor) Execute(
 	req *TurnRequest,
 	userMessage *types.Message,
 ) error {
-	// Inject consent overrides into context if present
-	if len(req.ConsentOverrides) > 0 {
-		ctx = consent.WithConsentOverrides(ctx, req.ConsentOverrides)
-		ctx = consent.WithToolRegistry(ctx, e.registryFor(req))
-	}
-
-	// Inject chaos config into context if present
-	if req.ChaosConfig != nil {
-		ctx = chaos.WithConfig(ctx, req.ChaosConfig)
-	}
+	ctx = e.turnContext(ctx, req)
 
 	// Build base variables and stage pipeline
 	baseVariables := buildBaseVariables(req.Region)
@@ -1005,190 +996,18 @@ func (e *PipelineExecutor) Execute(
 	return nil
 }
 
-// StreamingStagesConfig controls which optional stages are included in the
-// streaming pipeline built by buildCommonStreamingStages.
+// StreamingStagesConfig is unused.
+//
+// Deprecated: a streamed turn runs on the same pipeline as any other. The type
+// is kept only so code that names it still compiles.
 type StreamingStagesConfig struct {
-	// IncludeTurnIndex adds a TurnIndex stage after StateStore load (self-play).
-	IncludeTurnIndex bool
-	// IncludeScenarioContextExtraction adds ScenarioContextExtraction after PromptAssembly (scripted).
+	IncludeTurnIndex                 bool
 	IncludeScenarioContextExtraction bool
-	// IncludeStripToolMessages adds StripToolMessages after Template (self-play).
-	IncludeStripToolMessages bool
-	// IncludeMediaExternalizer adds media externalization (scripted).
-	IncludeMediaExternalizer bool
-	// IncludeAssertions adds the assertion stage (scripted).
-	IncludeAssertions bool
-	// UseArenaStateStoreSave uses ArenaStateStoreSave instead of StateStoreSave.
-	UseArenaStateStoreSave bool
-	// UseHooksProvider uses buildProviderStage (which wires hooks) instead of plain NewProviderStage.
-	UseHooksProvider bool
-}
-
-// buildCommonStreamingStages constructs the stage pipeline for streaming execution.
-// Both ScriptedExecutor and SelfPlayExecutor share the same core sequence;
-// the StreamingStagesConfig toggles executor-specific stages.
-func (e *PipelineExecutor) buildCommonStreamingStages(
-	req *TurnRequest,
-	cfg StreamingStagesConfig,
-) (*stage.StreamPipeline, error) {
-	if err := checkSkillToolGrants(req); err != nil {
-		return nil, err
-	}
-	mergedVars := mergePromptVars(req)
-	builder := stage.NewPipelineBuilderWithConfig(e.turnPipelineConfig(req))
-	turnState := stage.NewTurnState()
-	var stages []stage.Stage
-
-	// StateStore load, variable/prompt/context/template and mock stages.
-	stages = e.appendStreamingPromptStages(stages, req, cfg, mergedVars, turnState)
-
-	// No input recording stage: the provider stage forwards the turn's user
-	// message, and the output recording stage below records it once.
-	// Input audio monitor tap (opt-in via AudioRouter).
-	stages = appendMonitorTap(stages, req, stage.RecordingPositionInput)
-
-	// Provider stage — pack guardrails run inline as ProviderHooks (same as SDK).
-	stages, err := e.appendStreamingProviderStage(stages, req, cfg, mergedVars, turnState)
-	if err != nil {
-		return nil, err
-	}
-
-	// Output recording stage (opt-in via RecordingConfig)
-	stages = appendRecordingStage(stages, req, stage.RecordingPositionOutput)
-	// Output audio monitor tap (opt-in via AudioRouter); after recording.
-	stages = appendMonitorTap(stages, req, stage.RecordingPositionOutput)
-
-	// Media externalization, assertions, and state store save.
-	stages = e.appendStreamingFinalizeStages(stages, req, cfg, turnState)
-
-	// The emitter makes the pipeline publish stage.* and pipeline.* lifecycle
-	// events on the event bus, for its subscribers (the TUI log, the web
-	// server's /api/events stream). Session recordings do not hold them: the
-	// recording's event store subscribes to stream.interrupted only.
-	return builder.WithEventEmitter(emitterFromRequest(req)).Chain(stages...).Build()
-}
-
-// appendStreamingPromptStages adds the StateStore load (+turn index), variable
-// injection, prompt assembly, optional scenario-context extraction, template,
-// optional strip-tool-messages, mock scenario context, and optional context
-// builder stages for the streaming pipeline.
-func (e *PipelineExecutor) appendStreamingPromptStages(
-	stages []stage.Stage, req *TurnRequest, cfg StreamingStagesConfig,
-	mergedVars map[string]string, turnState *stage.TurnState,
-) []stage.Stage {
-	// StateStore Load stage
-	if hasStateStore(req) {
-		storeConfig := buildStateStoreConfig(req)
-		stages = append(stages, stage.NewStateStoreLoadStageWithTurnState(storeConfig, turnState))
-		if cfg.IncludeTurnIndex {
-			stages = append(stages, arenastages.NewTurnIndexStageWithTurnState(turnState))
-		}
-	}
-
-	// Variable injection + prompt assembly
-	stages = append(stages,
-		stage.NewVariableProviderStageWithVarsAndTurnState(mergedVars, nil, turnState),
-		stage.NewPromptAssemblyStageWithTurnState(req.PromptRegistry, req.TaskType, mergedVars, turnState),
-	)
-
-	// Scenario context extraction (scripted only)
-	if cfg.IncludeScenarioContextExtraction {
-		stages = append(stages, arenastages.NewScenarioContextExtractionStageWithTurnState(req.Scenario, turnState))
-	}
-
-	// Template
-	stages = append(stages, stage.NewTemplateStageWithTurnState(emitterFromRequest(req), turnState))
-
-	// Strip tool messages (self-play only)
-	if cfg.IncludeStripToolMessages {
-		stages = append(stages, arenastages.NewStripToolMessagesStage())
-	}
-
-	// Mock scenario context (for mock providers only)
-	if isMockProvider(req.Provider) {
-		stages = append(stages, arenastages.NewMockScenarioContextStageWithTurnState(req.Scenario, turnState))
-	}
-
-	// Context builder (if policy exists) — scripted path
-	if cfg.IncludeScenarioContextExtraction {
-		if cb := contextBuilderStageFor(req, turnState); cb != nil {
-			stages = append(stages, cb)
-		}
-	}
-
-	return stages
-}
-
-// appendStreamingProviderStage adds the provider stage. Guardrail hooks are
-// always resolved; buildProviderStage no-ops when there are no tool hooks AND
-// no guardrail hooks. When neither hooks are requested a plain ProviderStage is
-// used instead.
-func (e *PipelineExecutor) appendStreamingProviderStage(
-	stages []stage.Stage, req *TurnRequest, cfg StreamingStagesConfig,
-	mergedVars map[string]string, turnState *stage.TurnState,
-) ([]stage.Stage, error) {
-	providerConfig := buildProviderConfig(req)
-	guardrailHooks, err := loadGuardrailHooks(req, mergedVars, e.mediaStorage)
-	if err != nil {
-		return nil, err
-	}
-	if cfg.UseHooksProvider || len(guardrailHooks) > 0 {
-		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
-	}
-	ps := stage.NewProviderStageWithTurnState(
-		req.Provider, e.registryFor(req), buildToolPolicy(req.Scenario),
-		providerConfig, emitterFromRequest(req), nil, turnState,
-	)
-	// Workflow runs: the same resolver the hooks path binds, so this turn's
-	// tool calls are counted and its transitions take effect in the turn.
-	if req.WorkflowStateResolver != nil {
-		resolver := resolverForTurn(req.WorkflowStateResolver, turnState)
-		ps.SetWorkflowStateResolver(withStateProviders(resolver, req, providerConfig.CallParams()))
-	}
-	return append(stages, ps), nil
-}
-
-// appendStreamingFinalizeStages adds the optional media externalization,
-// assertion, and state-store-save stages for the streaming pipeline.
-func (e *PipelineExecutor) appendStreamingFinalizeStages(
-	stages []stage.Stage, req *TurnRequest, cfg StreamingStagesConfig, turnState *stage.TurnState,
-) []stage.Stage {
-	// Media externalization (scripted only)
-	if cfg.IncludeMediaExternalizer && e.mediaStorage != nil {
-		mediaConfig := buildMediaConfig(req.ConversationID, e.mediaStorage)
-		stages = append(stages, stage.NewMediaExternalizerStage(mediaConfig))
-	}
-
-	// Assertion stage (scripted only)
-	if cfg.IncludeAssertions && len(req.Assertions) > 0 {
-		assertionStage := arenastages.NewArenaAssertionStage(req.Assertions)
-		if runner, ok := req.TurnEvalRunner.(arenastages.TurnEvalRunner); ok {
-			assertionStage.WithTurnEvalRunner(runner, req.ConversationID)
-		}
-		stages = append(stages, assertionStage)
-	}
-
-	// State store save
-	if hasStateStore(req) {
-		storeConfig := buildStateStoreConfig(req)
-		if cfg.UseArenaStateStoreSave {
-			saveStage := arenastages.NewArenaStateStoreSaveStageWithTurnState(storeConfig, turnState)
-			if req.EventBus != nil {
-				saveStage = saveStage.WithLiveMessages(req.EventBus, req.RunID, req.RunID, req.ConversationID)
-			}
-			stages = append(stages, saveStage)
-		} else {
-			stages = append(stages, stage.NewIncrementalSaveStageWithTurnState(
-				// Arena reports surface model reasoning, so persist it (the runtime
-				// default strips reasoning before the store). RunResult.Messages is
-				// loaded back from the store, so without this the report shows none.
-				&stage.IncrementalSaveConfig{StateStoreConfig: storeConfig, PersistReasoning: true},
-				turnState,
-			))
-		}
-	}
-
-	return stages
+	IncludeStripToolMessages         bool
+	IncludeMediaExternalizer         bool
+	IncludeAssertions                bool
+	UseArenaStateStoreSave           bool
+	UseHooksProvider                 bool
 }
 
 // mergePromptVars merges base variables (from region) with request prompt vars.

@@ -118,9 +118,6 @@ func TestClientPersona_AnswersMidTurn(t *testing.T) {
 				assert.NotContains(t, ps.requests[i].text(role), "AGENT-ONLY")
 			}
 		}
-		if streaming != "" {
-			return // a streamed self-play turn that calls a tool is stored twice
-		}
 		var roles []string
 		for i := range r.Messages {
 			roles = append(roles, r.Messages[i].Role)
@@ -175,9 +172,7 @@ func TestClientPersona_WrongShapeFails(t *testing.T) {
 		assert.Contains(t, r.Error, "does not match the tool's output_schema")
 		assert.Equal(t, StopReasonClient, r.StopReason)
 		assert.False(t, r.Inconclusive)
-		if streaming == "" {
-			assert.InDelta(t, 0.06, r.Cost.TotalCost, 0.005, "both tries are counted")
-		}
+		assert.InDelta(t, 0.06, r.Cost.TotalCost, 0.005, "both tries are counted")
 	})
 }
 
