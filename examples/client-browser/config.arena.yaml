@@ -1,0 +1,46 @@
+# yaml-language-server: $schema=../../schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: client-browser
+spec:
+  prompt_configs:
+    - id: helper
+      file: prompts/helper.yaml
+
+  providers:
+    # The agent. Use a model that can see images to test your own prompt.
+    - file: providers/mock.provider.yaml
+    # The customer.
+    - file: providers/mock-persona.provider.yaml
+      group: selfplay
+
+  tools:
+    - file: tools/screenshot.tool.yaml
+    - file: tools/click.tool.yaml
+    - file: tools/type_text.tool.yaml
+    - file: tools/confirm_order.tool.yaml
+
+  # The customer's phone: a fake shop app. Each run starts its own.
+  clients:
+    - name: shop
+      command: python3
+      args: ["server/shop.py"]
+
+  scenarios:
+    - file: scenarios/checkout.scenario.yaml
+    - file: scenarios/what-is-in-my-basket.scenario.yaml
+
+  self_play:
+    personas:
+      - file: personas/mug-buyer.persona.yaml
+    roles:
+      - id: customer
+        provider: mock-persona
+
+  defaults:
+    temperature: 0
+    max_tokens: 1000
+    output:
+      dir: out
+      formats: ["json"]

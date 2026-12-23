@@ -33,7 +33,7 @@ category_for() {
             echo "Assertions and validation" ;;
         adaptive-persona|red-team-converters|redteam-generated|indirect-injection|memory-poisoning|pii-guardrail-red-team|tap-search)
             echo "Self-play and red-teaming" ;;
-        customer-support-integrated|mcp-chatbot|mcp-filesystem-test|mcp-memory-test)
+        client-browser|customer-support-integrated|mcp-chatbot|mcp-filesystem-test|mcp-memory-test)
             echo "Tools and MCP" ;;
         workflow-support|workflow-order-processing|workflow-agent-loops|workflow-skills|document-analysis|multi-agent-demo)
             echo "Workflows and multi-agent" ;;

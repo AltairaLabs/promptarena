@@ -1,0 +1,36 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: what-is-in-my-basket
+spec:
+  id: what-is-in-my-basket
+  task_type: helper
+  description: "The customer changes the basket themselves between two questions"
+
+  client:
+    use: shop
+    state:
+      page: /basket
+      basket: ["teapot"]
+
+  turns:
+    - role: user
+      content: "What's in my basket right now?"
+      assertions:
+        - type: content_includes
+          params: {patterns: ["teapot"]}
+          message: "Should read the basket off the screen"
+
+    - role: user
+      content: "I've just changed it. What's in it now?"
+      client_state:
+        basket: ["blue mug"]
+      assertions:
+        - type: content_includes
+          params: {patterns: ["mug"]}
+          message: "Should look at the screen again"
+
+  conversation_assertions:
+    - type: client_state
+      params: {path: page, equals: /basket}
+      message: "A question should not change anything"

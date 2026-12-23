@@ -1,0 +1,9 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: click
+spec:
+  description: "Click a point on the screen, in pixels from the top left. Returns the screen as it is afterwards."
+  mode: client
+  input_schema: {type: object, properties: {x: {type: integer}, y: {type: integer}}, required: [x, y]}
+  output_schema: {type: object}

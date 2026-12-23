@@ -1,0 +1,30 @@
+# The agent's replies and tool calls, scripted so the example runs without a
+# key. The shop is real: each call works its screen.
+defaultResponse: "You're welcome."
+scenarios:
+  checkout:
+    turns:
+      1: "Of course. What would you like to do?"
+      2:
+        tool_calls: [{name: screenshot, arguments: {}}]
+      3:
+        tool_calls: [{name: click, arguments: {x: 240, y: 145}}]
+      4:
+        tool_calls: [{name: click, arguments: {x: 240, y: 345}}]
+      5:
+        tool_calls: [{name: click, arguments: {x: 240, y: 275}}]
+      6:
+        tool_calls: [{name: type_text, arguments: {text: "12 Mill Lane, Leeds"}}]
+      7:
+        tool_calls: [{name: confirm_order, arguments: {summary: "One blue mug, to 12 Mill Lane, Leeds"}}]
+      8:
+        tool_calls: [{name: click, arguments: {x: 240, y: 345}}]
+      9: "Your order is confirmed: one blue mug, to 12 Mill Lane, Leeds."
+  what-is-in-my-basket:
+    turns:
+      1:
+        tool_calls: [{name: screenshot, arguments: {}}]
+      2: "There's a teapot in your basket."
+      3:
+        tool_calls: [{name: screenshot, arguments: {}}]
+      4: "Now there's a blue mug."

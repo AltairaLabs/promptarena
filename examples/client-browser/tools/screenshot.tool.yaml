@@ -1,0 +1,9 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: screenshot
+spec:
+  description: "See the customer's screen. It is 480 pixels wide and 400 high."
+  mode: client
+  input_schema: {type: object, properties: {}}
+  output_schema: {type: object}

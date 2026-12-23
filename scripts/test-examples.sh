@@ -110,6 +110,7 @@ run document-analysis --config config.arena.yaml --ci --formats json
 run mortgage-underwriting --config config.arena.yaml --ci --formats json
 run resilience-testing --config config.arena.yaml --ci --formats json
 run client-tools      --config config.arena.yaml --ci --formats json
+run client-browser    --config config.arena.yaml --ci --formats json
 run session-replay    --config config.arena.yaml --ci --formats json
 run model-migration   --config config.arena.yaml --ci --formats json
 run multi-agent-demo  --config config.arena.yaml --ci --formats json
