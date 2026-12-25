@@ -673,6 +673,41 @@
       "additionalProperties": false,
       "type": "object"
     },
+    "ProgramsConfig": {
+      "properties": {
+        "sandbox": {
+          "type": "string",
+          "title": "Sandbox",
+          "description": "Name of a sandbox declared under spec.sandboxes"
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Tools",
+          "description": "Tools a program may call: a name or a prefix ending in *"
+        },
+        "timeout_ms": {
+          "type": "integer",
+          "title": "Timeout",
+          "description": "Longest a program may run in milliseconds",
+          "default": 60000
+        },
+        "max_calls": {
+          "type": "integer",
+          "title": "Max Calls",
+          "description": "Tool calls one program may make",
+          "default": 100
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "sandbox",
+        "tools"
+      ]
+    },
     "Provider": {
       "properties": {
         "id": {
@@ -994,6 +1029,16 @@
           "title": "ToolSelector",
           "description": "Name of a selector declared under spec.selectors used to narrow the LLM-visible tool set per turn"
         },
+        "tool_search": {
+          "$ref": "#/$defs/ToolSearchConfig",
+          "title": "Tool Search",
+          "description": "Has the model search for tools instead of being sent every definition"
+        },
+        "programs": {
+          "$ref": "#/$defs/ProgramsConfig",
+          "title": "Programs",
+          "description": "Lets the model call tools from a program it writes that runs in a sandbox"
+        },
         "tool_loading": {
           "$ref": "#/$defs/ToolLoadingConfig",
           "title": "Tool Loading",
@@ -1267,6 +1312,20 @@
           ],
           "title": "Mode",
           "description": "rebuild (default) rebuilds the tools array on each change; stable keeps it and narrows per call"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object"
+    },
+    "ToolSearchConfig": {
+      "properties": {
+        "always_load": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "title": "Always Load",
+          "description": "Tools the model is always sent: a name or a prefix ending in *"
         }
       },
       "additionalProperties": false,

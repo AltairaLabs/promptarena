@@ -280,6 +280,7 @@ Fields under `spec`:
 | `inference_providers` | array |  | Inference (classify) provider configurations |
 | `logging` | object |  | Logging configuration |
 | `mcp_servers` | array |  | MCP server configurations |
+| `programs` | object |  | Lets the model call tools from a program it writes that runs in a sandbox |
 | `providers` | array |  | LLM provider configurations |
 | `sandboxes` | object |  | Named sandbox backends for exec-hook subprocess launch |
 | `selectors` | object |  | External selector processes narrowing skill and tool candidate sets |
@@ -287,6 +288,7 @@ Fields under `spec`:
 | `state_store` | object |  | Conversation state persistence configuration |
 | `stt_providers` | array |  | Speech-to-text provider configurations |
 | `tool_loading` | object |  | How the tools array sent to the provider follows a change to what the model may call |
+| `tool_search` | object |  | Has the model search for tools instead of being sent every definition |
 | `tool_selector` | string |  | Name of a selector declared under spec.selectors used to narrow the LLM-visible tool set per turn |
 | `tools` | object |  | Tool implementation bindings keyed by tool name |
 | `tts_providers` | array |  | Text-to-speech provider configurations |
