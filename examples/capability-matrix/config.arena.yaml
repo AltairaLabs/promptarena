@@ -141,7 +141,8 @@ spec:
 
   defaults:
     temperature: 0.1
-    max_tokens: 500
+    # Covers what a model thinks first too: Gemini 3.1 Pro spends over 400 here.
+    max_tokens: 2000
     # NO SEED, deliberately. Pinning one 400s every provider that uses OpenAI's
     # Responses API — gpt-5-pro, gpt-5.2-pro, o1-pro and anything with
     # api_mode: responses — because that API rejects `seed` outright and
