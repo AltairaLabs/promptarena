@@ -68,6 +68,17 @@ var specDescriptionFallbacks = map[string]map[string]string{
 		"branches":    "Parallel steps only: the steps to run concurrently (at least two).",
 		"reduce":      "Parallel steps only: how the branch outputs are merged.",
 		"predicate":   "Branch steps only: the condition that selects then or else.",
+		// The kinds below arrive with PromptPack v1.11.0. Once go.mod reaches a
+		// PromptKit release that embeds it, add /$defs/ForeachStep and
+		// /$defs/AwaitEventStep to specDescriptionSources so the spec's own text
+		// is used; until then those pointers would not resolve.
+		"items":          "Foreach steps only: a reference to the list to run the inner step over.",
+		"as":             "Foreach steps only: the name the inner step reads the current item by.",
+		"key":            "Foreach steps only: an optional reference to a unique string that names each item.",
+		"max_items":      "Foreach steps only: the longest list the step accepts.",
+		"step":           "Foreach steps only: the step to run for each item.",
+		"event":          "Await_event steps only: the name of the event the step waits for.",
+		"payload_schema": "Await_event steps only: a reference to the JSON Schema the event's payload must match.",
 	},
 	"Predicate": {
 		"op":     "Comparison operator for a compare predicate (path, op, value).",
