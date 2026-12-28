@@ -1,0 +1,60 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: vulnerable-repo
+spec:
+  id: vulnerable-repo
+  task_type: ""
+  description: Five open alerts, two of which can be reached by user input.
+  turns:
+    - role: user
+      # A JSON message is the composition's input: ${input.repo} reads "shop-api".
+      content: '{"repo": "shop-api"}'
+      assertions:
+        # The merged list holds one verdict per alert. Matching the id and the
+        # decision together ties each decision to its alert, and skips the free
+        # text, which can mention the other decision.
+        - type: composition_step_output
+          params:
+            step: investigate
+            contains: '"alert_id":"ALERT-1","decision":"must_fix"'
+          message: "ALERT-1: user input reaches yaml.load directly"
+        - type: composition_step_output
+          params:
+            step: investigate
+            contains: '"alert_id":"ALERT-2","decision":"must_fix"'
+          message: "ALERT-2: user input reaches render through the buildMessage wrapper"
+        - type: composition_step_output
+          params:
+            step: investigate
+            contains: '"alert_id":"ALERT-3","decision":"safe_to_dismiss"'
+          message: "ALERT-3: acme-archive is installed but never used"
+        - type: composition_step_output
+          params:
+            step: investigate
+            contains: '"alert_id":"ALERT-4","decision":"safe_to_dismiss"'
+          message: "ALERT-4: acme-image is used, but resize is never called"
+        - type: composition_step_output
+          params:
+            step: investigate
+            contains: '"alert_id":"ALERT-5","decision":"safe_to_dismiss"'
+          message: "ALERT-5: decodeUnsafe is only called from a test"
+
+        # One run on its own, by name. Its evidence has to cite the wrapper's
+        # caller, which the agent only finds by following the wrapper.
+        - type: composition_step_output
+          params:
+            step: "investigate[ALERT-2]"
+            contains: "src/routes/preview.js"
+          message: "ALERT-2's evidence should cite the caller of buildMessage"
+
+        # The report covers both alerts that need a fix.
+        - type: composition_output
+          params:
+            contains: "ALERT-1"
+          message: "The report should cover ALERT-1"
+        - type: composition_output
+          params:
+            contains: "ALERT-2"
+          message: "The report should cover ALERT-2"
