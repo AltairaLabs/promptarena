@@ -107,6 +107,7 @@ func ApplyPerturbation(turns []arenaconfig.TurnDefinition, variant PerturbationV
 	for i := range turns {
 		result[i] = turns[i]
 		result[i].Content = substituteVars(turns[i].Content, variant.Substitutions)
+		result[i].MapExternalStrings(func(text string) string { return substituteVars(text, variant.Substitutions) })
 		if len(turns[i].Parts) > 0 {
 			result[i].Parts = make([]arenaconfig.TurnContentPart, len(turns[i].Parts))
 			for j := range turns[i].Parts {

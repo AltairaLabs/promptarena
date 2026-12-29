@@ -325,6 +325,7 @@ func (s *Scenario) walkDataTemplates(fn func(string) string) {
 				turn.Parts[j].Text = fn(turn.Parts[j].Text)
 			}
 		}
+		turn.MapExternalStrings(fn)
 		walkAssertionTemplates(turn.Assertions, fn)
 		walkCounterexampleTemplates(turn.Counterexamples, fn)
 		if turn.Objective != nil {

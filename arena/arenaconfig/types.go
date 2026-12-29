@@ -815,6 +815,14 @@ type Scenario struct {
 	// SeedMemories pre-populates the memory store before the first turn.
 	// Uses the same fields as memory__remember: content (required), type, confidence, metadata.
 	SeedMemories []SeedMemoryEntry `json:"seed_memories,omitempty" yaml:"seed_memories,omitempty"`
+
+	// Approvals names the tools whose calls a composition must have approved.
+	// Such a call is held until an external turn approves or rejects it.
+	Approvals *ApprovalPolicy `json:"approvals,omitempty" yaml:"approvals,omitempty"`
+	// EndsWaiting says that the scenario is meant to end with its composition
+	// still waiting. Without it, a run that ends that way fails; with it, a run
+	// that does not fails.
+	EndsWaiting bool `json:"ends_waiting,omitempty" yaml:"ends_waiting,omitempty"`
 }
 
 // SeedMemoryEntry defines a memory to pre-populate before scenario execution.
@@ -847,6 +855,10 @@ func (s *Scenario) ShouldStreamTurn(turnIndex int) bool {
 func (s *Scenario) Validate() error {
 	if s == nil {
 		return nil
+	}
+
+	if err := s.validateExternalTurns(); err != nil {
+		return fmt.Errorf("scenario %s: %w", s.ID, err)
 	}
 
 	// Validate duplex config if present
@@ -1215,7 +1227,7 @@ func (v *VADConfig) Validate() error {
 
 // TurnDefinition represents a single conversation turn definition
 type TurnDefinition struct {
-	Role    string `json:"role" yaml:"role"` // "user", or the ID of a self-play role from spec.self_play.roles (e.g. "claude-user"). The assistant's reply is never scripted.
+	Role    string `json:"role" yaml:"role"` // "user", the ID of a self-play role from spec.self_play.roles (e.g. "claude-user"), or "external" for something that happens while a composition waits. The assistant's reply is never scripted.
 	Content string `json:"content,omitempty" yaml:"content,omitempty"`
 
 	// Multimodal content parts (text, images, audio, video)
@@ -1231,6 +1243,19 @@ type TurnDefinition struct {
 	AssistantTemp float32 `json:"assistant_temp,omitempty" yaml:"assistant_temp,omitempty"` // Override assistant temperature
 	UserTemp      float32 `json:"user_temp,omitempty" yaml:"user_temp,omitempty"`           // Override user temperature
 	Seed          int     `json:"seed,omitempty" yaml:"seed,omitempty"`                     // Override the self-play persona's seed
+
+	// After moves the scenario's clock forward before anything else in the turn
+	// happens, as a Go duration such as 48h. It is what makes a step's timeout
+	// run out. External turns only.
+	After string `json:"after,omitempty" yaml:"after,omitempty"`
+	// Event delivers an event to the composition. External turns only.
+	Event *ExternalEvent `json:"event,omitempty" yaml:"event,omitempty"`
+	// Approve runs tool calls the composition holds for approval. External
+	// turns only.
+	Approve *ToolApproval `json:"approve,omitempty" yaml:"approve,omitempty"`
+	// Reject refuses tool calls the composition holds for approval. External
+	// turns only.
+	Reject *ToolRejection `json:"reject,omitempty" yaml:"reject,omitempty"`
 
 	// Streaming control - if nil, uses scenario-level streaming setting
 	Streaming *bool `json:"streaming,omitempty" yaml:"streaming,omitempty"` // Override streaming for this turn

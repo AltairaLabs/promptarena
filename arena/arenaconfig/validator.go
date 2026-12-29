@@ -264,6 +264,10 @@ func (v *ConfigValidator) validateSelfPlay() {
 			v.errors = append(v.errors, fmt.Errorf("duplicate self-play role ID: %s", role.ID))
 		}
 		seen[role.ID] = true
+		if role.ID == RoleExternal {
+			v.errors = append(v.errors, fmt.Errorf(
+				"self-play role ID %q is reserved for what happens while a composition waits", RoleExternal))
+		}
 
 		// Validate provider ID reference
 		if role.Provider == "" {
@@ -328,6 +332,7 @@ func (v *ConfigValidator) validateCrossReferences() {
 		v.validateScenarioProviders(id, scenario)
 		v.validateScenarioContext(id, scenario)
 		v.validateTurnRoles(id, scenario)
+		v.validateExternalUse(id, scenario)
 		if err := scenario.Limits.validate(scenario, v.config); err != nil {
 			v.errors = append(v.errors, fmt.Errorf("scenario %s: %w", id, err))
 		}
@@ -371,7 +376,7 @@ func (v *ConfigValidator) loadedProviderIDs() []string {
 }
 
 // validateTurnRoles checks that each turn's role is one the executors run:
-// "user", or the ID of a self-play role when self-play is enabled. Anything
+// "user", "external", or the ID of a self-play role when self-play is enabled. Anything
 // else, "assistant" included, used to pass validation and then fail the run
 // with "unsupported role" (#428). The assistant's side of a turn is the
 // provider's reply; a scenario does not script it.
@@ -384,11 +389,11 @@ func (v *ConfigValidator) validateTurnRoles(id string, scenario *Scenario) {
 	}
 	for i := range scenario.Turns {
 		role := scenario.Turns[i].Role
-		if role == "user" || selfPlayRoles[role] {
+		if role == "user" || role == RoleExternal || selfPlayRoles[role] {
 			continue
 		}
 		v.errors = append(v.errors, fmt.Errorf(
-			"scenario %s: turns[%d].role %q is not \"user\" or a self-play role ID (spec.self_play.roles)",
+			"scenario %s: turns[%d].role %q is not \"user\", \"external\" or a self-play role ID (spec.self_play.roles)",
 			id, i, role))
 	}
 }
