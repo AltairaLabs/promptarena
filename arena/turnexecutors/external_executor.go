@@ -57,14 +57,29 @@ func (e *ExternalExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 	return err
 }
 
+// UnmetExpectationError reports that an external turn did not have the outcome
+// its scenario expects. It is a verdict on what was tested, unlike an error
+// that kept the turn from running.
+type UnmetExpectationError struct{ err error }
+
+// Error returns what happened instead.
+func (e *UnmetExpectationError) Error() string { return e.err.Error() }
+
+// Unwrap returns the cause.
+func (e *UnmetExpectationError) Unwrap() error { return e.err }
+
+func unmet(format string, args ...any) error {
+	return &UnmetExpectationError{err: fmt.Errorf(format, args...)}
+}
+
 // expectedFailure turns the failure a turn expects into success, and anything
 // else into an error.
 func expectedFailure(err error, want string) error {
 	switch {
 	case err == nil:
-		return fmt.Errorf("expected the composition to fail with %q, but it did not fail", want)
+		return unmet("expected the composition to fail with %q, but it did not fail", want)
 	case !strings.Contains(err.Error(), want):
-		return fmt.Errorf("expected the composition to fail with %q, but it failed with: %w", want, err)
+		return unmet("expected the composition to fail with %q, but it failed with: %w", want, err)
 	}
 	return nil
 }
@@ -116,9 +131,9 @@ func deliver(ctx context.Context, req *TurnRequest, event *arenaconfig.ExternalE
 	case err != nil && !rejected:
 		return fmt.Errorf("event %q: %w", event.Name, err)
 	case rejected && event.Expect != arenaconfig.EventExpectRejected:
-		return fmt.Errorf("event %q was rejected: %w", event.Name, err)
+		return unmet("event %q was rejected: %w", event.Name, err)
 	case !rejected && event.Expect == arenaconfig.EventExpectRejected:
-		return fmt.Errorf("event %q was accepted, but the turn expects it to be rejected", event.Name)
+		return unmet("event %q was accepted, but the turn expects it to be rejected", event.Name)
 	}
 	return nil
 }

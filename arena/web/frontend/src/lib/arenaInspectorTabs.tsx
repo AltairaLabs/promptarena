@@ -162,6 +162,7 @@ export const arenaInspectorTabs: InspectorTab[] = [
   jsonTab("workflow", "Workflow", "_workflow_state", "workflow state"),
   jsonTab("workflow-current", "Workflow State", "current_workflow_state", "current workflow state"),
   jsonTab("composition", "Composition", "_composition_snapshot", "composition snapshot"),
+  jsonTab("external", "External", "external_turns", "external turns"),
   textTab("persona", "Persona", "_persona_yaml", "persona"),
   markdownTab("selfplay", "Self-Play", "_selfplay_prompt", "self-play prompt"),
 ];

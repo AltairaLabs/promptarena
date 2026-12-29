@@ -82,10 +82,10 @@ func heldCalls(
 	case len(matched) > 0:
 		return matched, nil
 	case len(others) > 0:
-		return nil, fmt.Errorf("no held call of %q has the arguments given; it is held with %s",
+		return nil, unmet("no held call of %q has the arguments given; it is held with %s",
 			tool, strings.Join(others, ", "))
 	}
-	return nil, fmt.Errorf("no held call of %q", tool)
+	return nil, unmet("no held call of %q", tool)
 }
 
 // hasArgs reports whether a call's arguments have every value in want. Values
@@ -122,7 +122,7 @@ func (e *PipelineExecutor) approve(
 	now := req.now()
 	for i := range calls {
 		if d := calls[i].Deadline; !d.IsZero() && !now.Before(d) {
-			return nil, fmt.Errorf("the approval of %q came after its deadline, %s", tool, d.Format(time.RFC3339))
+			return nil, unmet("the approval of %q came after its deadline, %s", tool, d.Format(time.RFC3339))
 		}
 	}
 	ctx = e.turnContext(ctx, req)

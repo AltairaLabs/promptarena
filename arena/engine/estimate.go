@@ -97,6 +97,9 @@ func (p *planEstimator) addRun(combo *RunCombination) {
 	history := 0
 	for i := range scenario.Turns {
 		turn := &scenario.Turns[i]
+		if turn.Role == arenaconfig.RoleExternal {
+			continue // no message is sent
+		}
 		if turn.Persona == "" {
 			history = p.exchange(combo.ProviderID, system, history, tokensIn(turn.Content), reply)
 			continue

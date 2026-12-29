@@ -284,7 +284,7 @@ func (s *ArenaStateStore) incrementalCloneMessages(stored, incoming []types.Mess
 	reuseLimit := min(len(stored), len(incoming))
 	for i := 0; i < reuseLimit; i++ {
 		if stored[i].Content == incoming[i].Content &&
-			len(stored[i].Meta) == len(incoming[i].Meta) {
+			reflect.DeepEqual(stored[i].Meta, incoming[i].Meta) {
 			messages[i] = stored[i]
 		} else {
 			messages[i] = s.deepCloneMessage(&incoming[i])

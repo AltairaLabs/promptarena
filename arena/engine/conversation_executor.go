@@ -35,6 +35,7 @@ const (
 type DefaultConversationExecutor struct {
 	scriptedExecutor turnexecutors.TurnExecutor
 	selfPlayExecutor turnexecutors.TurnExecutor
+	externalExecutor turnexecutors.TurnExecutor
 	selfPlayRegistry *selfplay.Registry
 	promptRegistry   *prompt.Registry
 	evalOrchestrator *EvalOrchestrator
@@ -122,7 +123,7 @@ func (ce *DefaultConversationExecutor) executeWithoutStreaming(
 	}
 
 	// Load final conversation state from StateStore
-	return ce.buildResultFromStateStore(ctx, req)
+	return ce.finish(ctx, req)
 }
 
 // runNonStreamingTurn executes a single non-streaming turn and its surrounding
@@ -249,6 +250,9 @@ func (ce *DefaultConversationExecutor) executeNonStreamingTurn(
 	if err := applyClientState(ctx, req, &scenarioTurn); err != nil {
 		return err
 	}
+	if scenarioTurn.Role == arenaconfig.RoleExternal {
+		return ce.executeExternalTurn(ctx, req, turnIdx, &scenarioTurn)
+	}
 	turnReq := ce.buildTurnRequest(*req, scenarioTurn)
 
 	if ce.isSelfPlayRole(scenarioTurn.Role) {
@@ -306,6 +310,8 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		err := applyClientState(turnCtx, req, &scenarioTurn)
 		switch {
 		case err != nil:
+		case scenarioTurn.Role == arenaconfig.RoleExternal:
+			err = ce.executeExternalTurn(turnCtx, req, turnIdx, &scenarioTurn)
 		case ce.isSelfPlayRole(scenarioTurn.Role):
 			err = ce.executeStreamingSelfPlayTurns(turnCtx, req, turnIdx, scenarioTurn)
 		default:
@@ -334,7 +340,7 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		ce.fireSessionUpdate(turnCtx, req, turnIdx)
 	}
 
-	return ce.buildResultFromStateStore(ctx, req)
+	return ce.finish(ctx, req)
 }
 
 // executeStreamingTurn executes a single turn with streaming support
@@ -900,6 +906,13 @@ func (ce *DefaultConversationExecutor) executeStreamingTurnAndSendChunks(
 		ce.sendErrorChunk(outChan, result, err)
 		return false
 	}
+	if scenarioTurn.Role == arenaconfig.RoleExternal {
+		if err := ce.executeExternalTurn(ctx, &req, turnIdx, &scenarioTurn); err != nil {
+			ce.sendTurnErrorChunk(outChan, turnIdx, result, err)
+			return false
+		}
+		return true
+	}
 	turnReq := ce.buildTurnRequest(req, scenarioTurn)
 
 	stream, err := ce.getStreamForRole(ctx, turnReq, scenarioTurn)
@@ -985,7 +998,7 @@ func (ce *DefaultConversationExecutor) sendTurnChunk(outChan chan<- Conversation
 func (ce *DefaultConversationExecutor) sendFinalStreamResult(
 	ctx context.Context, req *ConversationRequest, outChan chan<- ConversationStreamChunk,
 ) {
-	finalResult := ce.buildResultFromStateStore(ctx, req)
+	finalResult := ce.finish(ctx, req)
 	outChan <- ConversationStreamChunk{
 		Result: finalResult,
 	}

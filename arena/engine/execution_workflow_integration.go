@@ -88,6 +88,9 @@ func workflowPromptTasks(spec *workflow.Spec) []string {
 // A commit updates scenario.TaskType so that the next pipeline turn uses the
 // destination state's prompt from the PromptRegistry.
 func (e *Engine) initWorkflow() error {
+	if err := e.checkCompositionSupport(); err != nil {
+		return err
+	}
 	if e.config.WorkflowSpec == nil {
 		return nil
 	}
@@ -399,6 +402,11 @@ func (e *Engine) stampCurrentWorkflowState(conversationID string, meta map[strin
 	}
 	for i := len(convState.Messages) - 1; i >= 0; i-- {
 		if convState.Messages[i].Role == roleAssistant {
+			// A message written after a handoff already names the state it was
+			// written in, which is not the one the turn started in.
+			if _, stamped := convState.Messages[i].Meta["current_workflow_state"]; stamped {
+				return
+			}
 			setMeta(&convState.Messages[i], "current_workflow_state", meta)
 			if saveErr := store.Save(ctx, convState); saveErr != nil {
 				logger.Warn("Failed to save current workflow state metadata",
