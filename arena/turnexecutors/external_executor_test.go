@@ -26,17 +26,18 @@ const threeDays = 3 * 24 * 60 * 60
 
 // countingExecutor returns its arguments, and counts its calls.
 type countingExecutor struct {
-	calls atomic.Int32
-	hang  bool
-	fail  error
+	calls  atomic.Int32
+	hang   bool
+	hangOn string // the tool that hangs, when only one does
+	fail   error
 }
 
 func (*countingExecutor) Name() string { return "counting" }
 func (c *countingExecutor) Execute(
-	ctx context.Context, _ *tools.ToolDescriptor, args json.RawMessage,
+	ctx context.Context, d *tools.ToolDescriptor, args json.RawMessage,
 ) (json.RawMessage, error) {
 	c.calls.Add(1)
-	if c.hang {
+	if c.hang || c.hangOn == d.Name {
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
@@ -98,7 +99,6 @@ func (w *waiting) external(turn arenaconfig.TurnDefinition) error {
 	d, err := turn.AfterDuration()
 	require.NoError(w.t, err)
 	w.now = w.now.Add(d)
-	w.req.CompositionRecorder.Reset()
 	req := w.req
 	req.External = &turn
 	return w.exec.ExecuteTurn(context.Background(), req)
@@ -352,4 +352,45 @@ func TestExternal_CannotRun(t *testing.T) {
 
 func TestTurnRequest_NowIsTheWallClockByDefault(t *testing.T) {
 	assert.WithinDuration(t, time.Now(), (&TurnRequest{}).now(), time.Second)
+}
+
+func TestExternal_DeliveriesAfterTheRunHasFinished(t *testing.T) {
+	refused := decision(`{"approved":true}`)
+	refused.Expect = arenaconfig.EventExpectRejected
+	repeated := decision(`{"approved":true}`)
+	repeated.ID = "d1"
+	for name, tc := range map[string]struct {
+		output, want string
+		finish       arenaconfig.TurnDefinition
+		then         *arenaconfig.ExternalEvent
+	}{
+		"too late":        {"late", `{"escalated":true}`, arenaconfig.TurnDefinition{After: "73h"}, refused},
+		"second approver": {"after", `{"got":{"approved":true}}`, arenaconfig.TurnDefinition{Event: repeated}, refused},
+		"repeated":        {"after", `{"got":{"approved":true}}`, arenaconfig.TurnDefinition{Event: repeated}, repeated},
+	} {
+		t.Run(name, func(t *testing.T) {
+			w := newWaiting(t, decisionComposition(tc.output))
+			w.user(`{"x":1}`)
+			require.NoError(t, w.external(tc.finish))
+			before := len(w.history())
+
+			require.NoError(t, w.external(arenaconfig.TurnDefinition{Event: tc.then}))
+
+			assert.Len(t, w.history(), before, "nothing was added")
+			assert.JSONEq(t, tc.want, w.last().Content)
+			assert.EqualValues(t, 1, w.tools.calls.Load())
+		})
+	}
+}
+
+func TestExternal_TimePassesAfterTheRunHasFinished(t *testing.T) {
+	w := newWaiting(t, decisionComposition("after"))
+	w.user(`{"x":1}`)
+	require.NoError(t, w.external(arenaconfig.TurnDefinition{Event: decision(`{"approved":true}`)}))
+
+	err := w.external(arenaconfig.TurnDefinition{After: "1h"})
+
+	var verdict *UnmetExpectationError
+	require.ErrorAs(t, err, &verdict)
+	assert.EqualError(t, err, "the composition is not waiting, so there is nothing for the time to end")
 }

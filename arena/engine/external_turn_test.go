@@ -350,3 +350,22 @@ func (s *streamedConversations) ExecuteConversation(ctx context.Context, req Con
 	}
 	return s.last.Result
 }
+
+// Sign-off that comes too late, twice, or from a second person is tested on a
+// composition that has finished, and the turn's assertions are still judged.
+func TestWaiting_EventsAfterTheEnd(t *testing.T) {
+	approved := "  - role: external\n    event: {name: release_approved, id: d1, payload: {approver: sam}}\n"
+	refused := "  - role: external\n    event: {name: release_approved, payload: {approver: kim}, expect: rejected}\n"
+	for name, tc := range map[string]struct{ turns, step string }{
+		"too late":        {"  - {role: external, after: 73h}\n" + refused, "escalate"},
+		"second approver": {approved + refused, "merge"},
+		"repeated":        {approved + approved, "merge"},
+	} {
+		t.Run(name, func(t *testing.T) {
+			runs, _ := runWaiting(t, "turns:\n"+releaseTurn+tc.turns+
+				"    assertions: [{type: composition_step_output, params: {step: "+tc.step+", contains: d}}]\n")
+			require.Empty(t, runs[0].Error)
+			assert.Equal(t, map[string]bool{"composition_step_output": true}, turnChecks(t, runs[0]))
+		})
+	}
+}

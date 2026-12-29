@@ -133,6 +133,8 @@ compositions:
 
 - A run that ends with its composition still waiting fails and says what it waits for. Set `ends_waiting: true` for a scenario that is meant to stop there.
 - The clock starts at the scenario's `now` when it is set, and at the real time otherwise. `{{current_date}}` and the other clock variables follow it.
+- After the composition has finished, another event is refused. One with an `id` that it has already had is accepted and changes nothing. A turn with only `after` fails, because nothing waits.
+- `tools_called` and `tools_not_called` count the calls that the composition asked for, including held and refused ones. Use `composition_waiting` with `tool` to check that a call is held.
 - `after` does not speed up work in progress. A tool call that hangs is cut off after the real length of its step's timeout.
 - A `user` turn sent while the composition waits abandons the paused run and starts another.
 - Placeholders from a dataset or `perturbations` are filled in inside event payloads and approval `args`.
@@ -146,7 +148,7 @@ compositions:
 
 ## Verify
 
-Open the run's JSON file in the output directory. The assistant message that follows an `external` turn lists it in `external_turns`, with its `outcome`: `accepted`, `rejected`, `approved`, `resumed` or `failed`.
+Open the run's JSON file in the output directory. Each `external` turn is listed in `external_turns` on the conversation's last assistant message at that point, with its `outcome`: `accepted`, `rejected`, `approved`, `resumed` or `failed`.
 
 ## Related pages
 

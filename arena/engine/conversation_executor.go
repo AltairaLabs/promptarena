@@ -423,7 +423,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 	temperature := resolveTurnTemperature(req, &scenarioTurn)
 	maxTokens := resolveTurnMaxTokens(req)
 	promptVars := buildTurnPromptVars(req)
-	activeComposition := resolveActiveComposition(req)
+	activeComposition := resolveActiveComposition(req, scenarioTurn.Role)
 
 	var now func() time.Time
 	if req.clock != nil {
@@ -580,13 +580,15 @@ func promptConfigVars(cfg *arenaconfig.Config, taskType string) map[string]strin
 // resolveActiveComposition resolves the active composition for the current
 // workflow state (RFC 0010) and resets the per-run composition recorder so
 // stale outputs from the previous turn do not bleed into this turn's assertion
-// context. Non-workflow / non-composition runs leave both nil-safe no-ops.
-func resolveActiveComposition(req ConversationRequest) *composition.Composition {
+// context. An external turn's executor resets it itself, when the composition
+// goes on: one that has finished keeps what its steps came to.
+// Non-workflow / non-composition runs leave both nil-safe no-ops.
+func resolveActiveComposition(req ConversationRequest, role string) *composition.Composition {
 	var activeComposition *composition.Composition
 	if req.ActiveCompositionResolver != nil {
 		activeComposition = req.ActiveCompositionResolver()
 	}
-	if req.CompositionRecorder != nil {
+	if req.CompositionRecorder != nil && role != arenaconfig.RoleExternal {
 		req.CompositionRecorder.Reset()
 	}
 	return activeComposition

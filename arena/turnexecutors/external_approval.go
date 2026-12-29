@@ -111,7 +111,8 @@ func hasArgs(call json.RawMessage, want map[string]any) bool {
 }
 
 // approve runs the held calls an external turn approves, and returns their
-// answers.
+// answers. A call has the time its step has left. One that is cut off then has no
+// answer, and req's clock is moved to the deadline, so that the step times out.
 func (e *PipelineExecutor) approve(
 	ctx context.Context, req *TurnRequest, tool string, args map[string]any,
 ) ([]types.Message, error) {
@@ -130,11 +131,34 @@ func (e *PipelineExecutor) approve(
 		req: req, registry: e.compositionRegistry(req), hooks: buildHookRegistry(req, nil),
 		only: []string{tool},
 	}
-	answers := make([]types.Message, len(calls))
+	start := time.Now() // the time a call takes is real, also when the clock stands still
+	answers := make([]types.Message, 0, len(calls))
 	for i := range calls {
-		answers[i] = run.answer(ctx, &calls[i])
+		callCtx, cancel := ctx, func() {}
+		deadline := calls[i].Deadline
+		if !deadline.IsZero() {
+			callCtx, cancel = context.WithDeadlineCause(ctx, start.Add(deadline.Sub(now)), stage.ErrStepTimedOut)
+		}
+		answer, ok := run.answer(callCtx, &calls[i])
+		cancel()
+		if ok {
+			answers = append(answers, answer)
+		} else {
+			clock := *req // the closure must not read the clock it replaces
+			req.Now = notBefore(clock.now, deadline)
+		}
 	}
 	return answers, nil
+}
+
+// notBefore is now, or t until now has reached it.
+func notBefore(now func() time.Time, t time.Time) func() time.Time {
+	return func() time.Time {
+		if at := now(); at.After(t) {
+			return at
+		}
+		return t
+	}
 }
 
 // reject refuses the held calls an external turn rejects, and returns their
@@ -167,9 +191,13 @@ type approvedCalls struct {
 	only     []string
 }
 
-// answer runs one call. Whatever stops it is what the step is told.
-func (a *approvedCalls) answer(ctx context.Context, held *compositionwait.Wait) types.Message {
+// answer runs one call. Whatever stops it is what the step is told, except its
+// step's timeout: it reports false then, and there is no answer.
+func (a *approvedCalls) answer(ctx context.Context, held *compositionwait.Wait) (types.Message, bool) {
 	result, raw, err := a.run(ctx, held)
+	if (err != nil || result.Error != "") && errors.Is(context.Cause(ctx), stage.ErrStepTimedOut) {
+		return types.Message{}, false
+	}
 	if err != nil {
 		result = tools.ErrorResult(held.CallID, held.Tool, err)
 	}
@@ -177,7 +205,7 @@ func (a *approvedCalls) answer(ctx context.Context, held *compositionwait.Wait) 
 	msg.SetCallAnswer(&types.CallAnswer{
 		Result: raw, Budget: errors.Is(err, limits.ErrBudgetExhausted), Limit: limits.ExhaustedLimit(err),
 	})
-	return msg
+	return msg, true
 }
 
 func (a *approvedCalls) run(

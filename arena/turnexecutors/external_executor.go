@@ -8,9 +8,12 @@ import (
 	"strings"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition/inbox"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/compositionwait"
 )
 
 // ExternalExecutor executes external turns: something happens outside the
@@ -50,11 +53,39 @@ func (e *ExternalExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 	if err != nil {
 		return err
 	}
-	err = e.pipelineExecutor.resume(ctx, &req, answers)
+	waiting, err := isWaiting(ctx, &req)
+	switch {
+	case err != nil:
+		return err
+	case waiting:
+		if req.CompositionRecorder != nil {
+			req.CompositionRecorder.Reset()
+		}
+		err = e.pipelineExecutor.resume(ctx, &req, answers)
+	case turn.Event == nil:
+		return unmet("the composition is not waiting, so there is nothing for the time to end")
+	default:
+		// A late or repeated event changes nothing in a composition that has
+		// finished. The turn's assertions are judged on how it finished.
+		err = e.pipelineExecutor.executeElements(ctx, &req, stage.StreamElement{})
+	}
 	if turn.Reject != nil && turn.Reject.ExpectFailure != "" {
 		return expectedFailure(err, turn.Reject.ExpectFailure)
 	}
 	return err
+}
+
+// isWaiting reports whether the conversation's composition is paused.
+func isWaiting(ctx context.Context, req *TurnRequest) (bool, error) {
+	if !hasStateStore(req) {
+		return true, nil // resuming says what is missing
+	}
+	store, ok := req.StateStoreConfig.Store.(statestore.Store)
+	if !ok {
+		return true, nil
+	}
+	history, err := conversationMessages(ctx, store, req.ConversationID)
+	return len(compositionwait.Waits(history)) > 0, err
 }
 
 // UnmetExpectationError reports that an external turn did not have the outcome

@@ -108,18 +108,18 @@ func TestBuildTurnPromptVars(t *testing.T) {
 
 func TestResolveActiveComposition(t *testing.T) {
 	t.Run("nil resolver returns nil", func(t *testing.T) {
-		assert.Nil(t, resolveActiveComposition(ConversationRequest{}))
+		assert.Nil(t, resolveActiveComposition(ConversationRequest{}, "user"))
 	})
 
 	t.Run("resolver value is returned", func(t *testing.T) {
 		want := &composition.Composition{}
 		req := ConversationRequest{ActiveCompositionResolver: func() *composition.Composition { return want }}
-		assert.Same(t, want, resolveActiveComposition(req))
+		assert.Same(t, want, resolveActiveComposition(req, "user"))
 	})
 
 	t.Run("recorder reset is nil-safe with a real recorder", func(t *testing.T) {
 		rec := stage.NewCompositionRecorder()
 		req := ConversationRequest{CompositionRecorder: rec}
-		assert.NotPanics(t, func() { resolveActiveComposition(req) })
+		assert.NotPanics(t, func() { resolveActiveComposition(req, "user") })
 	})
 }

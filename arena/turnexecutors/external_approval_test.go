@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"testing"
+	"time"
 
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -344,4 +345,24 @@ func TestExecute_HeldCallOutsideAComposition(t *testing.T) {
 		}
 	}
 	assert.ErrorContains(t, streamed, want)
+}
+
+// An approved call has the time its step has left, as one that was never held.
+func TestExternal_HangingApprovedCallTimesOut(t *testing.T) {
+	step := payStep("p", 5)
+	step.Modifiers = &composition.StepModifiers{Timeout: &composition.TimeoutModifier{Seconds: 1, OnTimeout: "late"}}
+	w := newHolding(t, &composition.Composition{Version: 1, Output: "late", Steps: []*composition.Step{
+		step, {ID: "late", Kind: composition.KindTool, Tool: "echo", Args: map[string]any{"escalated": true}},
+	}})
+	w.user(`{"x":1}`)
+	w.tools.hangOn = "pay"
+
+	start := time.Now()
+	require.NoError(t, w.external(approvePay(nil)))
+
+	assert.Less(t, time.Since(start), 10*time.Second)
+	assert.JSONEq(t, `{"escalated":true}`, w.last().Content)
+	assert.Equal(t, map[string]string{"p": "timed_out"},
+		w.req.CompositionRecorder.CompositionMetadata()["composition_step_errors"])
+	assert.Empty(t, compositionwait.Waits(w.history()))
 }
