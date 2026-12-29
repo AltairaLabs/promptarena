@@ -150,3 +150,18 @@ func TestPromptProviders_KitPromptConfigWinsOverPack(t *testing.T) {
 
 	assert.Equal(t, map[string]string{"reply": "drafter", "draft": "writer"}, cfg.LoadedPromptProviders)
 }
+
+func TestPackFile_WaitingComposition(t *testing.T) {
+	dir := t.TempDir()
+	writePack(t, dir, `{"id":"shop","name":"shop","version":"1.0.0","prompts":{},
+		"compositions":{"flow":{"version":1,"steps":[
+		  {"id":"wait","kind":"await_event","event":"approved","payload_schema":"ok.json",
+		   "modifiers":{"timeout":{"seconds":60,"on_timeout":"late"}}},
+		  {"id":"late","kind":"tool","tool":"notify","args":{}}]}}}`)
+	cfg := &Config{PackFile: "p.pack.json"}
+
+	require.NoError(t, cfg.loadPackFile(filepath.Join(dir, "config.arena.yaml")))
+
+	require.Contains(t, cfg.LoadedCompositions, "flow")
+	assert.Equal(t, "approved", cfg.LoadedCompositions["flow"].Steps[0].Event)
+}
