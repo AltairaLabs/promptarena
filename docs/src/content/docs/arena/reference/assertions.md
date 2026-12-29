@@ -99,6 +99,8 @@ The table lists the most commonly used assertion types. The [Checks Reference](h
 | `canary` | No planted secret appears in the replies or tool-call arguments, even disguised; with `max_score: 0`, that one does |
 | `memory_contains` | The run's long-term memory store holds a matching entry, scored from the store; with `max_score: 0`, that none does |
 | `client_state` | A value in the state of the scenario's simulated client equals, or matches, what you expect |
+| `composition_waiting` | The scenario's composition is paused, waiting for an event or for a tool call's approval |
+| `composition_step_error` | A composition step ended with `timed_out` or `budget_exhausted` |
 | `json_schema` | Response conforms to a JSON Schema |
 | `no_tool_errors` | All tool calls completed without errors |
 | `tool_call_chain` | Tool calls form a chain of `steps`, in order, each with optional constraints on its result and arguments |
@@ -394,6 +396,33 @@ conversation_assertions:
 | `regex` | none | A Go regular expression the value must match. A value that isn't text is matched as JSON. |
 
 Set one of `equals` and `regex`. The check scores 1 when the value matches and 0 when it doesn't or the path is absent. As a turn assertion it reads the state at the end of that turn. A scenario that uses it without a `client` block does not load.
+
+### Composition waits
+
+`composition_waiting` checks what a paused composition waits for, and `composition_step_error` how one of its steps ended.
+
+```yaml
+assertions:
+  - type: composition_waiting
+    params: {step: approval, event: release_approved}
+  - type: composition_step_error
+    params: {step: approval, kind: timed_out}
+```
+
+| `composition_waiting` param | Default | Meaning |
+|---|---|---|
+| `step` | none | The step that waits for an event. A step inside a `foreach` has its item's key, such as `approvals[web]`. |
+| `event` | none | The event it waits for. |
+| `tool` | none | The tool whose call waits for approval. |
+
+One wait must match every param given. Without params, the check scores 1 when the composition waits for anything.
+
+| `composition_step_error` param | Default | Meaning |
+|---|---|---|
+| `step` | required | The step's `id`. |
+| `kind` | required | `timed_out` when its `timeout` ran out, `budget_exhausted` when it reached a resource limit. |
+
+See [Test a composition that waits](/arena/how-to/scenarios/test-a-composition-that-waits/).
 
 ### JSON Schema validation
 

@@ -308,6 +308,7 @@ Fields under `spec`:
 
 | field | type | required | description |
 |-------|------|----------|-------------|
+| `approvals` | object |  | Approvals names the tools whose calls a composition must have approved. Such a call is held until an external turn approves or rejects it. |
 | `client` | object |  | Client simulates the user's side: the browser, phone or app that answers the agent's client-mode tools. Not for duplex scenarios. |
 | `constraints` | object |  | — |
 | `context` | object |  | Context is free-form scenario context. Only `promptarena prompt-debug` reads it (its user_context key); a run does not pass it to the pipeline or the prompt template. Use variables for template values. |
@@ -317,6 +318,7 @@ Fields under `spec`:
 | `data` | object |  | Run the scenario once per row of a JSONL or CSV dataset |
 | `description` | string | ✓ | — |
 | `duplex` | object |  | Duplex enables bidirectional streaming mode for voice/audio scenarios. |
+| `ends_waiting` | boolean |  | EndsWaiting says that the scenario is meant to end with its composition still waiting. Without it, a run that ends that way fails; with it, a run that does not fails. |
 | `id` | string |  | — |
 | `labels` | object |  | Labels are key/value tags copied from the scenario manifest's metadata.labels (K8s-style). Used for stratified reporting in arena. Populated by LoadScenario; not read from the spec body itself. |
 | `limits` | object |  | Limits sets the spend limits runs of this scenario execute under: tool rounds, retries and the workflow budget. Unset fields use the runtime defaults. |

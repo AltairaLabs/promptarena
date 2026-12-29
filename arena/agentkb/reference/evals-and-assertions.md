@@ -36,7 +36,9 @@ Two envelopes carry that entry, and they are **not** the same schema:
 | `composition_branch_taken` | session | boolean gate | The composition took the expected branch. |
 | `composition_output` | session | boolean gate | The composition's final output matches expectations. |
 | `composition_parallel_complete` | session | boolean gate | Parallel composition steps all completed. |
+| `composition_step_error` | turn | 0/1 | Whether a composition step (step) ended with an error of a kind (kind), timed_out for a timeout modifier that ran out or budget_exhausted for a resource limit. 1 = ended with that kind; a step that ended without such an error scores 0. |
 | `composition_step_output` | session | boolean gate | A composition step produced the expected output. |
+| `composition_waiting` | turn | 0/1 | Whether the scenario's composition is paused, waiting for an event or for a tool call's approval. step, event and tool narrow what it must wait for; one wait must match every one given. 1 = waiting for that; the result says what it does wait for. |
 | `contains` | turn | boolean gate | Output text contains the given substring. |
 | `contains_any` | session | boolean gate | Output contains at least one of the given substrings, checked across the session. |
 | `content_excludes` | session | boolean gate | Output excludes all banned substrings across the session. |

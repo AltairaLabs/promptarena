@@ -32,6 +32,7 @@ describe("arenaInspectorTabs", () => {
       "workflow",
       "workflow-current",
       "composition",
+      "external",
       "persona",
       "selfplay",
     ]);
@@ -69,6 +70,15 @@ describe("arenaInspectorTabs", () => {
       expect(tab.visible?.(messageSubject({ _available_tools: ["a"] }))).toBe(true);
       expect(tab.visible?.(messageSubject({}))).toBe(false);
     });
+  });
+
+  it("shows a message's external turns, and hides the tab without any", () => {
+    const tab = byId("external");
+    const subject = messageSubject({ external_turns: [{ turn: 1, outcome: "accepted" }] });
+    render(<>{tab.render(subject)}</>);
+    expect(screen.getByText(/accepted/)).toBeInTheDocument();
+    expect(tab.visible?.(subject)).toBe(true);
+    expect(tab.visible?.(messageSubject({}))).toBe(false);
   });
 
   it("shows the composition snapshot", () => {
