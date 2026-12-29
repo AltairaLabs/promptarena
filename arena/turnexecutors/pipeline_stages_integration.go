@@ -315,6 +315,7 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 	cfg.Toolset = req.Toolset
 	cfg.CallOrigin = CallOriginFor(req.RunID, req.ConversationID)
 	cfg.RequestMessages = withoutStoredSystemPrompt
+	cfg.ApprovalChecker = approvalChecker(req)
 	return cfg
 }
 
@@ -666,6 +667,8 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		Limits:     scenarioLimits(req.Scenario),
 		CallOrigin: CallOriginFor(req.RunID, req.ConversationID),
 		Now:        req.now,
+		// Held until an external turn answers.
+		ApprovalChecker: approvalChecker(req),
 	}
 	given, err := newCompositionEvents(req)
 	if err != nil {
@@ -1014,9 +1017,12 @@ func (e *PipelineExecutor) executeElements(
 	logger.LLMCall(req.Provider.ID(), "assistant", 1, req.Temperature, "max_tokens", req.MaxTokens)
 
 	// Execute pipeline synchronously
-	_, err = p.ExecuteSync(ctx, input...)
+	result, err := p.ExecuteSync(ctx, input...)
 	if err != nil {
 		return e.handleExecutionError(req.Provider, err)
+	}
+	if err := heldOutsideComposition(req, result.PendingTools); err != nil {
+		return err
 	}
 
 	logger.Debug("Stage pipeline execution completed successfully")

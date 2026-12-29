@@ -26,7 +26,7 @@ func forwarded(elems ...stage.StreamElement) (chunks []MessageStreamChunk, unrea
 	}
 	close(in)
 	out := make(chan MessageStreamChunk, len(elems)+1)
-	forwardStageElements(in, []types.Message{{Role: "user", Content: "hi"}}, out)
+	forwardStageElements(&TurnRequest{}, in, []types.Message{{Role: "user", Content: "hi"}}, out)
 	close(out)
 	for c := range out {
 		chunks = append(chunks, c)

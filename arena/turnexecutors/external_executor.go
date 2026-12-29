@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"errors"
 	"fmt"
+	"strings"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition/inbox"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
@@ -35,12 +36,37 @@ func (e *ExternalExecutor) ExecuteTurn(ctx context.Context, req TurnRequest) err
 		return errors.New("an external turn needs a composition, and the conversation is not in one")
 	}
 	req.Client.BeginTurn(ctx, nil)
-	if req.External.Event != nil {
-		if err := deliver(ctx, &req, req.External.Event); err != nil {
-			return err
-		}
+	turn := req.External
+	var answers []types.Message
+	var err error
+	switch {
+	case turn.Event != nil:
+		err = deliver(ctx, &req, turn.Event)
+	case turn.Approve != nil:
+		answers, err = e.pipelineExecutor.approve(ctx, &req, turn.Approve.Tool, turn.Approve.Args)
+	case turn.Reject != nil:
+		answers, err = reject(ctx, &req, turn.Reject.Tool, turn.Reject.Reason, turn.Reject.Args)
 	}
-	return e.pipelineExecutor.resume(ctx, &req, nil)
+	if err != nil {
+		return err
+	}
+	err = e.pipelineExecutor.resume(ctx, &req, answers)
+	if turn.Reject != nil && turn.Reject.ExpectFailure != "" {
+		return expectedFailure(err, turn.Reject.ExpectFailure)
+	}
+	return err
+}
+
+// expectedFailure turns the failure a turn expects into success, and anything
+// else into an error.
+func expectedFailure(err error, want string) error {
+	switch {
+	case err == nil:
+		return fmt.Errorf("expected the composition to fail with %q, but it did not fail", want)
+	case !strings.Contains(err.Error(), want):
+		return fmt.Errorf("expected the composition to fail with %q, but it failed with: %w", want, err)
+	}
+	return nil
 }
 
 // ExecuteTurnStream runs the turn as ExecuteTurn does and reports its end: a

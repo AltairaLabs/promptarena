@@ -28,6 +28,7 @@ const threeDays = 3 * 24 * 60 * 60
 type countingExecutor struct {
 	calls atomic.Int32
 	hang  bool
+	fail  error
 }
 
 func (*countingExecutor) Name() string { return "counting" }
@@ -39,7 +40,7 @@ func (c *countingExecutor) Execute(
 		<-ctx.Done()
 		return nil, ctx.Err()
 	}
-	return args, nil
+	return args, c.fail
 }
 
 // waiting is a conversation in a composition that waits.

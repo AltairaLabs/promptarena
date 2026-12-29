@@ -44,7 +44,7 @@ func (e *PipelineExecutor) executeStreaming(
 		outChan <- MessageStreamChunk{Messages: messages, Error: err}
 		return
 	}
-	forwardStageElements(output, messages, outChan)
+	forwardStageElements(req, output, messages, outChan)
 }
 
 // assistantIndex is where the reply goes in a turn's messages, after the
@@ -57,10 +57,13 @@ const assistantIndex = 1
 // has an assistant message for each round, and an error can come before the
 // messages are saved.
 func forwardStageElements(
-	output <-chan stage.StreamElement, messages []types.Message, outChan chan<- MessageStreamChunk,
+	req *TurnRequest, output <-chan stage.StreamElement, messages []types.Message, outChan chan<- MessageStreamChunk,
 ) {
 	var turnErr error
 	for elem := range output {
+		if held := heldOutsideComposition(req, elem.Meta.PendingTools); held != nil && turnErr == nil {
+			turnErr = held
+		}
 		switch {
 		case elem.Error != nil:
 			if turnErr == nil {
