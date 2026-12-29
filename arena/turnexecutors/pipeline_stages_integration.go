@@ -665,6 +665,14 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		ToolPolicy: rawToolPolicy(req.Scenario),
 		Limits:     scenarioLimits(req.Scenario),
 		CallOrigin: CallOriginFor(req.RunID, req.ConversationID),
+		Now:        req.now,
+	}
+	given, err := newCompositionEvents(req)
+	if err != nil {
+		return nil, err
+	}
+	if given != nil {
+		deps.Events = given
 	}
 	// A step's tool calls count toward the workflow's tool-call limit, and the
 	// workflow's tool-call and wall-time limits stop a step before the call
@@ -969,6 +977,30 @@ func (e *PipelineExecutor) Execute(
 	req *TurnRequest,
 	userMessage *types.Message,
 ) error {
+	// Create input element from user message
+	return e.executeElements(ctx, req, stage.StreamElement{Message: userMessage})
+}
+
+// resume goes on with the conversation's paused composition, with the answers
+// to calls it holds, one tool result message each. Without any the composition
+// looks again: an event may have come, or a deadline passed.
+func (e *PipelineExecutor) resume(ctx context.Context, req *TurnRequest, answers []types.Message) error {
+	if len(answers) == 0 {
+		elem := stage.StreamElement{}
+		elem.Meta.ResumeComposition = true
+		return e.executeElements(ctx, req, elem)
+	}
+	elems := make([]stage.StreamElement, len(answers))
+	for i := range answers {
+		elems[i].Message = &answers[i]
+	}
+	return e.executeElements(ctx, req, elems...)
+}
+
+// executeElements runs a turn's pipeline on its input.
+func (e *PipelineExecutor) executeElements(
+	ctx context.Context, req *TurnRequest, input ...stage.StreamElement,
+) error {
 	ctx = e.turnContext(ctx, req)
 
 	// Build base variables and stage pipeline
@@ -981,13 +1013,8 @@ func (e *PipelineExecutor) Execute(
 	// Log the call
 	logger.LLMCall(req.Provider.ID(), "assistant", 1, req.Temperature, "max_tokens", req.MaxTokens)
 
-	// Create input element from user message
-	inputElem := stage.StreamElement{
-		Message: userMessage,
-	}
-
 	// Execute pipeline synchronously
-	_, err = p.ExecuteSync(ctx, inputElem)
+	_, err = p.ExecuteSync(ctx, input...)
 	if err != nil {
 		return e.handleExecutionError(req.Provider, err)
 	}

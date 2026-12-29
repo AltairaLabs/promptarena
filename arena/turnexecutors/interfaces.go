@@ -148,6 +148,9 @@ type TurnRequest struct {
 	// as it is instead of generating one.
 	SelfPlayMessage *types.Message
 
+	// External is what an external turn says happens, for ExternalExecutor.
+	External *arenaconfig.TurnDefinition
+
 	// ConsentOverrides controls consent simulation for client-side tools.
 	// Keys are tool names, values are "grant", "deny", or "timeout".
 	ConsentOverrides map[string]string
@@ -228,6 +231,14 @@ type TurnRequest struct {
 	//
 	// Deprecated: set Toolset.
 	SkillToolGrants func() []string
+}
+
+// now reads the conversation's clock.
+func (req *TurnRequest) now() time.Time {
+	if req.Now == nil {
+		return time.Now()
+	}
+	return req.Now()
 }
 
 // StateStoreConfig wraps the state store configuration for turn executors
