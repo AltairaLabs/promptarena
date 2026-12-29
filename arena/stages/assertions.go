@@ -41,6 +41,9 @@ const (
 	assertKeySkipped = "skipped"
 
 	assertKeyPassThreshold = "pass_threshold"
+
+	// assertionsMetaKey is the message metadata a turn's results are kept under.
+	assertionsMetaKey = "assertions"
 )
 
 // ArenaAssertionStage validates assertions after LLM responses.
@@ -429,10 +432,35 @@ func (s *ArenaAssertionStage) buildWhenParams(
 
 // attachResultsToMessage attaches validation results to the message metadata.
 func (s *ArenaAssertionStage) attachResultsToMessage(msg *types.Message, results map[string]interface{}) {
-	if msg.Meta == nil {
-		msg.Meta = make(map[string]interface{})
+	// The message may be one the conversation already holds.
+	meta := shallowCopyMap(msg.Meta)
+	if meta == nil {
+		meta = make(map[string]interface{})
 	}
-	msg.Meta["assertions"] = results
+	earlier, _ := meta[assertionsMetaKey].(map[string]interface{})
+	meta[assertionsMetaKey] = joinResults(earlier, results)
+	msg.Meta = meta
+}
+
+// joinResults adds a turn's results to those an earlier turn left on the same
+// message. That happens when a turn adds no message of its own: a composition
+// that was waiting still waits for the same things.
+func joinResults(earlier, results map[string]interface{}) map[string]interface{} {
+	before, ok := earlier[assertKeyResults].([]interface{})
+	if !ok {
+		return results
+	}
+	now, _ := results[assertKeyResults].([]interface{})
+	passedBefore, _ := earlier[assertKeyPassed].(bool)
+	passed, _ := results[assertKeyPassed].(bool)
+	failedBefore, _ := earlier[assertKeyFailed].(int)
+	failed, _ := results[assertKeyFailed].(int)
+	return map[string]interface{}{
+		assertKeyResults: append(append([]interface{}{}, before...), now...),
+		assertKeyPassed:  passedBefore && passed,
+		assertKeyTotal:   len(before) + len(now),
+		assertKeyFailed:  failedBefore + failed,
+	}
 }
 
 // deepCloneMessages creates a deep copy of messages.

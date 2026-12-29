@@ -583,3 +583,22 @@ func TestReportConfig_Message(t *testing.T) {
 	got := reportConfig(&assertions.AssertionConfig{Type: "contains", Message: "mentions the window"})
 	assert.Equal(t, "mentions the window", got["message"])
 }
+
+func TestArenaAssertionStage_AttachResults_KeepsEarlierResults(t *testing.T) {
+	s := NewArenaAssertionStage(nil)
+	first := map[string]interface{}{"type": "a", "passed": true}
+	second := map[string]interface{}{"type": "b", "passed": false}
+	original := map[string]interface{}{"assertions": map[string]interface{}{
+		"results": []interface{}{first}, "passed": true, "total": 1, "failed": 0,
+	}}
+	msg := &types.Message{Role: "assistant", Meta: original}
+
+	s.attachResultsToMessage(msg, map[string]interface{}{
+		"results": []interface{}{second}, "passed": false, "total": 1, "failed": 1,
+	})
+
+	assert.Equal(t, map[string]interface{}{
+		"results": []interface{}{first, second}, "passed": false, "total": 2, "failed": 1,
+	}, msg.Meta["assertions"])
+	assert.Equal(t, 1, original["assertions"].(map[string]interface{})["total"], "the stored message is not changed")
+}
