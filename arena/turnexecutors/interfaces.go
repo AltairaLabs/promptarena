@@ -104,6 +104,10 @@ type TurnRequest struct {
 	// it: the runtime disables their execution timeout.
 	RunDeadline time.Time
 
+	// Now reads the conversation's clock, which the timeouts of a
+	// composition's steps run out by. Nil means time.Now.
+	Now func() time.Time
+
 	// WorkflowStateResolver keeps the turn aligned with the workflow's current
 	// state between provider rounds. Nil for non-workflow turns.
 	WorkflowStateResolver stage.WorkflowStateResolver

@@ -134,6 +134,10 @@ type ConversationRequest struct {
 	// ExecuteConversation sets it.
 	contextBuilder *turnexecutors.ConversationContextBuilder
 
+	// clock is the conversation's clock, which external turns move. Set when
+	// the conversation starts.
+	clock *runClock
+
 	// VoiceSTT is the STT provider for the VAD voice path (Task 7). Nil in ASM mode.
 	// Set from --voice-stt by the chat command; consumed by runInteractiveVADVoice.
 	VoiceSTT *config.Provider

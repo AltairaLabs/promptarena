@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	asrt "github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -92,6 +93,7 @@ func (ce *DefaultConversationExecutor) ExecuteConversation(ctx context.Context, 
 	if req.contextBuilder == nil {
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
+	req.clock = newRunClock(req.Config, req.Scenario)
 	if err := ce.objectiveRoleError(req.Scenario); err != nil {
 		return &ConversationResult{Error: err.Error(), Failed: true}
 	}
@@ -417,7 +419,13 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 	promptVars := buildTurnPromptVars(req)
 	activeComposition := resolveActiveComposition(req)
 
+	var now func() time.Time
+	if req.clock != nil {
+		now = req.clock.Now
+	}
+
 	return turnexecutors.TurnRequest{
+		Now:                   now,
 		Provider:              turnProvider(&req),
 		RunProvider:           req.Provider,
 		PromptCallProviders:   req.PromptCallProviders,
@@ -528,6 +536,9 @@ func buildTurnPromptVars(req ConversationRequest) map[string]string {
 	}
 	if req.workflowPromptVars != nil {
 		promptVars = req.workflowPromptVars(promptVars)
+	}
+	if req.clock != nil {
+		return withClockAt(req.clock.Now(), promptVars)
 	}
 	return withClockVariables(req.Config, req.Scenario, promptVars)
 }
@@ -847,6 +858,7 @@ func (ce *DefaultConversationExecutor) executeStreamingConversation(ctx context.
 	if req.contextBuilder == nil {
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
+	req.clock = newRunClock(req.Config, req.Scenario)
 
 	// This path runs one exchange per self-play turn and has no objective
 	// check, so an objective here would be silently skipped.
