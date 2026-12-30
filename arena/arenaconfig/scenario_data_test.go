@@ -212,3 +212,40 @@ func TestForDataRow_SubstitutesWithoutTouchingOriginal(t *testing.T) {
 	assert.Equal(t, "Says {answer}", original.ConversationAssertions[0].Params["criteria"])
 	assert.Equal(t, "User asked about {country}", original.SeedMemories[0].Content)
 }
+
+// clientScenario uses {city} at every place in a client block that holds a
+// value.
+func clientScenario() *Scenario {
+	return &Scenario{
+		ID: "s",
+		Client: &ClientConfig{
+			State: map[string]any{"location": map[string]any{"city": "{city}"}, "visits": 1},
+			Tools: map[string]ClientToolConfig{
+				"locate": {Returns: map[string]any{"near": []any{"{city}", "state.location"}}, Sets: map[string]any{"seen": "{city}"}},
+				"ask":    {AnsweredBy: ClientAnsweredByPersona},
+			},
+		},
+		Turns: []TurnDefinition{{Role: "user", ClientState: ClientState{"page": "/{city}"}}},
+	}
+}
+
+func TestForDataRow_FillsInTheClient(t *testing.T) {
+	s := clientScenario()
+	got := s.ForDataRow(DataRow{ID: "1", Values: map[string]string{"city": "Leeds"}})
+
+	assert.Equal(t, map[string]any{"location": map[string]any{"city": "Leeds"}, "visits": 1}, got.Client.State)
+	assert.Equal(t, map[string]any{"near": []any{"Leeds", "state.location"}}, got.Client.Tools["locate"].Returns)
+	assert.Equal(t, map[string]any{"seen": "Leeds"}, got.Client.Tools["locate"].Sets)
+	assert.Equal(t, ClientToolConfig{AnsweredBy: ClientAnsweredByPersona}, got.Client.Tools["ask"])
+	assert.Equal(t, ClientState{"page": "/Leeds"}, got.Turns[0].ClientState)
+	assert.Equal(t, clientScenario(), s, "the original is not changed")
+
+	assert.Nil(t, (&Scenario{Turns: []TurnDefinition{{}}}).ForDataRow(DataRow{}).Turns[0].ClientState,
+		"a turn without client_state still has none")
+}
+
+// A misspelled column in a client block is reported when the config loads.
+func TestCheckDataPlaceholders_CoversTheClient(t *testing.T) {
+	err := checkDataPlaceholders(clientScenario(), []DataRow{{ID: "1", Values: map[string]string{"town": "Leeds"}}})
+	require.ErrorContains(t, err, "row 1 has no column for {city}")
+}

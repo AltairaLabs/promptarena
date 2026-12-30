@@ -229,6 +229,23 @@ describe("adaptRun", () => {
   });
 });
 
+describe("run totals", () => {
+  const cost = (input_tokens: number, output_tokens: number, total_cost_usd: number) =>
+    ({ input_tokens, output_tokens, total_cost_usd, input_cost_usd: 0, output_cost_usd: 0 });
+  const Messages = [msg({ cost_info: cost(10, 5, 0.01), latency_ms: 40 })];
+
+  // What a persona's answers to client tools cost is on no message.
+  it("shows what the run cost, not only what its messages did", () => {
+    const { metrics } = adaptRun(run({ Messages, Cost: cost(30, 9, 0.03) }));
+    expect(metrics).toMatchObject({ costUsd: 0.03, inputTokens: 30, outputTokens: 9, messageCount: 1, avgLatencyMs: 40 });
+  });
+
+  it("adds up the messages of a run that has no total", () => {
+    expect(adaptRun(run({ Messages })).metrics).toMatchObject({ costUsd: 0.01, inputTokens: 10 });
+    expect(adaptRun(run({ Messages, Cost: cost(0, 0, 0) })).metrics).toMatchObject({ costUsd: 0.01, inputTokens: 10 });
+  });
+});
+
 describe("adaptWorkflow", () => {
   const graph: WorkflowGraph = {
     nodes: [

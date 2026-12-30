@@ -84,6 +84,30 @@ func datesAsText(node *yaml.Node) {
 	}
 }
 
+// MapStrings returns a copy of the block with fn applied to every string in
+// its state, returns and sets. It is nil for a nil block.
+func (c *ClientConfig) MapStrings(fn func(string) string) *ClientConfig {
+	if c == nil {
+		return nil
+	}
+	out := *c
+	out.State = mapTemplateMap(c.State, fn)
+	if c.Tools != nil {
+		out.Tools = make(map[string]ClientToolConfig, len(c.Tools))
+	}
+	for name, tool := range c.Tools {
+		tool.Returns = mapTemplateValue(tool.Returns, fn)
+		tool.Sets = mapTemplateMap(tool.Sets, fn)
+		out.Tools[name] = tool
+	}
+	return &out
+}
+
+// MapStrings returns a copy with fn applied to every string in the values.
+func (s ClientState) MapStrings(fn func(string) string) ClientState {
+	return mapTemplateMap(s, fn)
+}
+
 // ValidateClients checks every scenario's client block and its turns'
 // client_state. Loading a config does it; the engine does it again for one
 // built or changed in Go.

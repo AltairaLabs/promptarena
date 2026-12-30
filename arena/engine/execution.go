@@ -577,8 +577,10 @@ func (e *Engine) executeScenarioRun(
 	defer mcpCleanup()
 	runCtx = mcpRunCtx
 
+	execScenario := e.perturbedScenario(scenario, combo.PerturbationIndex)
+
 	// The run's own client, which serves its client-mode tools.
-	runCtx, closeClient, clientErr := e.openClient(runCtx, runTools, scenario)
+	runCtx, closeClient, clientErr := e.openClient(runCtx, runTools, execScenario)
 	defer closeClient()
 	if clientErr != nil {
 		return e.saveRunErrorWithStop(ctx, arenaStore, combo, runID, startTime,
@@ -616,7 +618,6 @@ func (e *Engine) executeScenarioRun(
 		return saveError(fmt.Sprintf("provider not found: %s", combo.ProviderID))
 	}
 
-	execScenario := e.perturbedScenario(scenario, combo.PerturbationIndex)
 	runOrch := e.resolveRunOrchestrator(workflowOrch)
 
 	// Build a per-run AudioRouter when monitoring is enabled and the
@@ -725,6 +726,7 @@ func (e *Engine) perturbedScenario(scenario *arenaconfig.Scenario, perturbationI
 	}
 	perturbed := *scenario
 	perturbed.Turns = ApplyPerturbation(scenario.Turns, variants[perturbationIndex])
+	perturbed.Client = scenario.Client.MapStrings(variants[perturbationIndex].fill)
 	return &perturbed
 }
 

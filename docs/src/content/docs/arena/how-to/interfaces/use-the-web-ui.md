@@ -94,7 +94,9 @@ and shows:
 
 Select a trial to open the detailed results viewer for that run: the transcript
 with any tool calls and their results inline, per-turn token, cost and latency
-figures, and a scrubber that replays the conversation turn by turn.
+figures, and a scrubber that replays the conversation turn by turn. A run whose scenario
+has a [simulated client](/arena/how-to/scenarios/simulate-a-client/) also has a **Client** tab,
+with what the agent did on the client and what the client held at the end.
 
 ![A run detail view for one scenario and provider, showing message, tool-call, token, cost and latency totals along the top, a transcript containing a get_order_status tool call with its JSON result and the assistant reply, and a replay timeline along the bottom.](/screenshots/web-run-detail.png)
 

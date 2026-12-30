@@ -118,6 +118,10 @@ var ancillaryMetaCostKeys = []string{
 func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.CostInfo {
 	var totalCost types.CostInfo
 
+	if state.RunMetadata != nil && state.RunMetadata.SavedCost != nil {
+		addCostInfo(&totalCost, state.RunMetadata.SavedCost)
+		return totalCost
+	}
 	for i := range state.Messages {
 		msg := &state.Messages[i]
 		if msg.CostInfo != nil {

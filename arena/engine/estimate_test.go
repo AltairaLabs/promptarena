@@ -73,3 +73,32 @@ func TestEstimatePlan_ReplyLengthFallsBack(t *testing.T) {
 	assert.Empty(t, eng.EstimatePlan(&RunPlan{Combinations: []RunCombination{{EvalID: "e"}}}).Providers,
 		"a recorded eval calls no agent")
 }
+
+// The persona is expected to answer each tool it answers once per exchange.
+func TestEstimatePlan_CountsThePersonasToolAnswers(t *testing.T) {
+	eng := guardKit(t, workingAgent, 1)
+	eng.config.SelfPlay = &arenaconfig.SelfPlayConfig{
+		Roles: []arenaconfig.SelfPlayRoleGroup{{ID: "buyer", Provider: "persona-llm"}}}
+	sc := eng.scenarios["s0"]
+	sc.Turns = []arenaconfig.TurnDefinition{{Role: "buyer", Persona: "x", Turns: 2}, {Role: "user", Content: "bye"}}
+	without := estimate(t, eng)
+
+	sc.Client = &arenaconfig.ClientConfig{Tools: map[string]arenaconfig.ClientToolConfig{
+		"ask": {AnsweredBy: arenaconfig.ClientAnsweredByPersona},
+		"pay": {AnsweredBy: arenaconfig.ClientAnsweredByPersona},
+		"loc": {Returns: "here"},
+	}}
+	with := estimate(t, eng)
+
+	require.Len(t, with.Providers, 2)
+	before, after := without.Providers[1], with.Providers[1]
+	require.Equal(t, "persona-llm", after.ProviderID)
+	assert.Equal(t, 2, before.Calls)
+	assert.Equal(t, 2+2*2, after.Calls, "two tools, answered in each of two exchanges")
+	assert.Equal(t, before.OutputTokens+4*2048, after.OutputTokens)
+	// An answer reads the conversation up to the persona's message, 300 tokens.
+	// The second exchange comes after 300+100 tokens of the first.
+	assert.Equal(t, before.InputTokens+2*300+2*(400+300), after.InputTokens)
+	assert.Equal(t, without.Providers[0], with.Providers[0], "the agent's share is the same")
+	assert.Equal(t, without.Exchanges, with.Exchanges)
+}

@@ -95,7 +95,11 @@ func sortedKeys(m map[string][]string) []string {
 	return keys
 }
 
-// ApplyPerturbation substitutes perturbation variables in turn content.
+// fill replaces the variant's placeholders in text.
+func (v PerturbationVariant) fill(text string) string { return substituteVars(text, v.Substitutions) }
+
+// ApplyPerturbation substitutes perturbation variables in turn content, external
+// turns and client_state.
 // Placeholders use {key} syntax (e.g., "Book a flight from {city}" with city=NYC
 // becomes "Book a flight from NYC").
 func ApplyPerturbation(turns []arenaconfig.TurnDefinition, variant PerturbationVariant) []arenaconfig.TurnDefinition {
@@ -107,7 +111,8 @@ func ApplyPerturbation(turns []arenaconfig.TurnDefinition, variant PerturbationV
 	for i := range turns {
 		result[i] = turns[i]
 		result[i].Content = substituteVars(turns[i].Content, variant.Substitutions)
-		result[i].MapExternalStrings(func(text string) string { return substituteVars(text, variant.Substitutions) })
+		result[i].MapExternalStrings(variant.fill)
+		result[i].ClientState = turns[i].ClientState.MapStrings(variant.fill)
 		if len(turns[i].Parts) > 0 {
 			result[i].Parts = make([]arenaconfig.TurnContentPart, len(turns[i].Parts))
 			for j := range turns[i].Parts {

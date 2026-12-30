@@ -3,8 +3,8 @@
 // nanosecond latencies, and checks that live in meta.assertions / conversation_
 // assertions rather than a single field. Covers the historical path; the live
 // SSE camelCase bridge and derived trace events land in later WUs.
-import { assignTimelineOrdinal } from "@altairalabs/atlas";
-import type { AtlasEvent, AtlasMessage, AtlasReasoning, AtlasCheck, AtlasContentPart, AtlasToolCall, AtlasCheckViolation, ConstellationNode, ConstellationEdge, RawEvent } from "@altairalabs/atlas";
+import { assignTimelineOrdinal, summarizeMessages } from "@altairalabs/atlas";
+import type { AtlasEvent, AtlasMessage, AtlasReasoning, AtlasCheck, AtlasContentPart, AtlasToolCall, AtlasCheckViolation, ConstellationNode, ConstellationEdge, RawEvent, SessionMetrics } from "@altairalabs/atlas";
 import type { ActiveRun, Message, RunResult, ContentPart, EvalResult, ValidationResult, WorkflowGraph, StageEventEntry, PresentedOutput } from "@/types";
 import { promptTokens } from "./utils";
 
@@ -329,6 +329,8 @@ export interface AdaptedRun {
   messages: AtlasMessage[];
   checks?: AtlasCheck[];
   recording?: { src: string };
+  // The header's figures. Left out, they are added up from the messages.
+  metrics?: SessionMetrics;
 }
 
 // Arena's WorkflowGraph maps almost 1:1 onto ConstellationGraph: node.kind is
@@ -407,6 +409,22 @@ export function adaptAnyRun(run: RunResult | ActiveRun): AdaptedRun {
   return isRunResult(run) ? adaptRun(run) : adaptLiveRun(run);
 }
 
+// runMetrics is a run's figures, with its own totals where it has them: some of
+// a run's cost is on no message, such as a persona's answers to client tools.
+function runMetrics(run: RunResult, messages: AtlasMessage[]): SessionMetrics {
+  const summed = summarizeMessages(messages);
+  const cost = run.Cost;
+  if (!cost?.total_cost_usd && !cost?.input_tokens && !cost?.output_tokens) return summed;
+  return {
+    ...summed,
+    inputTokens: promptTokens(cost),
+    cacheReadTokens: cost.cached_tokens || undefined,
+    cacheWriteTokens: cost.quantities?.cache_write_token || undefined,
+    outputTokens: cost.output_tokens,
+    costUsd: cost.total_cost_usd,
+  };
+}
+
 export function adaptRun(run: RunResult): AdaptedRun {
   const baseMs = Date.parse(run.StartTime) || Date.now();
   const messages = enforceMonotonicTimestamps(
@@ -418,6 +436,7 @@ export function adaptRun(run: RunResult): AdaptedRun {
     messages,
     checks: checks.length ? checks : undefined,
     recording: run.RecordingPath ? { src: `/api/media/${encodeURI(run.RecordingPath)}` } : undefined,
+    metrics: runMetrics(run, messages),
   };
 }
 

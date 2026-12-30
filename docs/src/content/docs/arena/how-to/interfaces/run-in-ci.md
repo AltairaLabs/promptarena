@@ -96,7 +96,8 @@ promptarena run --estimate
 
 The estimate counts every reply at its `max_tokens` and every self-play turn at its
 `max_turns`, priced as each provider prices its calls. A simulated user's own calls count
-at the persona's `max_tokens`, or 2048, and add at most 300 tokens to the conversation. Judges, embeddings, speech,
+at the persona's `max_tokens`, or 2048, and add at most 300 tokens to the conversation. Each client tool the simulated user answers
+counts as one more call per exchange. Judges, embeddings, speech,
 tool definitions and the extra calls of a tool loop aren't counted.
 
 Then stop the run if it costs too much or the providers are failing:
