@@ -1,7 +1,10 @@
 package engine
 
 import (
+	"maps"
+	"slices"
 	"sort"
+	"strings"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/a2a/agenttools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/capability"
@@ -29,27 +32,46 @@ import (
 // after NewEngineFromConfig has initialized the workflow and memory and the
 // run-scoped MCP sources have registered their tools.
 func (e *Engine) toolCatalog() *toolset.Catalog {
-	e.catalogOnce.Do(func() { e.catalog = e.buildToolCatalog() })
+	e.catalogMu.Lock()
+	defer e.catalogMu.Unlock()
+	if e.catalog == nil {
+		e.catalog = e.buildToolCatalogLocked()
+	}
 	return e.catalog
 }
 
-// buildToolCatalog builds the catalog from the registry's tools and the
-// runtime capabilities the config enables.
-func (e *Engine) buildToolCatalog() *toolset.Catalog {
-	var pack, hostMCP, bridges []*tools.ToolDescriptor
-	if e.toolRegistry != nil {
-		for _, d := range sortedRegistryTools(e.toolRegistry) {
-			switch d.Mode {
-			case mcpToolMode:
-				hostMCP = append(hostMCP, d)
-			case agenttools.ToolMode:
-				bridges = append(bridges, d)
-			default:
-				pack = append(pack, d)
+// registryToolsLocked returns the registry's tools by where they came from. An
+// MCP server that changed its list has its new tools in hostMCP. The caller
+// holds e.catalogMu.
+func (e *Engine) registryToolsLocked() (pack, hostMCP, bridges []*tools.ToolDescriptor) {
+	if e.toolRegistry == nil {
+		return nil, nil, nil
+	}
+	for _, d := range sortedRegistryTools(e.toolRegistry) {
+		switch d.Mode {
+		case mcpToolMode:
+			if server, _, ok := strings.Cut(strings.TrimPrefix(d.Name, mcpToolPrefix), tools.NamespaceSep); ok {
+				if _, changed := e.mcpChanged[server]; changed {
+					continue
+				}
 			}
+			hostMCP = append(hostMCP, d)
+		case agenttools.ToolMode:
+			bridges = append(bridges, d)
+		default:
+			pack = append(pack, d)
 		}
 	}
+	for _, server := range slices.Sorted(maps.Keys(e.mcpChanged)) {
+		hostMCP = append(hostMCP, e.mcpChanged[server]...)
+	}
+	return pack, hostMCP, bridges
+}
 
+// buildToolCatalogLocked builds the catalog from the registry's tools and the
+// runtime capabilities the config enables. The caller holds e.catalogMu.
+func (e *Engine) buildToolCatalogLocked() *toolset.Catalog {
+	pack, hostMCP, bridges := e.registryToolsLocked()
 	var executors []tools.Executor
 	if e.toolRegistry != nil {
 		executors = e.toolRegistry.Executors()

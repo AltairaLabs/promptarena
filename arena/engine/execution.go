@@ -591,6 +591,7 @@ func (e *Engine) executeScenarioRun(
 		e.workflowTransExec.SetOnStateChange(runID, runTools.stateChanged)
 	}
 	sessionMCP := sessionMCPToolsFromContext(runCtx)
+	defer e.watchMCPTools(runTools, runEmitter)()
 	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCP)
 	e.reportUnknownSkillGrants(runCtx, runEmitter, sessionMCP)
 	runCtx = e.withRunEvalTools(runCtx)
@@ -798,7 +799,7 @@ func (e *Engine) buildConversationRequest(
 	if runTools != nil {
 		req.Toolset = runTools.toolset()
 		req.Client = runTools.client
-		req.ToolCatalog = e.toolCatalog()
+		req.ToolCatalog = req.Toolset.Catalog()
 		req.ToolScope = runTools.memoryScope
 		if runTools.activeSet != nil {
 			req.SkillInstructions = runTools.skillInstructions

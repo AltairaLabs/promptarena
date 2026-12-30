@@ -205,7 +205,7 @@ func TestBuildMCPRegistry_WithServer(t *testing.T) {
 		},
 	}
 
-	registry, err := buildMCPRegistry(cfg)
+	registry, err := buildMCPRegistry(cfg, nil)
 	require.NoError(t, err)
 
 	got, ok := registry.GetServerConfig("demo-server")
@@ -226,7 +226,7 @@ func TestBuildMCPRegistry_PropagatesSSEFields(t *testing.T) {
 		},
 	}
 
-	registry, err := buildMCPRegistry(cfg)
+	registry, err := buildMCPRegistry(cfg, nil)
 	require.NoError(t, err)
 	require.NotNil(t, registry)
 
@@ -247,7 +247,7 @@ func TestBuildMCPRegistry_SkipsSourceBackedEntries(t *testing.T) {
 			{Name: "source-y", Source: "docker", Scope: "session"},
 		},
 	}
-	registry, err := buildMCPRegistry(cfg)
+	registry, err := buildMCPRegistry(cfg, nil)
 	require.NoError(t, err)
 	require.NotNil(t, registry)
 

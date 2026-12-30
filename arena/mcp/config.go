@@ -38,7 +38,15 @@ import (
 // boundary, which the arena engine does itself. Returns an empty registry if
 // no static servers are configured.
 func NewRegistryFromConfig(cfg *arenaconfig.Config) (*mcp.RegistryImpl, error) {
-	registry := mcp.NewRegistry()
+	return NewRegistryFromConfigWithOptions(cfg, mcp.RegistryOptions{})
+}
+
+// NewRegistryFromConfigWithOptions is NewRegistryFromConfig with the
+// registry's options, such as the callback for a server's tool list changes.
+func NewRegistryFromConfigWithOptions(
+	cfg *arenaconfig.Config, opts mcp.RegistryOptions,
+) (*mcp.RegistryImpl, error) {
+	registry := mcp.NewRegistryWithOptions(opts)
 
 	for i := range cfg.MCPServers {
 		serverCfg := &cfg.MCPServers[i]

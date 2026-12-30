@@ -36,7 +36,7 @@ func TestBuildMCPRegistry_HTTPServerSendsHeadersEndToEnd(t *testing.T) {
 		}},
 	}
 
-	registry, err := buildMCPRegistry(cfg)
+	registry, err := buildMCPRegistry(cfg, nil)
 	require.NoError(t, err)
 	t.Cleanup(func() { _ = registry.Close() })
 

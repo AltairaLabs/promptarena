@@ -125,10 +125,17 @@ type Engine struct {
 	mcpSourceScope  *mcpSourceScope
 	mcpConfig       []config.MCPServerConfig   // Source-backed MCP entries, re-read at each scope boundary
 	mcpSkillSources []prompt.SkillSourceConfig // Skill sources to mount into source-backed MCP servers
-	// catalog is the tool catalog every run's toolset computes from, built
-	// once by toolCatalog.
-	catalogOnce sync.Once
-	catalog     *toolset.Catalog
+	// catalog is the tool catalog a run's toolset computes from, built by
+	// toolCatalog on first use. A catalog never changes; one of the MCP servers
+	// changing its tools puts a new one here for later runs (mcpToolsChanged).
+	// catalogMu guards it and the two fields below.
+	catalogMu sync.Mutex
+	catalog   *toolset.Catalog
+	// mcpChanged holds, by server, the tools of each MCP server that changed
+	// its list, in place of those the tool registry has for it.
+	mcpChanged map[string][]*tools.ToolDescriptor
+	// mcpWatchers are the runs in progress, told of such changes.
+	mcpWatchers map[*runTools]*events.Emitter
 }
 
 // AudioMonitorHook is invoked when the engine constructs a per-run AudioRouter.
@@ -319,8 +326,9 @@ func NewEngineFromConfig(cfg *arenaconfig.Config, providerFilter ...string) (*En
 	}
 
 	// Build registries and executors from the config
+	mcpChanges := &mcpToolsListener{}
 	providerRegistry, promptRegistry, mcpRegistry, convExecutor,
-		adapterRegistry, a2aCleanup, toolRegistry, skillFactory, err := BuildEngineComponents(cfg, providerFilter)
+		adapterRegistry, a2aCleanup, toolRegistry, skillFactory, err := buildEngineComponents(cfg, providerFilter, mcpChanges)
 	if err != nil {
 		return nil, err
 	}
@@ -335,6 +343,7 @@ func NewEngineFromConfig(cfg *arenaconfig.Config, providerFilter ...string) (*En
 	}
 	eng.a2aCleanup = a2aCleanup
 	eng.skillsFactory = skillFactory
+	mcpChanges.attach(eng.mcpToolsChanged)
 
 	// Initialize workflow state machine and register transition tool if configured
 	if err := eng.initWorkflow(); err != nil {

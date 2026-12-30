@@ -86,11 +86,29 @@ func BuildEngineComponents(cfg *arenaconfig.Config, providerFilter []string) (
 	skillFactory *SkillsFactory,
 	err error,
 ) {
+	return buildEngineComponents(cfg, providerFilter, &mcpToolsListener{})
+}
+
+// buildEngineComponents is BuildEngineComponents with the listener that hears
+// of the MCP servers' tool list changes.
+//
+//nolint:gocritic // the returns are BuildEngineComponents'
+func buildEngineComponents(cfg *arenaconfig.Config, providerFilter []string, mcpChanges *mcpToolsListener) (
+	providerRegistry *providers.Registry,
+	promptRegistry *prompt.Registry,
+	mcpRegistry *mcp.RegistryImpl,
+	convExecutor ConversationExecutor,
+	adapterReg *adapters.Registry,
+	a2aCleanup func(),
+	toolReg *tools.Registry,
+	skillFactory *SkillsFactory,
+	err error,
+) {
 	// Initialize core registries
 	providerRegistry = providers.NewRegistry()
 
 	// Create MCP registry from config
-	mcpRegistry, err = buildMCPRegistry(cfg)
+	mcpRegistry, err = buildMCPRegistry(cfg, mcpChanges.changed)
 	if err != nil {
 		return nil, nil, nil, nil, nil, nil, nil, nil, fmt.Errorf("failed to create MCP registry: %w", err)
 	}
@@ -471,15 +489,9 @@ func discoverAndRegisterMCPTools(mcpRegistry *mcp.RegistryImpl, toolRegistry *to
 	for serverName, mcpTools := range serverTools {
 		// Look up the server config to check for a tool filter
 		serverCfg, _ := mcpRegistry.GetServerConfig(serverName)
-		for _, mcpTool := range mcpTools {
-			// Apply tool filter if configured
-			if serverCfg.ToolFilter != nil && !serverCfg.ToolFilter.Includes(mcpTool.Name) {
-				continue
-			}
-
-			qualifiedName := fmt.Sprintf("mcp__%s__%s", serverName, mcpTool.Name)
-			if err := toolRegistry.Register(mcpToolDescriptor(qualifiedName, &mcpTool)); err != nil {
-				return fmt.Errorf("failed to register MCP tool %s from server %s: %w", qualifiedName, serverName, err)
+		for _, d := range mcpServerDescriptors(&serverCfg, mcpTools) {
+			if err := toolRegistry.Register(d); err != nil {
+				return fmt.Errorf("failed to register MCP tool %s from server %s: %w", d.Name, serverName, err)
 			}
 			totalTools++
 		}
@@ -652,11 +664,11 @@ func resolveMockFilePaths(tool *tools.ToolDescriptor, configDir string) {
 // MCP servers. Source-backed entries are opened dynamically by mcpSourceScope at
 // run/scenario/session boundaries, not registered here.
 // Returns nil if no MCP servers are configured.
-func buildMCPRegistry(cfg *arenaconfig.Config) (*mcp.RegistryImpl, error) {
+func buildMCPRegistry(cfg *arenaconfig.Config, onToolsChanged func(string, []mcp.Tool)) (*mcp.RegistryImpl, error) {
 	if len(cfg.MCPServers) == 0 {
 		return nil, nil
 	}
-	return arenamcp.NewRegistryFromConfig(cfg)
+	return arenamcp.NewRegistryFromConfigWithOptions(cfg, mcp.RegistryOptions{OnToolsChanged: onToolsChanged})
 }
 
 // newConversationExecutor creates the conversation executor with self-play support if enabled.
