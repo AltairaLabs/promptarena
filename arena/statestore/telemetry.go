@@ -51,6 +51,10 @@ const rewoundCostMetaKey = "rewound_cost"
 // engine's key.
 const searchCostMetaKey = "search_cost"
 
+// cueCostMetaKey is the conversation metadata key holding what rendering a
+// voice run's spoken cues cost. Mirrors the engine's key.
+const cueCostMetaKey = "cue_cost"
+
 // Conversation metadata keys for the run's simulated client: what the
 // persona's answers to its tools cost, and what happened on it.
 const (
@@ -135,6 +139,10 @@ func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.
 	// rather than messages of their own.
 	if client, ok := state.Metadata[clientCostMetaKey].(map[string]any); ok {
 		foldMetaCost(&totalCost, client)
+	}
+	// And the clips a voice run's guardrail messages were spoken from.
+	if cue, ok := state.Metadata[cueCostMetaKey].(map[string]any); ok {
+		foldMetaCost(&totalCost, cue)
 	}
 
 	return totalCost

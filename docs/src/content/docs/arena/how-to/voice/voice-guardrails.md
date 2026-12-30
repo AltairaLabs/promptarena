@@ -72,6 +72,8 @@ The duplex voice path runs the pack's guardrails too. The duplex provider stage 
 
 An enforced turn is marked `finish_reason: safety` and its tool calls are dropped. Enforcement cannot unsay what was played: the caller has already heard whatever the provider streamed before a check fired. A turn-completion firing rewrites the turn as recorded (state, session recording, reports, later assertions), not the audio already played.
 
+On a provider that speaks its replies, the guardrail's message is then spoken, or a short tone plays. [Spoken guardrail messages](/arena/reference/duplex-config/#spoken-guardrail-messages) lists what each provider plays and what it costs.
+
 ## CI gate
 
 ```yaml

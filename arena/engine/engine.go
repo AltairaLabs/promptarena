@@ -1145,7 +1145,7 @@ func buildMediaStorage(cfg *arenaconfig.Config) (storage.MediaStorageService, er
 		BaseDir:             mediaDir,
 		Organization:        storage.OrganizationByRun,
 		EnableDeduplication: true,
-		DefaultPolicy:       "retain",
+		DefaultPolicy:       mediaPolicyRetain,
 	})
 	if err != nil {
 		return nil, fmt.Errorf("failed to create media file store: %w", err)

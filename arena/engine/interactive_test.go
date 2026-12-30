@@ -6,7 +6,10 @@ import (
 	"path/filepath"
 	"testing"
 
+	arenastore "github.com/AltairaLabs/promptarena/v2/arena/statestore"
+
 	"github.com/AltairaLabs/PromptKit/runtime/v2/statestore"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
 const interactiveFixture = "testdata/interactive/config.arena.yaml"
@@ -198,9 +201,30 @@ func TestInteractiveSession_Cost(t *testing.T) {
 	}
 	for range ch { //nolint:revive // draining
 	}
-	_, err = sess.Cost(ctx)
+	before, err := sess.Cost(ctx)
 	if err != nil {
 		t.Fatalf("Cost after turn: %v", err)
+	}
+
+	// What voicing the session's cues cost is in the metadata, in no message.
+	store := sess.engine.GetStateStore().(*arenastore.ArenaStateStore)
+	state, err := store.Load(ctx, sess.ConversationID())
+	if err != nil {
+		t.Fatalf("Load: %v", err)
+	}
+	if state.Metadata == nil {
+		state.Metadata = map[string]any{}
+	}
+	state.Metadata[cueCostMetaKey] = addCostToMeta(nil, &types.CostInfo{TotalCost: 0.5}, cueCapability)
+	if err := store.Save(ctx, state); err != nil {
+		t.Fatalf("Save: %v", err)
+	}
+	after, err := sess.Cost(ctx)
+	if err != nil {
+		t.Fatalf("Cost with a cue: %v", err)
+	}
+	if got := after.TotalCost - before.TotalCost; !closeTo(got, 0.5) {
+		t.Fatalf("a cue costing 0.5 added %v to the session's cost", got)
 	}
 }
 

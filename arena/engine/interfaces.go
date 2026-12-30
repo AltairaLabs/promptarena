@@ -129,6 +129,10 @@ type ConversationRequest struct {
 	// sets it, fresh for each attempt.
 	duplexTurnAssertions *duplexTurnAssertionRecorder
 
+	// cueCosts adds up what rendering the conversation's spoken cues cost. The
+	// duplex pipeline sets it when it is nil.
+	cueCosts *cueCostRecorder
+
 	// contextBuilder is the conversation's context-builder stage, shared by
 	// all its turns so relevance embeddings are cached across them.
 	// ExecuteConversation sets it.

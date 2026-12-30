@@ -253,17 +253,20 @@ func (s *InteractiveSession) SendUserMessage(
 
 // Messages loads the full transcript from the state store.
 func (s *InteractiveSession) Messages(ctx context.Context) ([]types.Message, error) {
-	state, err := s.engine.GetStateStore().Load(ctx, s.conversationID)
-	if err != nil {
-		if errors.Is(err, statestore.ErrNotFound) {
-			return nil, nil
-		}
+	state, err := s.loadState(ctx)
+	if err != nil || state == nil {
 		return nil, err
 	}
-	if state == nil {
+	return state.Messages, nil
+}
+
+// loadState returns the conversation's stored state, nil when there is none.
+func (s *InteractiveSession) loadState(ctx context.Context) (*statestore.ConversationState, error) {
+	state, err := s.engine.GetStateStore().Load(ctx, s.conversationID)
+	if errors.Is(err, statestore.ErrNotFound) {
 		return nil, nil
 	}
-	return state.Messages, nil
+	return state, err
 }
 
 // RunEvals runs the config's evals against the current transcript and returns
@@ -362,13 +365,16 @@ func providerSupportsRealtimeAudio(p providers.Provider) bool {
 	return false
 }
 
-// Cost sums per-message cost across the transcript.
+// Cost sums per-message cost across the transcript, and what voicing its
+// spoken cues cost.
 func (s *InteractiveSession) Cost(ctx context.Context) (types.CostInfo, error) {
-	msgs, err := s.Messages(ctx)
-	if err != nil {
+	state, err := s.loadState(ctx)
+	if err != nil || state == nil {
 		return types.CostInfo{}, err
 	}
+	msgs := state.Messages
 	var total types.CostInfo
+	addCostFromMetaKey(&total, state.Metadata, cueCostMetaKey)
 	for i := range msgs {
 		if msgs[i].CostInfo == nil {
 			continue
