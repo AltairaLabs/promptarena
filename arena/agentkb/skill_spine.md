@@ -54,6 +54,8 @@ catalogs in `reference/` instead of calling `promptarena explain`/`schema` repea
    - **Web** — `promptarena serve` works as a background task from the session.
    - **Offline** — `promptarena run --ci --formats json,markdown`.
 7. **Try real providers last.** Swap mock→real only once the kit is green against mocks.
+   When scenarios fail, see the "Improve an agent from its failures" idiom **before** you
+   read the results or edit the prompt.
 8. **Let the user play** with `promptarena chat`.
 9. **Deploy.** The pack carries tool definitions/bindings, not backends — deploy any
    externally-bound tools separately and configure their URLs/credentials. Then

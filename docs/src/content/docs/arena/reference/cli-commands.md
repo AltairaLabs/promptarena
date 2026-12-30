@@ -774,6 +774,7 @@ The arguments are results directories written by `promptarena run` with the `jso
 |------|------|---------|-------------|
 | `--holdout-label` | string | none | Label of the held-out scenarios, as `key` or `key=value`, from their `metadata.labels` |
 | `--max-regression` | float | none | Exit non-zero when the held-out pass rate, 0 to 1, fell by more than this. Needs `--holdout-label` |
+| `--require-gain` | bool | `false` | Exit non-zero unless the held-out pass rate rose by more than chance explains. Needs `--holdout-label` |
 | `-o, --out` | string | none | Directory to write `comparison.json` and `comparison.md` to |
 | `--json` | bool | `false` | Print the comparison as JSON instead of tables |
 
@@ -782,6 +783,7 @@ The arguments are results directories written by `promptarena run` with the `jso
 - Each scenario's pass rate on both sides, over every provider and region it ran on, with the number of trials behind it and the change in percentage points.
 - `now fails` or `now passes` where the scenario's verdict changed, and `flaky` where the candidate's trials disagreed.
 - The held-out scenarios' mean pass rate, then the others'. Each scenario counts once, whatever its number of trials. One without a pass rate on both sides is left out.
+- The 90% range of the change in that mean, for 5 scenarios or more. It comes from drawing the scenarios again at random many times, so it covers how much the change differs between scenarios. If the range includes zero, the change could be chance.
 - Trials, cost and average run time per trial on each side.
 - The pass rate over all trials, with its 95% range (a Wilson score interval). A scenario with more trials weighs more here. The range covers the chance variation of these scenarios' trials, not how the agent would do on other scenarios.
 - Cost per success: what all trials cost, failed ones included, divided by the number that passed.
@@ -791,6 +793,16 @@ The arguments are results directories written by `promptarena run` with the `jso
 With one candidate, `comparison.json` and `--json` hold one report. With several, they hold `{"comparisons": [...]}`, where each report also has its `candidate_dir`, and `--max-regression` applies to every candidate.
 
 A trial that reached no verdict, such as one a provider outage stopped, is left out of the pass rate and counted as `inconclusive`.
+
+### Check that a change improved the agent
+
+`--max-regression` catches a loss. To accept a change that is meant to improve the agent, use `--require-gain`. It passes when the low end of the held-out range is above zero.
+
+A gain on its own is weak evidence, because two runs of the same agent differ. In a simulation with 10 held-out scenarios of 5 trials each, a change that did nothing raised the pass rate by 5 points or more in 27% of cases, and passed `--require-gain` in 7%. The gate also turned down 27% of changes that really gained 18 points, so a failure means that the gain was not shown, not that there was none. More scenarios help more than more trials.
+
+Run the held-out scenarios once per change. Adjusting the agent until they pass makes them scenarios it was tuned on.
+
+The skill that `promptarena agent-brief` writes tells a coding agent how to work this way. `promptarena explain improve-from-failures` prints the same steps.
 
 ### Compare agent setups on an equal budget
 
@@ -812,9 +824,9 @@ In a composition the budget applies to each step on its own, not to the steps to
 
 | Code | Meaning |
 |------|---------|
-| `0` | The comparison was made, and the held-out pass rate held if `--max-regression` was given |
-| `1` | The held-out pass rate fell by more than `--max-regression`, or the comparison could not be made |
-| `3` | With `--max-regression`, a held-out scenario has no pass rate on one of the sides |
+| `0` | The comparison was made, and the held-out pass rate passed the gates that were given |
+| `1` | The held-out pass rate fell by more than `--max-regression` or did not show the gain `--require-gain` asks for, or the comparison could not be made |
+| `3` | With either gate, a held-out scenario has no pass rate on one of the sides. With `--require-gain`, also when fewer than 5 held-out scenarios were compared |
 
 ### Examples
 
@@ -827,6 +839,9 @@ promptarena compare out/single out/independent out/planner
 
 # Fail CI when the held-out scenarios drop by more than 5 points
 promptarena compare out/baseline out/candidate --holdout-label split=holdout --max-regression 0.05
+
+# Accept a prompt change only when it clearly helped on the held-out scenarios
+promptarena compare out/before out/after --holdout-label split=holdout --require-gain
 ```
 
 ---

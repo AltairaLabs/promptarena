@@ -8,7 +8,8 @@ import (
 
 const skillFrontmatter = `---
 name: promptarena-authoring
-description: Author valid PromptArena kit configs; use when building or editing scenarios, providers, prompts, tools.
+description: Author valid PromptArena kit configs, and improve an agent from failing scenarios; use when building or
+  editing scenarios, providers, prompts, tools, or fixing failures.
 ---
 `
 
@@ -70,6 +71,8 @@ Idiom traps:
 - Thresholds go in the ` + "`type: assertion`" + ` wrapper's ` + "`params`" + ` (` + "`eval_type`" + `,
   ` + "`eval_params`" + `, ` + "`min_score`" + `) — never as siblings of ` + "`type`" + `, never on the inner eval.
 - A pack ships tool **definitions** + bindings, never tool implementations.
+- Before changing a prompt to fix failures, hold some scenarios back and judge the change on
+  those (` + "`promptarena explain improve-from-failures`" + `). Never change a check to make it pass.
 
 Do not gold-plate: working configs and passing measures first; no fancy docs until the
 kit runs green. Validate with ` + "`promptarena validate`" + ` before ` + "`promptarena run`" + `.

@@ -4,6 +4,7 @@ import (
 	"bytes"
 	"encoding/json"
 	"errors"
+	"fmt"
 	"os"
 	"path/filepath"
 	"testing"
@@ -182,4 +183,52 @@ func TestCompareCmd_MaxRegressionJudgesEveryCandidate(t *testing.T) {
 	_, err = compareWith(t, append([]string{base, base, unsure}, gate...)...)
 	require.ErrorContains(t, err, unsure)
 	assert.Equal(t, 3, exitCodeFor(err))
+}
+
+func TestCompareCmd_RequireGain(t *testing.T) {
+	held := func(passed ...int) map[string]int {
+		out := map[string]int{"easy": 5}
+		for i, n := range passed {
+			out[fmt.Sprintf("held%d", i)] = n
+		}
+		return out
+	}
+	base := resultsDir(t, held(5, 5, 5, 5, 5, 0))
+	for name, tc := range map[string]struct {
+		cand map[string]int
+		args []string
+		want string // empty: no error
+		code int
+	}{
+		"a gain across the board":     {held(8, 8, 7, 8, 8, 3), nil, "", 0},
+		"a gain that could be chance": {held(6, 4, 6, 4, 10, 10), nil, "could be chance", 1},
+		"no change":                   {held(5, 5, 5, 5, 5, 0), nil, "did not rise", 1},
+		"a loss":                      {held(1, 1, 1, 1, 1, 0), nil, "did not rise", 1},
+		"a loss is a regression first": {held(1, 1, 1, 1, 1, 0),
+			[]string{"--max-regression", "0.05"}, "more than --max-regression", 1},
+		"a scenario without a verdict": {held(8, 8, 7, 8, 8, -1), nil, "held5", 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			args := append([]string{base, resultsDir(t, tc.cand), "--holdout-label", "split", "--require-gain"}, tc.args...)
+			_, err := compareWith(t, args...)
+			if tc.want == "" {
+				require.NoError(t, err)
+				return
+			}
+			require.ErrorContains(t, err, tc.want)
+			assert.Equal(t, tc.code, exitCodeFor(err))
+		})
+	}
+}
+
+func TestCompareCmd_RequireGainNeedsEnoughHeldOutScenarios(t *testing.T) {
+	base := resultsDir(t, map[string]int{"held0": 1, "held1": 1})
+	cand := resultsDir(t, map[string]int{"held0": 9, "held1": 9})
+
+	_, err := compareWith(t, base, cand, "--holdout-label", "split", "--require-gain")
+	require.ErrorContains(t, err, "at least 5 held-out scenarios, got 2")
+	assert.Equal(t, 3, exitCodeFor(err))
+
+	_, err = compareWith(t, base, cand, "--require-gain")
+	require.ErrorContains(t, err, "--require-gain needs --holdout-label")
 }

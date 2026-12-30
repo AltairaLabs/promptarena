@@ -72,6 +72,13 @@ The skill and reference files are overwritten each time. Re-run `promptarena
 agent-brief` after you upgrade PromptArena, so the catalogs match the binary
 that validates your configs.
 
+The skill also covers fixing failures: the agent keeps some scenarios back, works on the
+prompt against the others, then uses [`promptarena compare
+--require-gain`](/arena/reference/cli-commands/#check-that-a-change-improved-the-agent)
+to check that the change helped on the ones it kept back. Nothing stops an agent from
+reading the scenarios it was told to keep back, so run that comparison yourself or in CI
+when the result matters.
+
 ## 2. Connect the agent (optional MCP server)
 
 The brief is enough for most work. If you also want the agent to query PromptArena's

@@ -1,6 +1,7 @@
 package compare
 
 import (
+	"fmt"
 	"testing"
 	"time"
 
@@ -135,8 +136,8 @@ func TestMarkdown(t *testing.T) {
 	assert.Contains(t, md, "| a | 100% (10) | 56% (9) | -44 pts | now fails, flaky, 1 inconclusive |")
 	assert.Contains(t, md, "| h | 90% (10) | 100% (10) | +10 pts | now passes |")
 	assert.Contains(t, md, "| gone | 100% (1) | not run | – |")
-	assert.Contains(t, md, "| Held-out | 1 of 1 | 90% | 100% | +10 pts |")
-	assert.Contains(t, md, "| Other | 1 of 2 | 100% | 56% | -44 pts |")
+	assert.Contains(t, md, "| Held-out | 1 of 1 | 90% | 100% | +10 pts | – |")
+	assert.Contains(t, md, "| Other | 1 of 2 | 100% | 56% | -44 pts | – |")
 }
 
 // budgeted is a group of trials that ran under a cost cap.
@@ -222,4 +223,45 @@ func TestMarkdown_Usage(t *testing.T) {
 	assert.Contains(t, md, "| Inconclusive | 1 | 0 |")
 	assert.Contains(t, md, "| Budget per run | $0.5000 | $0.5000 |")
 	assert.NotContains(t, md, "Warning")
+}
+
+// set is held-out scenarios h0, h1, ... of 10 trials, passed[i] of which passed.
+func set(passed ...int) []engine.RunResult {
+	var out []engine.RunResult
+	for i, n := range passed {
+		out = append(out, trials(fmt.Sprintf("h%d", i), "p", 10, n, 0, heldOut))
+	}
+	return out
+}
+
+// The range of a change says whether it could be chance: it depends on how far
+// the scenarios agree, not only on the mean.
+func TestCompare_RangeOfTheChange(t *testing.T) {
+	split := Label{Key: "split"}
+
+	steady := Compare(set(5, 5, 5, 5, 5, 5), set(7, 8, 7, 8, 7, 8), split).HeldOut
+	require.NotNil(t, steady.ChangeLow)
+	assert.InDelta(t, 0.25, *steady.Change, 1e-9)
+	assert.Greater(t, *steady.ChangeLow, 0.15)
+	assert.Less(t, *steady.ChangeHigh, 0.35)
+
+	// The same mean gain from one scenario out of six.
+	lucky := Compare(set(5, 5, 5, 5, 5, 0), set(6, 4, 6, 4, 10, 10), split).HeldOut
+	assert.InDelta(t, 0.25, *lucky.Change, 1e-9)
+	assert.LessOrEqual(t, *lucky.ChangeLow, 0.01)
+	assert.Greater(t, *lucky.ChangeHigh, 0.45)
+
+	again := Compare(set(5, 5, 5, 5, 5, 0), set(6, 4, 6, 4, 10, 10), split).HeldOut
+	assert.Equal(t, *lucky.ChangeLow, *again.ChangeLow, "the same results give the same range")
+}
+
+func TestCompare_NoRangeFromTooFewScenarios(t *testing.T) {
+	four := Compare(set(1, 1, 1, 1), set(9, 9, 9, 9), Label{Key: "split"})
+	assert.InDelta(t, 0.8, *four.HeldOut.Change, 1e-9)
+	assert.Nil(t, four.HeldOut.ChangeLow)
+	assert.Nil(t, four.HeldOut.ChangeHigh)
+	assert.Contains(t, Markdown(four), "| Held-out | 4 of 4 | 10% | 90% | +80 pts | – |")
+
+	five := Compare(set(1, 1, 1, 1, 1), set(9, 9, 9, 9, 9), Label{Key: "split"})
+	assert.Contains(t, Markdown(five), "| Held-out | 5 of 5 | 10% | 90% | +80 pts | +80 pts to +80 pts |")
 }

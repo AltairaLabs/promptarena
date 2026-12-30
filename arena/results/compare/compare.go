@@ -6,6 +6,7 @@ package compare
 import (
 	"maps"
 	"math"
+	"math/rand/v2"
 	"slices"
 	"strings"
 
@@ -98,7 +99,17 @@ type Total struct {
 	Baseline    *float64 `json:"baseline_pass_rate"`
 	Candidate   *float64 `json:"candidate_pass_rate"`
 	Change      *float64 `json:"change"`
+	// ChangeLow and ChangeHigh are the 90% range of Change, nil with fewer than
+	// MinScenariosForRange scenarios compared. A low end above zero means that a
+	// gain is unlikely to be chance.
+	ChangeLow  *float64 `json:"change_low"`
+	ChangeHigh *float64 `json:"change_high"`
 }
+
+// MinScenariosForRange is how many scenarios the range of a change needs. In
+// simulations, with fewer than this a change that does nothing looks like a
+// gain up to 16% of the time; from here on, 2 to 9%.
+const MinScenariosForRange = 5
 
 // Usage is what one result set took, and what it got for it.
 type Usage struct {
@@ -212,6 +223,7 @@ func (s *Side) add(r *engine.RunResult) {
 func total(scenarios []Scenario, heldOut bool) Total {
 	var t Total
 	var base, cand float64
+	var changes []float64
 	for i := range scenarios {
 		s := &scenarios[i]
 		if s.HeldOut != heldOut {
@@ -225,12 +237,36 @@ func total(scenarios []Scenario, heldOut bool) Total {
 		t.Compared++
 		base += *s.Baseline.PassRate
 		cand += *s.Candidate.PassRate
+		changes = append(changes, *s.Change)
 	}
 	if t.Compared > 0 {
 		n := float64(t.Compared)
 		t.Baseline, t.Candidate, t.Change = ptr(base/n), ptr(cand/n), ptr((cand-base)/n)
 	}
+	if t.Compared >= MinScenariosForRange {
+		low, high := changeRange(changes)
+		t.ChangeLow, t.ChangeHigh = &low, &high
+	}
 	return t
+}
+
+// changeRange is the 90% range of the mean of changes, one per scenario, from
+// means of the scenarios drawn again at random (a paired bootstrap). It draws
+// scenarios rather than trials, so many trials of a few scenarios don't pass
+// for many scenarios. The seed is fixed: the same results give the same range.
+func changeRange(changes []float64) (low, high float64) {
+	const draws, tail = 10_000, 0.05
+	rng := rand.New(rand.NewPCG(1, 1)) //nolint:gosec // sampling, not security
+	means := make([]float64, draws)
+	for i := range means {
+		var sum float64
+		for range changes {
+			sum += changes[rng.IntN(len(changes))]
+		}
+		means[i] = sum / float64(len(changes))
+	}
+	slices.Sort(means)
+	return means[int(draws*tail)], means[draws-1-int(draws*tail)]
 }
 
 func usage(set []engine.RunResult) Usage {
