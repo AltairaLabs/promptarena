@@ -94,6 +94,10 @@ The stage stops using the stream but reads the remainder in the background, so t
 
 A scenario with a `duplex` block runs the prompt's guardrails too, loaded the same way as on the text path. They run on each completed assistant turn, not on chunks, and only on the output. The listener has already heard the streamed audio, so a firing corrects the transcript, the recording, the reports and later assertions, and `guardrail_triggered` sees it. See [Pipeline stages](/arena/reference/duplex-config/#pipeline-stages).
 
+## Guardrails in Compositions
+
+Each `prompt` or `agent` step of a composition runs the guardrails of the prompt that its `prompt_task` names, including steps nested in `parallel` or `foreach`. When one triggers, its message replaces that step's output, and later steps read the message. The guardrails of the workflow state's own `prompt_task` run only on steps that use the same prompt.
+
 ## Combining Guardrails
 
 Multiple guardrails enforce different policies at once:

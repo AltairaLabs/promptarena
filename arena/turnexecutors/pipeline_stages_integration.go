@@ -627,18 +627,20 @@ func (e *PipelineExecutor) stepProviderResolver(req *TurnRequest) func(*composit
 func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	stages []stage.Stage, req *TurnRequest, mergedVars map[string]string, turnState *stage.TurnState,
 ) ([]stage.Stage, error) {
-	guardrailHooks, err := loadGuardrailHooks(req, mergedVars, e.mediaStorage)
-	if err != nil {
-		return nil, err
-	}
-
 	if req.ActiveComposition == nil {
+		guardrailHooks, err := loadGuardrailHooks(req, mergedVars, e.mediaStorage)
+		if err != nil {
+			return nil, err
+		}
 		providerConfig := buildProviderConfig(req)
 		return append(stages, e.buildProviderStage(req, providerConfig, turnState, guardrailHooks)), nil
 	}
 
 	emitter := emitterFromRequest(req)
-	hookReg := buildHookRegistry(req, guardrailHooks)
+	stepHooks, err := stepHookRegistries(req, e.mediaStorage)
+	if err != nil {
+		return nil, err
+	}
 	// BaseMetadata propagates mock_scenario_id (and future per-turn metadata)
 	// into composition sub-pipelines so the mock provider can key per-step
 	// responses against the right scenario.
@@ -647,15 +649,18 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		baseMetadata["mock_scenario_id"] = req.Scenario.ID
 	}
 	deps := stage.CompositionExecutorDeps{
-		PromptRegistry:  req.PromptRegistry,
-		Provider:        req.Provider,
-		ToolRegistry:    e.compositionRegistry(req),
-		Emitter:         emitter,
-		HookRegistry:    hookReg,
-		BaseVariables:   mergedVars,
-		SchemaResolver:  stage.NewFileSchemaResolver(req.BaseDir),
-		BaseMetadata:    baseMetadata,
-		ResolveProvider: e.stepProviderResolver(req),
+		PromptRegistry: req.PromptRegistry,
+		Provider:       req.Provider,
+		ToolRegistry:   e.compositionRegistry(req),
+		Emitter:        emitter,
+		// A composition turn opens no prompt of its own, so the entry prompt's
+		// validators are not shared: each step runs those of its own prompt.
+		HookRegistry:     buildHookRegistry(req, nil),
+		StepHookRegistry: stepHooks,
+		BaseVariables:    mergedVars,
+		SchemaResolver:   stage.NewFileSchemaResolver(req.BaseDir),
+		BaseMetadata:     baseMetadata,
+		ResolveProvider:  e.stepProviderResolver(req),
 		// Each step is offered, and may call, only the tools the runtime
 		// computes for it from the run's catalog.
 		ToolCatalog: req.ToolCatalog,
@@ -962,15 +967,23 @@ func LoadTaskGuardrailsWithStorage(
 	if tmpl == nil || len(tmpl.Validators) == 0 {
 		return nil, nil
 	}
-	var opts []guardrails.GuardrailOption
-	if store != nil {
-		opts = append(opts, guardrails.WithMediaStorage(store))
-	}
-	compiled, err := guardrails.CompileValidatorsWithOptions(tmpl.Validators, nil, opts...)
+	compiled, err := compileGuardrails(tmpl.Validators, store)
 	if err != nil {
 		return nil, fmt.Errorf("task %q: %w", taskType, err)
 	}
 	return compiled, nil
+}
+
+// compileGuardrails compiles a prompt's validators into provider hooks that
+// read stored media from store, when there is one.
+func compileGuardrails(
+	validators []prompt.ValidatorConfig, store storage.MediaStorageService,
+) ([]hooks.ProviderHook, error) {
+	var opts []guardrails.GuardrailOption
+	if store != nil {
+		opts = append(opts, guardrails.WithMediaStorage(store))
+	}
+	return guardrails.CompileValidatorsWithOptions(validators, nil, opts...)
 }
 
 // Execute runs the conversation through the pipeline and returns the new messages generated.
