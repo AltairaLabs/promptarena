@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "approver": {
+      "type": "string",
+      "description": "Who signed the release off"
+    },
+    "note": {
+      "type": "string",
+      "description": "Anything to add"
+    }
+  },
+  "required": [
+    "approver"
+  ],
+  "additionalProperties": false
+}

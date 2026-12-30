@@ -1,0 +1,71 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: nobody-decides
+spec:
+  id: nobody-decides
+  task_type: ""
+  description: The release manager does not answer within three days.
+  now: "2026-03-02T09:00:00Z"
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: '{"service": "shop", "version": "2.4.0"}'
+
+    # The owners answer in the opposite order to the list.
+    - role: external
+      after: 2h
+      event:
+        name: owner_signed_off
+        step: "owners[payments]"
+        payload: { owner: bob }
+
+    # The second owner.
+    - role: external
+      after: 1h
+      event:
+        name: owner_signed_off
+        step: "owners[basket]"
+        payload: { owner: ann }
+
+    # Operations book the change window.
+    - role: external
+      after: 1h
+      event:
+        name: window_booked
+        payload: { ticket: CHG-88 }
+
+    # 71 hours after the last answer, the release still waits.
+    - role: external
+      after: 71h
+      assertions:
+        - type: composition_waiting
+          params: { step: decision }
+          message: "71 hours is inside the deadline"
+
+    # After 73 hours it does not.
+    - role: external
+      after: 2h
+      assertions:
+        - type: composition_step_error
+          params: { step: decision, kind: timed_out }
+          message: "The deadline has passed"
+        - type: composition_step_output
+          params: { step: escalate, contains: Nobody decided }
+          message: "The duty manager is paged"
+        - type: tools_not_called
+          params: { tool_names: [deploy_production] }
+          message: "Nothing is deployed"
+
+    # An answer after the deadline is refused.
+    - role: external
+      after: 1h
+      event:
+        name: release_signed_off
+        payload: { approver: sam }
+        expect: rejected
+      assertions:
+        - type: composition_step_error
+          params: { step: decision, kind: timed_out }
+          message: "The late answer changes nothing"

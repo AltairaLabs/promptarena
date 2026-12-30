@@ -1,0 +1,62 @@
+# Scripted model replies, keyed by scenario name, then by step id.
+#
+# A list holds one entry per model call: the agent makes its tool calls, sees the
+# real results of the mocked tools, and the next entry is its next reply. When a
+# call is held, the entry after it is used once a person has answered.
+scenarios:
+  release-approved:
+    steps:
+      assess: &assess
+        - tool_calls:
+            - name: list_changes
+              arguments: { service: shop, version: "2.4.0" }
+        - tool_calls:
+            - name: read_change
+              arguments: { id: SHOP-101 }
+            - name: read_change
+              arguments: { id: SHOP-102 }
+            - name: read_change
+              arguments: { id: SHOP-103 }
+        - '{"riskiest_change":"SHOP-102","watch":"payment_timeouts","reason":"The payment client now gives up after 2 seconds instead of 30."}'
+      staging: &staging
+        - tool_calls:
+            - name: deploy_staging
+              arguments: { service: shop, version: "2.4.0" }
+        - tool_calls:
+            - name: check_metric
+              arguments: { environment: staging, metric: payment_timeouts }
+        - '{"healthy":true,"evidence":"payment_timeouts is 0.2%, under its 1% limit."}'
+      rollout: &rollout
+        - tool_calls:
+            - name: deploy_production
+              arguments: { service: shop, version: "2.4.0" }
+        - tool_calls:
+            - name: check_metric
+              arguments: { environment: production, metric: payment_timeouts }
+        - '{"production":"deployed","summary":"shop 2.4.0 is live, and payment timeouts are at 0.2%.","customer_note":"Version 2.4.0 is out."}'
+
+  refused-events:
+    steps:
+      assess: *assess
+      staging: *staging
+
+  production-refused:
+    steps:
+      assess: *assess
+      staging: *staging
+      rollout:
+        - tool_calls:
+            - name: deploy_production
+              arguments: { service: shop, version: "2.4.0" }
+        - '{"production":"not_deployed","summary":"Production is frozen until Monday.","customer_note":""}'
+
+  notes-refused:
+    steps:
+      assess: *assess
+      staging: *staging
+      rollout: *rollout
+
+  nobody-decides:
+    steps:
+      assess: *assess
+      staging: *staging

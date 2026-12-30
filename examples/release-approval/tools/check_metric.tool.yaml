@@ -1,0 +1,37 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: check_metric
+spec:
+  name: check_metric
+  description: Read a metric of the deployed service over the last 30 minutes.
+  input_schema:
+    type: object
+    properties:
+      environment:
+        type: string
+        enum: [staging, production]
+        description: Where the service runs
+      metric:
+        type: string
+        enum: [error_rate, page_latency, payment_timeouts]
+        description: Metric name
+    required: [environment, metric]
+  output_schema:
+    type: object
+    properties:
+      value:
+        type: string
+      limit:
+        type: string
+    required: [value, limit]
+  mode: mock
+  mock_template: |
+    {{- if eq .metric "payment_timeouts" -}}
+    {"value": "0.2%", "limit": "1%"}
+    {{- else if eq .metric "error_rate" -}}
+    {"value": "0.1%", "limit": "0.5%"}
+    {{- else -}}
+    {"value": "180 ms", "limit": "400 ms"}
+    {{- end -}}

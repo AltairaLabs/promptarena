@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: publish_notes
+spec:
+  name: publish_notes
+  description: Publish release notes on the public status page.
+  input_schema:
+    type: object
+    properties:
+      version:
+        type: string
+        description: Release version
+      notes:
+        type: string
+        description: What customers should know
+    required: [version, notes]
+  output_schema:
+    type: object
+    properties:
+      published:
+        type: string
+    required: [published]
+  mode: mock
+  mock_template: |
+    {"published": "Notes for {{.version}} are public"}

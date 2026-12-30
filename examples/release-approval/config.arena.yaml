@@ -1,0 +1,172 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: release-approval
+spec:
+  prompt_configs:
+    - id: assess_release
+      file: prompts/assess_release.prompt.yaml
+    - id: try_on_staging
+      file: prompts/try_on_staging.prompt.yaml
+    - id: roll_out
+      file: prompts/roll_out.prompt.yaml
+
+  tools:
+    - file: tools/list_changes.tool.yaml
+    - file: tools/read_change.tool.yaml
+    - file: tools/list_services.tool.yaml
+    - file: tools/deploy_staging.tool.yaml
+    - file: tools/check_metric.tool.yaml
+    - file: tools/deploy_production.tool.yaml
+    - file: tools/publish_notes.tool.yaml
+    - file: tools/notify_team.tool.yaml
+    - file: tools/page_duty_manager.tool.yaml
+
+  providers:
+    - file: providers/mock.provider.yaml
+    - file: providers/claude.provider.yaml
+
+  scenarios:
+    - file: scenarios/release-approved.scenario.yaml
+    - file: scenarios/refused-events.scenario.yaml
+    - file: scenarios/production-refused.scenario.yaml
+    - file: scenarios/notes-refused.scenario.yaml
+    - file: scenarios/nobody-decides.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: releasing
+    states:
+      releasing:
+        orchestration: composition
+        composition: release
+        terminal: true
+
+  compositions:
+    release:
+      version: 1
+      output: close
+      steps:
+        # 1. An agent reads the changes and says what to watch.
+        - id: assess
+          kind: agent
+          prompt_task: assess_release
+          input: "${input}"
+          tools: [list_changes, read_change]
+          output_schema: schemas/assessment.json
+
+        - id: services
+          kind: tool
+          tool: list_services
+          args: { version: "${input.version}" }
+
+        # 2. The owner of every service signs off, in any order. Each wait has a
+        #    name: owners[basket], owners[payments].
+        - id: owners
+          kind: foreach
+          items: "${services.output.services}"
+          as: service
+          key: "${service.name}"
+          max_items: 20
+          step:
+            kind: await_event
+            event: owner_signed_off
+            payload_schema: schemas/owner-signoff.json
+          reduce:
+            strategy: append
+            into: signoffs
+          depends_on: [assess, services]
+
+        # 3. Meanwhile, an agent tries the release on staging while operations
+        #    books a change window.
+        - id: prepare
+          kind: parallel
+          branches:
+            - id: staging
+              kind: agent
+              prompt_task: try_on_staging
+              input: |
+                Release: ${input.service} ${input.version}
+                Metric to watch: ${assess.output.watch}
+                Why: ${assess.output.reason}
+              tools: [deploy_staging, check_metric]
+              output_schema: schemas/staging.json
+            - id: window
+              kind: await_event
+              event: window_booked
+              payload_schema: schemas/window.json
+          reduce:
+            strategy: barrier
+            into: results
+          depends_on: [assess]
+
+        # 4. The release manager has three days to decide.
+        - id: decision
+          kind: await_event
+          event: release_signed_off
+          payload_schema: schemas/decision.json
+          depends_on: [owners, prepare]
+          modifiers:
+            timeout:
+              seconds: 259200
+              on_timeout: escalate
+
+        # 5. An agent deploys to production. Its deploy call can be held.
+        - id: rollout
+          kind: agent
+          prompt_task: roll_out
+          input: |
+            Release: ${input.service} ${input.version}
+            Metric to watch: ${assess.output.watch}
+            Change window: ${prepare.output.results.window.ticket}
+            Signed off by: ${decision.output.approver}
+          depends_on: [decision]
+          tools: [deploy_production, check_metric]
+          output_schema: schemas/rollout.json
+
+        - id: outcome
+          kind: branch
+          predicate:
+            path: "${rollout.output.production}"
+            op: equals
+            value: deployed
+          then: publish
+          else: stand_down
+          depends_on: [rollout]
+
+        # 6. Customers read these notes, so this call can be held too.
+        - id: publish
+          kind: tool
+          tool: publish_notes
+          args:
+            version: "${input.version}"
+            notes: "${rollout.output.customer_note}"
+          depends_on: [outcome]
+
+        - id: stand_down
+          kind: tool
+          tool: notify_team
+          args:
+            message: "Not released: ${rollout.output.summary}"
+          depends_on: [outcome]
+
+        # Runs only when the release manager does not answer in time.
+        - id: escalate
+          kind: tool
+          tool: page_duty_manager
+          args:
+            message: "Nobody decided on this release within three days."
+
+        - id: close
+          kind: tool
+          tool: notify_team
+          args:
+            message: "Release ${input.version} is closed, and so is ${prepare.output.results.window.ticket}."
+          depends_on: [publish, stand_down, escalate]
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "html"]

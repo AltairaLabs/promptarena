@@ -11,6 +11,8 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
@@ -407,4 +409,36 @@ func TestValidateSkillAllowedTools_SourceBackedMCPSkipsBareNames(t *testing.T) {
 	v.validateSkillAllowedTools()
 
 	assert.Empty(t, v.GetErrors())
+}
+
+// A composition calls a tool step's tool itself, and offers an agent step the
+// tools on the step's own list, so neither needs a prompt that lists it.
+func TestValidateToolUsage_CompositionStepsUseTools(t *testing.T) {
+	cfg := &Config{
+		LoadedTools: []config.ToolData{
+			toolData("list_changes"), toolData("deploy"), toolData("read_file"), toolData("search"), toolData("unused"),
+		},
+		LoadedPromptConfigs: map[string]*PromptConfigData{
+			"roll_out": {Config: stubPrompt{taskType: "roll_out"}},
+		},
+		CompositionSpecs: map[string]*composition.Composition{
+			"release": {Steps: []*composition.Step{
+				{ID: "changes", Kind: composition.KindTool, Tool: "list_changes"},
+				{ID: "each", Kind: composition.KindForeach, Step: &packspec.ForeachInnerStep{
+					Kind: composition.KindAgent, Tools: []string{"read_file"},
+				}},
+				{ID: "both", Kind: composition.KindParallel, Branches: []*composition.Step{
+					{ID: "look", Kind: composition.KindAgent, Tools: []string{"search"}},
+					{ID: "ship", Kind: composition.KindTool, Tool: "deploy"},
+				}},
+			}},
+		},
+	}
+	v := NewConfigValidatorWithPath(cfg, "")
+	v.validateToolUsage()
+
+	assert.Equal(t, []string{
+		`tool "unused" is defined but no prompt lists it in allowed_tools and no composition step uses it, ` +
+			`so the model is never offered it`,
+	}, v.GetWarnings())
 }

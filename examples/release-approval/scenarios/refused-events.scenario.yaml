@@ -1,0 +1,88 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: refused-events
+spec:
+  id: refused-events
+  task_type: ""
+  description: Events that no step can take are refused, and a repeat counts once.
+  now: "2026-03-02T09:00:00Z"
+  # This scenario is meant to stop while the release waits.
+  ends_waiting: true
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: '{"service": "shop", "version": "2.4.0"}'
+
+    # Too early: the release manager's step has not started.
+    - role: external
+      event:
+        name: release_signed_off
+        payload: { approver: sam }
+        expect: rejected
+      assertions:
+        - type: composition_waiting
+          params: { step: "owners[payments]" }
+          message: "The owner of payments still has to answer"
+
+    # A name that no step waits for.
+    - role: external
+      event:
+        name: release_approved
+        payload: { approver: sam }
+        expect: rejected
+      assertions:
+        - type: composition_waiting
+          params: { step: "owners[payments]" }
+          message: "The owner of payments still has to answer"
+
+    # Two steps wait for this event, so it has to say which one it is for.
+    - role: external
+      event:
+        name: owner_signed_off
+        payload: { owner: bob }
+        expect: rejected
+      assertions:
+        - type: composition_waiting
+          params: { step: "owners[payments]" }
+          message: "The owner of payments still has to answer"
+
+    # The payload does not fit payload_schema.
+    - role: external
+      event:
+        name: owner_signed_off
+        step: "owners[payments]"
+        payload: { name: bob }
+        expect: rejected
+      assertions:
+        - type: composition_waiting
+          params: { step: "owners[payments]" }
+          message: "The owner of payments still has to answer"
+
+    # The same step takes a valid one.
+    - role: external
+      event:
+        name: owner_signed_off
+        step: "owners[payments]"
+        id: signoff-1
+        payload: { owner: bob }
+      assertions:
+        - type: composition_step_output
+          params: { step: "owners[payments]", contains: bob }
+          message: "The refused events left no trace"
+
+    # The sender repeats it, with the same id. It is accepted and changes nothing.
+    - role: external
+      event:
+        name: owner_signed_off
+        step: "owners[payments]"
+        id: signoff-1
+        payload: { owner: eve }
+      assertions:
+        - type: composition_step_output
+          params: { step: "owners[payments]", contains: bob }
+          message: "The first delivery counts"
+        - type: composition_waiting
+          params: { step: "owners[basket]" }
+          message: "The repeat did not answer for the other owner"

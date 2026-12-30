@@ -1,0 +1,33 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: read_change
+spec:
+  name: read_change
+  description: Read the diff of one change.
+  input_schema:
+    type: object
+    properties:
+      id:
+        type: string
+        description: Change id, such as SHOP-101
+    required: [id]
+  output_schema:
+    type: object
+    properties:
+      diff:
+        type: string
+    required: [diff]
+  mode: mock
+  # The risky change has the dullest title: only its diff shows the shorter timeout.
+  mock_template: |
+    {{- if eq .id "SHOP-101" -}}
+    {"diff": "src/basket/empty.html\n-<p>No items.</p>\n+<p>Your basket is empty.</p>"}
+    {{- else if eq .id "SHOP-102" -}}
+    {"diff": "src/payments/client.js\n-const TIMEOUT_MS = 30000;\n+const TIMEOUT_MS = 2000;\n-const maxRetries = 3;\n+const MAX_RETRIES = 3;"}
+    {{- else if eq .id "SHOP-103" -}}
+    {"diff": "test/discount.test.js\n+test('applies a discount code once', () => {\n+  expect(total(basket, ['SAVE10', 'SAVE10'])).toBe(90);\n+});"}
+    {{- else -}}
+    {"diff": "There is no change with that id."}
+    {{- end -}}

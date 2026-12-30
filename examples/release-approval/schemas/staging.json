@@ -1,0 +1,19 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "healthy": {
+      "type": "boolean",
+      "description": "Whether the metric is within its limit"
+    },
+    "evidence": {
+      "type": "string",
+      "description": "The metric's name, value and limit"
+    }
+  },
+  "required": [
+    "healthy",
+    "evidence"
+  ],
+  "additionalProperties": false
+}
