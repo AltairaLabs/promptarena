@@ -18,11 +18,13 @@ import (
 const (
 	flagHoldoutLabel  = "holdout-label"
 	flagMaxRegression = "max-regression"
+	flagRequireGain   = "require-gain"
 )
 
 type compareOptions struct {
 	holdoutLabel  string
 	maxRegression float64
+	requireGain   bool
 	out           string
 	json          bool
 }
@@ -51,10 +53,16 @@ a gain on the scenarios it was tuned on can't hide a loss on these.
 --max-regression makes it a gate: exit 1 when the held-out pass rate fell by
 more than that, and 3 when a held-out scenario has no pass rate on one side.
 
+--require-gain is a stricter gate, for a change meant to improve the agent: exit
+1 unless the held-out pass rate rose by more than chance explains, which is when
+the 90% range of the change is above zero. It needs at least 5 held-out
+scenarios with a pass rate on both sides, and exits 3 without them.
+
 Examples:
   promptarena compare out/baseline out/candidate
   promptarena compare out/single out/independent out/team
-  promptarena compare out/baseline out/candidate --holdout-label split=holdout --max-regression 0.05`,
+  promptarena compare out/baseline out/candidate --holdout-label split=holdout --max-regression 0.05
+  promptarena compare out/baseline out/candidate --holdout-label split=holdout --require-gain`,
 		Args: cobra.MinimumNArgs(2), //nolint:mnd // baseline and a candidate
 		RunE: func(cmd *cobra.Command, args []string) error {
 			return runCompare(cmd.OutOrStdout(), args[0], args[1:], &opts, cmd.Flags().Changed(flagMaxRegression))
@@ -64,6 +72,8 @@ Examples:
 	f.StringVar(&opts.holdoutLabel, flagHoldoutLabel, "", "Label of the held-out scenarios: key, or key=value")
 	f.Float64Var(&opts.maxRegression, flagMaxRegression, 0,
 		"Exit non-zero when the held-out pass rate (0-1) fell by more than this")
+	f.BoolVar(&opts.requireGain, flagRequireGain, false,
+		"Exit non-zero unless the held-out pass rate rose by more than chance explains")
 	f.StringVarP(&opts.out, "out", "o", "", "Directory to write comparison.json and comparison.md to")
 	f.BoolVar(&opts.json, "json", false, "Print the comparison as JSON instead of tables")
 	return cmd
@@ -78,6 +88,9 @@ type candidateReport struct {
 func runCompare(w io.Writer, baselineDir string, candidateDirs []string, opts *compareOptions, gate bool) error {
 	if gate && opts.holdoutLabel == "" {
 		return fmt.Errorf("--%s needs --%s: it is judged on the held-out scenarios", flagMaxRegression, flagHoldoutLabel)
+	}
+	if opts.requireGain && opts.holdoutLabel == "" {
+		return fmt.Errorf("--%s needs --%s: it is judged on the held-out scenarios", flagRequireGain, flagHoldoutLabel)
 	}
 	if opts.maxRegression < 0 || opts.maxRegression > 1 {
 		return fmt.Errorf("--%s must be between 0 and 1, got %g", flagMaxRegression, opts.maxRegression)
@@ -101,10 +114,16 @@ func runCompare(w io.Writer, baselineDir string, candidateDirs []string, opts *c
 	if err := writeComparison(w, reports, opts); err != nil {
 		return err
 	}
-	if !gate {
-		return nil
+	if gate {
+		err = applyGate(reports, func(t *compare.Total) error { return regressionGate(t, opts.maxRegression) })
+		if err != nil {
+			return err
+		}
 	}
-	return regressionGates(reports, opts.maxRegression)
+	if opts.requireGain {
+		return applyGate(reports, gainGate)
+	}
+	return nil
 }
 
 // render gives both forms of the comparison. One candidate is a report on its
@@ -146,12 +165,12 @@ func writeComparison(w io.Writer, reports []candidateReport, opts *compareOption
 	return err
 }
 
-// regressionGates applies the gate to every candidate. A regression outranks a
-// candidate that could not be compared.
-func regressionGates(reports []candidateReport, limit float64) error {
+// applyGate applies a gate to every candidate. One that fails it outranks one
+// that could not be compared.
+func applyGate(reports []candidateReport, gate func(heldOut *compare.Total) error) error {
 	var unsure error
 	for _, r := range reports {
-		err := regressionGate(&r.HeldOut, limit)
+		err := gate(&r.HeldOut)
 		if err != nil && len(reports) > 1 {
 			err = fmt.Errorf("%s: %w", r.CandidateDir, err)
 		}
@@ -174,6 +193,32 @@ func regressionGate(heldOut *compare.Total, limit float64) error {
 		return fmt.Errorf("the held-out pass rate fell %.0f points, more than --%s %g",
 			math.Abs(*c)*percent, flagMaxRegression, limit)
 	}
+	return allCompared(heldOut)
+}
+
+// gainGate fails unless the held-out pass rate rose by more than chance
+// explains, and is inconclusive when there is too little to tell from.
+func gainGate(heldOut *compare.Total) error {
+	if err := allCompared(heldOut); err != nil {
+		return err
+	}
+	const percent = 100
+	switch {
+	case heldOut.ChangeLow == nil:
+		return fmt.Errorf("%w: --%s needs at least %d held-out scenarios, got %d",
+			errInconclusive, flagRequireGain, compare.MinScenariosForRange, heldOut.Compared)
+	case *heldOut.Change <= 0:
+		return fmt.Errorf("the held-out pass rate did not rise (%+.0f points)", *heldOut.Change*percent)
+	case *heldOut.ChangeLow <= 0:
+		return fmt.Errorf("the held-out pass rate rose %.0f points, which could be chance: the 90%% range is %+.0f to %+.0f",
+			*heldOut.Change*percent, *heldOut.ChangeLow*percent, *heldOut.ChangeHigh*percent)
+	}
+	return nil
+}
+
+// allCompared is inconclusive when a held-out scenario has no pass rate on one
+// side.
+func allCompared(heldOut *compare.Total) error {
 	if n := len(heldOut.NotCompared); n > 0 {
 		return fmt.Errorf("%w: %d held-out scenarios have no pass rate on both sides: %s",
 			errInconclusive, n, strings.Join(heldOut.NotCompared, ", "))

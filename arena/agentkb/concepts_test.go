@@ -54,6 +54,16 @@ func TestConcept_SelfPlayPersonasExists(t *testing.T) {
 	assert.Contains(t, c.Body, "self_play")
 }
 
+// An agent improving a prompt from failures must be told to keep some scenarios
+// back, and not to touch the checks.
+func TestConcept_ImproveFromFailures(t *testing.T) {
+	c, err := ConceptByID("improve-from-failures")
+	require.NoError(t, err)
+	assert.Contains(t, c.Body, "split: holdout")
+	assert.Contains(t, c.Body, "--holdout-label split=holdout --require-gain")
+	assert.Contains(t, c.Body, "Never change a check")
+}
+
 func TestParseConcept_Errors(t *testing.T) {
 	cases := map[string]string{
 		"missing frontmatter":     "no fence here\nbody",

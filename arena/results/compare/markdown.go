@@ -24,7 +24,8 @@ func Markdown(r *Report) string {
 			}
 		}
 	}
-	b.WriteString("\n| Total | Compared | Baseline | Candidate | Change |\n|---|---|---|---|---|\n")
+	b.WriteString("\n| Total | Compared | Baseline | Candidate | Change | 90% range of the change |\n" +
+		"|---|---|---|---|---|---|\n")
 	if r.HoldoutLabel != nil {
 		writeTotal(&b, "Held-out", &r.HeldOut)
 		writeTotal(&b, "Other", &r.Practice)
@@ -75,8 +76,15 @@ func costCap(u *Usage) string {
 }
 
 func writeTotal(b *strings.Builder, name string, t *Total) {
-	fmt.Fprintf(b, "| %s | %d of %d | %s | %s | %s |\n",
-		name, t.Compared, t.Scenarios, rate(t.Baseline), rate(t.Candidate), points(t.Change))
+	fmt.Fprintf(b, "| %s | %d of %d | %s | %s | %s | %s |\n",
+		name, t.Compared, t.Scenarios, rate(t.Baseline), rate(t.Candidate), points(t.Change), changeRangeText(t))
+}
+
+func changeRangeText(t *Total) string {
+	if t.ChangeLow == nil {
+		return none
+	}
+	return points(t.ChangeLow) + " to " + points(t.ChangeHigh)
 }
 
 // side is a pass rate and the number of trials behind it.

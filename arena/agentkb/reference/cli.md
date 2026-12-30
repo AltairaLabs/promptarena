@@ -22,7 +22,7 @@ Flags: `--barge-in`, `--config`, `--echo-guard`, `--mock-config`, `--mock-provid
 
 Compare two runs' results, with held-out scenarios apart from the rest
 
-Flags: `--holdout-label`, `--json`, `--max-regression`, `--out`
+Flags: `--holdout-label`, `--json`, `--max-regression`, `--out`, `--require-gain`
 
 ## promptarena config-inspect
 
