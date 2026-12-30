@@ -79,6 +79,7 @@ The main duplex configuration object.
 | `timeout` | string | `"10m"` | Maximum session duration (Go duration format) |
 | `turn_detection` | [TurnDetectionConfig](#turndetectionconfig) | Omitted: client-side VAD | Turn boundary detection settings |
 | `resilience` | [DuplexResilienceConfig](#duplexresilienceconfig) | See below | Error handling and retry behavior |
+| `cues` | [DuplexCuesConfig](#duplexcuesconfig) | Omitted: a short tone, or the session's own voice | How a guardrail's message is spoken |
 
 ### Example
 
@@ -195,6 +196,29 @@ resilience:
 ```
 
 With `false`, the final turn must complete without session termination.
+
+---
+
+## DuplexCuesConfig
+
+Sets the voice and the stored audio of [spoken guardrail messages](#spoken-guardrail-messages).
+
+| Field | Type | Default | Description |
+|-------|------|---------|-------------|
+| `voice` | string | Omitted: a short tone | Id of a voice in the [voice catalog](#voice-catalog). Not used on OpenAI Realtime, which speaks the message in the session's own voice |
+| `clips_dir` | string | Omitted: kept in memory | Directory that keeps the spoken messages, relative to the arena config. Each message is a `.pcm` file and a `.json` file that names its text and voice |
+| `read_only` | boolean | `false` | Leaves `clips_dir` unchanged. The directory must exist. A message it lacks is still rendered |
+
+### Example
+
+```yaml
+duplex:
+  cues:
+    voice: guard
+    clips_dir: cue-clips
+```
+
+Run it once, then commit `cue-clips` and set `read_only: true`. Later runs play the same audio and make no TTS call for a message the directory holds.
 
 ---
 
@@ -429,10 +453,10 @@ When a guardrail replaces a spoken reply with its message, the listener hears th
 | Provider | What plays |
 |----------|------------|
 | OpenAI Realtime | The message, in the session's own voice |
-| Gemini Live | A short tone. The message is in the transcript |
+| Gemini Live | The message, in the voice set by [`cues.voice`](#duplexcuesconfig). Without one, a short tone. The message is in the transcript either way |
 | A session with text replies, such as `mock-duplex` | Nothing. The message is in the transcript |
 
-OpenAI bills for speaking the messages. Arena has them spoken when the session starts, so that a message can play without a delay, and keeps the audio for the later runs of the same process in that voice. The run that had them spoken carries the cost, whether or not a guardrail fired: it is in the run's `Cost`, under the capability `cue` in `breakdown`.
+OpenAI and hosted TTS services bill for speaking the messages. Arena has them spoken when the session starts, so that a message can play without a delay, and keeps the audio for the later runs of the same process in that voice, or in `cues.clips_dir` for later processes too. The run that had them spoken carries the cost, whether or not a guardrail fired: it is in the run's `Cost`, under the capability `cue` in `breakdown`.
 
 ---
 

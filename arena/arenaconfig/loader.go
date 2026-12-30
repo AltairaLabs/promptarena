@@ -978,6 +978,9 @@ func (c *Config) validateScenarioVoices() error {
 		if scenario.Voice != "" {
 			ids = []string{scenario.Voice}
 		}
+		if scenario.Duplex != nil && scenario.Duplex.Cues != nil && scenario.Duplex.Cues.Voice != "" {
+			ids = append(slices.Clone(ids), scenario.Duplex.Cues.Voice)
+		}
 		for _, id := range ids {
 			if _, err := c.ResolveVoice(id); err != nil {
 				return fmt.Errorf("scenario %s: %w", name, err)

@@ -1,6 +1,7 @@
 package arenaconfig
 
 import (
+	"errors"
 	"fmt"
 	"time"
 
@@ -1072,6 +1073,25 @@ type DuplexConfig struct {
 	TurnDetection *TurnDetectionConfig `json:"turn_detection,omitempty" yaml:"turn_detection,omitempty"`
 	// Resilience configures error handling and retry behavior.
 	Resilience *DuplexResilienceConfig `json:"resilience,omitempty" yaml:"resilience,omitempty"`
+	// Cues configures how the session speaks a guardrail's message.
+	Cues *DuplexCuesConfig `json:"cues,omitempty" yaml:"cues,omitempty"`
+}
+
+// DuplexCuesConfig configures the audio a duplex session plays when a
+// guardrail replaces a spoken reply with its message.
+type DuplexCuesConfig struct {
+	// Voice is the id of the arena voice (spec.voices) that speaks the
+	// message, for a session that can't speak it itself. OpenAI Realtime
+	// always uses the session's own voice. Without a voice, the session plays
+	// a short tone.
+	Voice string `json:"voice,omitempty" yaml:"voice,omitempty"`
+	// ClipsDir is a directory that keeps the rendered messages, relative to
+	// the arena config, so a message is rendered once and later runs play the
+	// same audio. Without it, they are kept in memory for the process.
+	ClipsDir string `json:"clips_dir,omitempty" yaml:"clips_dir,omitempty"`
+	// ReadOnly leaves clips_dir unchanged. A message it lacks is still
+	// rendered. The directory must exist.
+	ReadOnly bool `json:"read_only,omitempty" yaml:"read_only,omitempty"`
 }
 
 // DuplexResilienceConfig configures error handling and retry behavior for duplex streaming.
@@ -1120,6 +1140,9 @@ func (d *DuplexConfig) Validate() error {
 		if _, err := time.ParseDuration(d.Timeout); err != nil {
 			return fmt.Errorf("invalid duplex timeout format %q: %w", d.Timeout, err)
 		}
+	}
+	if d.Cues != nil && d.Cues.ReadOnly && d.Cues.ClipsDir == "" {
+		return errors.New("duplex cues: read_only needs clips_dir")
 	}
 
 	// Validate turn detection config

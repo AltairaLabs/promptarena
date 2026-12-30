@@ -413,11 +413,34 @@
         "resilience": {
           "$ref": "#/$defs/DuplexResilienceConfig",
           "description": "Resilience configures error handling and retry behavior."
+        },
+        "cues": {
+          "$ref": "#/$defs/DuplexCuesConfig",
+          "description": "Cues configures how the session speaks a guardrail's message."
         }
       },
       "additionalProperties": false,
       "type": "object",
       "description": "DuplexConfig enables duplex (bidirectional) streaming mode for a scenario."
+    },
+    "DuplexCuesConfig": {
+      "properties": {
+        "voice": {
+          "type": "string",
+          "description": "Voice is the id of the arena voice (spec.voices) that speaks the\nmessage, for a session that can't speak it itself. OpenAI Realtime\nalways uses the session's own voice. Without a voice, the session plays\na short tone."
+        },
+        "clips_dir": {
+          "type": "string",
+          "description": "ClipsDir is a directory that keeps the rendered messages, relative to\nthe arena config, so a message is rendered once and later runs play the\nsame audio. Without it, they are kept in memory for the process."
+        },
+        "read_only": {
+          "type": "boolean",
+          "description": "ReadOnly leaves clips_dir unchanged. A message it lacks is still\nrendered. The directory must exist."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "description": "DuplexCuesConfig configures the audio a duplex session plays when a guardrail replaces a spoken reply with its message."
     },
     "DuplexResilienceConfig": {
       "properties": {
