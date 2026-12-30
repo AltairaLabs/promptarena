@@ -5024,7 +5024,7 @@
         },
         "max_cost_usd": {
           "type": "number",
-          "description": "MaxCostUSD is the maximum cost in USD allowed per turn.\n0/unset means use the Arena default ($2.00). Never unlimited."
+          "description": "MaxCostUSD is the most one run may cost, in USD, over all its turns and\nsimulated users. A run that passes it stops and fails. In a composition\nit applies to each step on its own, so the steps together can cost more.\n0/unset means use the Arena default ($2.00). Never unlimited."
         },
         "max_identical_tool_calls": {
           "type": "integer",

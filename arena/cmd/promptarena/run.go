@@ -600,6 +600,7 @@ func convertToEngineRunResult(sr *statestore.RunResult) engine.RunResult {
 		SkipReason:   sr.SkipReason,
 		StopReason:   sr.StopReason,
 		StopLimit:    sr.StopLimit,
+		CostCapUSD:   sr.CostCapUSD,
 		SelfPlay:     sr.SelfPlay,
 		PersonaID:    sr.PersonaID,
 		UserFeedback: sr.UserFeedback,

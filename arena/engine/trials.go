@@ -5,11 +5,13 @@ import (
 	"fmt"
 	"sort"
 	"strings"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 )
 
@@ -201,7 +203,10 @@ type trialRunResult struct {
 	// accounts for it, which fails a run.
 	unexplainedViolation bool
 	cost                 float64
-	objectives           []ObjectiveOutcome
+	duration             time.Duration
+	// budgetStopped is set when the run stopped at its cost cap.
+	budgetStopped bool
+	objectives    []ObjectiveOutcome
 	// unreliableTurns holds the turns whose persona invented a specific.
 	unreliableTurns map[int]bool
 }
@@ -263,6 +268,8 @@ func loadTrialResults(
 		collectTurnOutcomes(&tr, rr.Messages)
 		tr.unexplainedViolation = len(rr.Violations) > 0 && len(tr.assertionResults) == 0
 		tr.cost = rr.Cost.TotalCost
+		tr.duration = rr.Duration
+		tr.budgetStopped = rr.StopLimit == limits.LimitMaxCostUSD
 		tr.objectives = ObjectiveOutcomes(rr.ConversationAssertions.Results)
 		tr.unreliableTurns = UnreliableTurns(rr.ConversationAssertions.Results)
 
@@ -394,9 +401,14 @@ func turnThreshold(result map[string]interface{}) float64 {
 func computeTrialResults(trials []trialRunResult) *TrialResults {
 	// Overall pass/fail per trial
 	overallResults := make([]bool, len(trials))
-	errored := 0
+	errored, budgetStopped := 0, 0
+	var took time.Duration
 	for i, t := range trials {
 		overallResults[i] = t.allPassed
+		took += t.duration
+		if t.budgetStopped {
+			budgetStopped++
+		}
 		if t.conversationError {
 			errored++
 		}
@@ -427,7 +439,17 @@ func computeTrialResults(trials []trialRunResult) *TrialResults {
 		InconclusiveTrials: countWithoutVerdict(trials),
 		TotalCost:          totalTrialCost(trials),
 		Objectives:         objectiveTrialStats(trials),
+
+		BudgetStoppedTrials: budgetStopped,
+		AverageSeconds:      averageSeconds(took, len(trials)),
 	}
+}
+
+func averageSeconds(total time.Duration, n int) float64 {
+	if n == 0 {
+		return 0
+	}
+	return total.Seconds() / float64(n)
 }
 
 // cutShort records the trials a run guard kept from starting. A group that

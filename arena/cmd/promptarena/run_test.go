@@ -71,9 +71,11 @@ func TestConvertToEngineRunResult(t *testing.T) {
 
 		capped := convertToEngineRunResult(&statestore.RunResult{
 			RunID: "capped", Error: "max rounds (2) exceeded", StopReason: "budget_exhausted", StopLimit: "max_rounds",
+			CostCapUSD: 0.5,
 		})
 		assert.Equal(t, "budget_exhausted", capped.StopReason)
 		assert.Equal(t, "max_rounds", capped.StopLimit)
+		assert.InDelta(t, 0.5, capped.CostCapUSD, 1e-9)
 	})
 
 	t.Run("basic conversion without roles", func(t *testing.T) {

@@ -8,7 +8,8 @@ import (
 	"math"
 	"slices"
 	"strings"
-	"time"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/results"
@@ -49,6 +50,9 @@ type Report struct {
 	Practice  Total `json:"other"`
 	Baseline  Usage `json:"baseline"`
 	Candidate Usage `json:"candidate"`
+	// BudgetsDiffer are the scenarios that ran under a different cost cap on
+	// each side, which makes the comparison uneven.
+	BudgetsDiffer []string `json:"budgets_differ,omitempty"`
 }
 
 // Scenario is one scenario on both sides, over every provider and region it
@@ -96,19 +100,41 @@ type Total struct {
 	Change      *float64 `json:"change"`
 }
 
-// Usage is what one result set took.
+// Usage is what one result set took, and what it got for it.
 type Usage struct {
 	Trials       int     `json:"trials"`
 	TotalCost    float64 `json:"total_cost"`
 	CostPerTrial float64 `json:"cost_per_trial"`
-	// AverageSeconds is the mean duration of the runs the results hold. A
-	// scenario run with trials keeps one trial's duration per provider.
+	// AverageSeconds is the mean duration of the trials. Results written before
+	// trials recorded theirs give the one trial that stands for its group.
 	AverageSeconds float64 `json:"average_seconds"`
+
+	// Passed counts the trials that passed, and Inconclusive those that reached
+	// no verdict.
+	Passed       int `json:"passed"`
+	Inconclusive int `json:"inconclusive"`
+	// BudgetStopped counts the trials stopped at their cost cap. They count as
+	// failures.
+	BudgetStopped int `json:"budget_stopped"`
+	// PassRate is the share that passed of all trials that reached a verdict,
+	// nil when none did. Unlike Total, a scenario with more trials weighs more.
+	// PassRateLow and PassRateHigh are its 95% Wilson score interval.
+	PassRate     *float64 `json:"pass_rate"`
+	PassRateLow  *float64 `json:"pass_rate_low"`
+	PassRateHigh *float64 `json:"pass_rate_high"`
+	// CostPerSuccess is the cost of every trial, failed ones included, over the
+	// number that passed; nil when none did.
+	CostPerSuccess *float64 `json:"cost_per_success"`
+	// MinCostCapUSD and MaxCostCapUSD are the lowest and highest cost cap a run
+	// was given, 0 when the results record none.
+	MinCostCapUSD float64 `json:"min_cost_cap_usd,omitempty"`
+	MaxCostCapUSD float64 `json:"max_cost_cap_usd,omitempty"`
 }
 
 // Compare compares candidate with baseline.
 func Compare(baseline, candidate []engine.RunResult, holdout Label) *Report {
-	r := &Report{Baseline: usage(baseline), Candidate: usage(candidate), Scenarios: []Scenario{}}
+	r := &Report{Baseline: usage(baseline), Candidate: usage(candidate), Scenarios: []Scenario{},
+		BudgetsDiffer: budgetsDiffer(baseline, candidate)}
 	if holdout.Key != "" {
 		r.HoldoutLabel = &holdout
 	}
@@ -209,30 +235,91 @@ func total(scenarios []Scenario, heldOut bool) Total {
 
 func usage(set []engine.RunResult) Usage {
 	var u Usage
-	var took time.Duration
-	runs := 0
+	var seconds float64
+	all := &Side{}
 	for i := range set {
 		r := &set[i]
 		if r.Skipped {
 			continue
 		}
-		runs++
-		took += r.Duration
+		before := all.Trials
+		all.add(r)
+		n := all.Trials - before
+		u.addCostCap(r.CostCapUSD)
 		if t := r.TrialResults; t != nil {
-			u.Trials += t.TrialCount
+			average := t.AverageSeconds
+			if average == 0 {
+				average = r.Duration.Seconds()
+			}
+			seconds += average * float64(n)
 			u.TotalCost += t.TotalCost
+			u.BudgetStopped += t.BudgetStoppedTrials
 			continue
 		}
-		u.Trials++
+		seconds += r.Duration.Seconds()
 		u.TotalCost += r.Cost.TotalCost
+		if r.StopLimit == limits.LimitMaxCostUSD {
+			u.BudgetStopped++
+		}
 	}
+	u.Trials, u.Passed, u.Inconclusive = all.Trials, all.Passed, all.Inconclusive
 	if u.Trials > 0 {
 		u.CostPerTrial = u.TotalCost / float64(u.Trials)
+		u.AverageSeconds = seconds / float64(u.Trials)
 	}
-	if runs > 0 {
-		u.AverageSeconds = took.Seconds() / float64(runs)
+	if n := all.judged(); n > 0 {
+		low, high := wilson(u.Passed, n)
+		u.PassRate, u.PassRateLow, u.PassRateHigh = ptr(float64(u.Passed)/float64(n)), &low, &high
+	}
+	if u.Passed > 0 {
+		u.CostPerSuccess = ptr(u.TotalCost / float64(u.Passed))
 	}
 	return u
+}
+
+func (u *Usage) addCostCap(limit float64) {
+	if limit <= 0 {
+		return
+	}
+	if u.MinCostCapUSD == 0 || limit < u.MinCostCapUSD {
+		u.MinCostCapUSD = limit
+	}
+	u.MaxCostCapUSD = max(u.MaxCostCapUSD, limit)
+}
+
+// wilson returns the 95% Wilson score interval for passed out of n. It stays
+// within 0 and 1 and holds up with few trials.
+func wilson(passed, n int) (low, high float64) {
+	const z = 1.959964
+	p, count := float64(passed)/float64(n), float64(n)
+	scale := 1 + z*z/count
+	center := (p + z*z/(2*count)) / scale //nolint:mnd // the formula
+	margin := z / scale * math.Sqrt(p*(1-p)/count+z*z/(4*count*count))
+	return max(0, center-margin), min(1, center+margin)
+}
+
+// costCaps returns the cost cap of each scenario whose results record one.
+func costCaps(set []engine.RunResult) map[string]float64 {
+	caps := map[string]float64{}
+	for i := range set {
+		if limit := set[i].CostCapUSD; limit > 0 {
+			caps[set[i].ScenarioID] = limit
+		}
+	}
+	return caps
+}
+
+// budgetsDiffer returns the scenarios whose cost cap is known on both sides and
+// is not the same.
+func budgetsDiffer(baseline, candidate []engine.RunResult) []string {
+	var ids []string
+	base, cand := costCaps(baseline), costCaps(candidate)
+	for _, id := range slices.Sorted(maps.Keys(base)) {
+		if limit, ok := cand[id]; ok && limit != base[id] {
+			ids = append(ids, id)
+		}
+	}
+	return ids
 }
 
 func ptr(f float64) *float64 { return &f }
