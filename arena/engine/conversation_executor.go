@@ -471,13 +471,16 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		ToolCatalog:           req.ToolCatalog,
 		ToolScope:             req.ToolScope,
 		SkillInstructions:     req.SkillInstructions,
-		ToolRegistry:          req.ToolRegistry,    //nolint:staticcheck // forwards the deprecated v2.9.0 field
-		SkillToolGrants:       req.SkillToolGrants, //nolint:staticcheck // forwards the deprecated v2.9.0 field
-		SelfPlayUserTemp:      positiveFloat32OrNil(scenarioTurn.UserTemp),
-		SelfPlaySeed:          seedOrNil(scenarioTurn.Seed),
-		SelfPlayTransforms:    scenarioTurn.Transforms,
-		SelfPlayTrial:         req.TrialIndex,
-		SelfPlayRunSeed:       req.Config.Defaults.Seed,
+
+		ForgetDeactivatedSkills: req.ForgetDeactivatedSkills,
+
+		ToolRegistry:       req.ToolRegistry,    //nolint:staticcheck // forwards the deprecated v2.9.0 field
+		SkillToolGrants:    req.SkillToolGrants, //nolint:staticcheck // forwards the deprecated v2.9.0 field
+		SelfPlayUserTemp:   positiveFloat32OrNil(scenarioTurn.UserTemp),
+		SelfPlaySeed:       seedOrNil(scenarioTurn.Seed),
+		SelfPlayTransforms: scenarioTurn.Transforms,
+		SelfPlayTrial:      req.TrialIndex,
+		SelfPlayRunSeed:    req.Config.Defaults.Seed,
 	}
 }
 

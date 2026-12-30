@@ -83,16 +83,18 @@ spec:
 	assert.Contains(t, err.Error(), "state_store.type: file")
 }
 
-const runtimeIgnoredSuffix = " is ignored: Arena reads only runtime.evals, runtime.hooks and runtime.sandboxes"
+const runtimeIgnoredSuffix = " is ignored: " +
+	"Arena reads only runtime.evals, runtime.hooks, runtime.sandboxes and runtime.skills.deactivate"
 
-// Arena reads only runtime.evals, runtime.hooks and runtime.sandboxes; every
-// other set runtime field is warned about by name, and the read ones are not.
+// Arena reads only runtime.evals, runtime.hooks, runtime.sandboxes and
+// runtime.skills.deactivate; every other set runtime field is warned about by name, and the read ones are not.
 func TestIgnoredRuntimeFieldWarnings(t *testing.T) {
 	assert.Empty(t, (&Config{}).ignoredRuntimeFieldWarnings())
 	assert.Empty(t, (&Config{Runtime: &config.RuntimeConfigSpec{
 		Evals:     map[string]*config.ExecBinding{"probe": {Command: "x"}},
 		Hooks:     map[string]*config.ExecHook{"h": {Hook: "session"}},
 		Sandboxes: map[string]*config.SandboxConfig{"s": {Mode: "direct"}},
+		Skills:    &config.SkillsConfig{Deactivate: "noop"},
 		// Present but empty counts as unset.
 		Providers: []config.Provider{},
 	}}).ignoredRuntimeFieldWarnings())
@@ -102,11 +104,13 @@ func TestIgnoredRuntimeFieldWarnings(t *testing.T) {
 		Providers:    []config.Provider{{ID: "p"}},
 		StateStore:   &config.StateStoreConfig{Type: "memory"},
 		ToolSelector: "narrow",
+		Skills:       &config.SkillsConfig{Selector: "pick", Deactivate: "noop"},
 	}}
 	assert.Equal(t, []string{
 		"runtime.providers" + runtimeIgnoredSuffix,
 		"runtime.state_store" + runtimeIgnoredSuffix,
 		"runtime.tool_selector" + runtimeIgnoredSuffix,
+		"runtime.skills.selector" + runtimeIgnoredSuffix,
 	}, cfg.ignoredRuntimeFieldWarnings())
 }
 
