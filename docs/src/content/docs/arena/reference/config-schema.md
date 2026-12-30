@@ -488,9 +488,10 @@ clients:
 `runtime` takes a PromptKit runtime config spec: the `spec` of a standalone
 `RuntimeConfig` resource, whose schema is
 `schemas/v1alpha1/runtime-config.json`. Arena reads three of its fields:
-`evals` (below), `hooks` and `sandboxes`. Only session hooks run; a
-`provider`, `tool` or `eval` hook fails when Arena builds the engine. For an
-eval program, bind it under `runtime.evals` instead. The schema accepts the
+`evals` (below), `hooks` and `sandboxes`. Only session hooks run:
+`promptarena validate` reports a `provider`, `tool` or `eval` hook as an error,
+and `promptarena run` refuses to start. For an eval program, bind it under
+`runtime.evals` instead. The schema accepts the
 spec's other fields, such as `providers`, `state_store` and `logging`, so a
 runtime config can be shared with the SDK, but Arena ignores them: loading the
 config and `promptarena validate` warn for each one that is set, naming it.

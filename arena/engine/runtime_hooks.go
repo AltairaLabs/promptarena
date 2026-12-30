@@ -1,12 +1,10 @@
 package engine
 
 import (
+	"errors"
 	"fmt"
-	"sort"
-	"strings"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
-	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks/execconfig"
 )
 
 // applyRuntimeHooks wires the pass-through runtime config (config.Runtime) into
@@ -23,7 +21,7 @@ func (e *Engine) applyRuntimeHooks() error {
 		return nil
 	}
 	rc := e.config.Runtime
-	if err := rejectEvalHooks(rc.Hooks); err != nil {
+	if err := errors.Join(e.config.UnsupportedRuntimeHooks()...); err != nil {
 		return err
 	}
 
@@ -31,13 +29,10 @@ func (e *Engine) applyRuntimeHooks() error {
 	if err != nil {
 		return fmt.Errorf("resolving sandboxes: %w", err)
 	}
-	provider, tool, session, err := hooks.BuildExecHooks(rc.Hooks, sandboxes)
+	// Only session hooks are left: UnsupportedRuntimeHooks refused the others.
+	_, _, session, err := hooks.BuildExecHooks(rc.Hooks, sandboxes)
 	if err != nil {
 		return err
-	}
-	if len(provider) > 0 || len(tool) > 0 {
-		return fmt.Errorf("arena config currently supports only session-type runtime hooks; " +
-			"provider/tool hooks are not yet wired into the per-turn pipeline")
 	}
 	if len(session) == 0 {
 		return nil
@@ -49,24 +44,4 @@ func (e *Engine) applyRuntimeHooks() error {
 	}
 	e.WithSessionHooks(hooks.NewRegistry(opts...))
 	return nil
-}
-
-// rejectEvalHooks fails on any `hook: eval` binding. hooks.BuildExecHooks
-// leaves eval hooks to the caller, and Arena does not wire them: its eval
-// runner also runs every assertion and self-play objective check, so an eval
-// hook would fire for far more than pack evals. Rather than drop the binding
-// silently, say so. Names are sorted so the error is stable.
-func rejectEvalHooks(bindings map[string]*execconfig.ExecHook) error {
-	var names []string
-	for name, b := range bindings {
-		if b != nil && b.Hook == hooks.HookTypeEval {
-			names = append(names, name)
-		}
-	}
-	if len(names) == 0 {
-		return nil
-	}
-	sort.Strings(names)
-	return fmt.Errorf("arena config does not support eval-type runtime hooks (%s); "+
-		"use runtime.evals to bind an eval type to a program instead", strings.Join(names, ", "))
 }

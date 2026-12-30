@@ -62,7 +62,7 @@ func TestApplyRuntimeHooks_RejectsEvalHooks(t *testing.T) {
 	if err == nil {
 		t.Fatal("eval hook should be rejected, not silently dropped")
 	}
-	for _, want := range []string{"eval-type runtime hooks (score-a, score-b)", "runtime.evals"} {
+	for _, want := range []string{`runtime.hooks["score-a"]`, `runtime.hooks["score-b"]`, "use runtime.evals"} {
 		if !strings.Contains(err.Error(), want) {
 			t.Fatalf("error %q should contain %q", err, want)
 		}
