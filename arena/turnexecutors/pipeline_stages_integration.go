@@ -7,6 +7,7 @@ import (
 	"time"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/inference"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/skills"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
 
@@ -315,6 +316,11 @@ func buildProviderConfig(req *TurnRequest) *stage.ProviderConfig {
 	cfg.Toolset = req.Toolset
 	cfg.CallOrigin = CallOriginFor(req.RunID, req.ConversationID)
 	cfg.RequestMessages = withoutStoredSystemPrompt
+	if req.ForgetDeactivatedSkills {
+		cfg.RequestMessages = func(msgs []types.Message) []types.Message {
+			return skills.WithoutForgottenInstructions(withoutStoredSystemPrompt(msgs))
+		}
+	}
 	cfg.ApprovalChecker = approvalChecker(req)
 	return cfg
 }

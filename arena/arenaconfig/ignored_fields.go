@@ -87,8 +87,13 @@ func warnProviderLabels(filename string) {
 }
 
 // runtimeFieldsArenaReads are the spec.runtime fields Arena consumes:
-// evals (exec eval handlers), hooks and sandboxes (runtime hooks).
-var runtimeFieldsArenaReads = map[string]bool{"evals": true, "hooks": true, "sandboxes": true}
+// evals (exec eval handlers), hooks and sandboxes (runtime hooks), and skills
+// (its deactivate mode only: see ignoredRuntimeFieldWarnings).
+var runtimeFieldsArenaReads = map[string]bool{"evals": true, "hooks": true, "sandboxes": true, "skills": true}
+
+// runtimeIgnoredFormat is the warning for a runtime field Arena does not read.
+const runtimeIgnoredFormat = "runtime.%s is ignored: " +
+	"Arena reads only runtime.evals, runtime.hooks, runtime.sandboxes and runtime.skills.deactivate"
 
 // ignoredRuntimeFieldWarnings warns once per set spec.runtime field Arena does
 // not read. They are warnings, not errors: a runtime config shared with the
@@ -105,8 +110,10 @@ func (c *Config) ignoredRuntimeFieldWarnings() []string {
 		if name == "" || name == "-" || runtimeFieldsArenaReads[name] || isEmptyValue(v.Field(i)) {
 			continue
 		}
-		out = append(out, fmt.Sprintf(
-			"runtime.%s is ignored: Arena reads only runtime.evals, runtime.hooks and runtime.sandboxes", name))
+		out = append(out, fmt.Sprintf(runtimeIgnoredFormat, name))
+	}
+	if c.Runtime.Skills != nil && c.Runtime.Skills.Selector != "" {
+		out = append(out, fmt.Sprintf(runtimeIgnoredFormat, "skills.selector"))
 	}
 	return out
 }

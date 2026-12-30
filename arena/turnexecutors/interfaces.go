@@ -224,6 +224,11 @@ type TurnRequest struct {
 	// state (skills.Executor.PreloadedInstructions).
 	SkillInstructions func() string
 
+	// ForgetDeactivatedSkills leaves the instructions of a skill the model
+	// deactivated out of what later calls send it
+	// (skills.DeactivateRevokeAndForget). The stored transcript keeps them.
+	ForgetDeactivatedSkills bool
+
 	// ToolRegistry, when non-nil, replaces the engine-wide registry for this
 	// turn's tool execution and consent lookups.
 	//

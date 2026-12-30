@@ -198,6 +198,10 @@ type ConversationRequest struct {
 	// skills. Threaded onto every TurnRequest.
 	SkillInstructions func() string
 
+	// ForgetDeactivatedSkills stops sending the model the instructions of a
+	// skill it deactivated. Threaded onto every TurnRequest.
+	ForgetDeactivatedSkills bool
+
 	// ToolRegistry is threaded onto every TurnRequest.ToolRegistry.
 	//
 	// Deprecated: set Toolset.

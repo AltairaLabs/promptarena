@@ -951,10 +951,20 @@ func discoverSkills(cfg *arenaconfig.Config, toolRegistry *tools.Registry) (*Ski
 	}
 	packTools := packToolNames(toolRegistry)
 
+	deactivate := skills.DeactivateRevoke
+	if cfg.Runtime != nil && cfg.Runtime.Skills != nil {
+		mode, err := skills.ParseDeactivateMode(cfg.Runtime.Skills.Deactivate)
+		if err != nil {
+			return nil, fmt.Errorf("runtime.%w", err)
+		}
+		deactivate = mode
+	}
+
 	execCfg := skills.ExecutorConfig{
-		Registry:  reg,
-		ConfigDir: skillsConfigDir,
-		PackTools: packTools,
+		Registry:   reg,
+		ConfigDir:  skillsConfigDir,
+		PackTools:  packTools,
+		Deactivate: deactivate,
 	}
 
 	// One executor for the whole engine. From v2.3.0 it holds no conversation

@@ -590,7 +590,9 @@ func (e *Engine) executeScenarioRun(
 		runTransExec = e.workflowTransExec.TransitionExecutor(runID)
 		e.workflowTransExec.SetOnStateChange(runID, runTools.stateChanged)
 	}
-	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCPToolsFromContext(runCtx))
+	sessionMCP := sessionMCPToolsFromContext(runCtx)
+	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCP)
+	e.reportUnknownSkillGrants(runCtx, runEmitter, sessionMCP)
 	// Hand evals the run's identity; exec evals receive it, with the
 	// sandboxes, as context.metadata.arena.
 	runCtx = withEvalRunInfo(runCtx, &evalRunInfo{
@@ -799,6 +801,7 @@ func (e *Engine) buildConversationRequest(
 		req.ToolScope = runTools.memoryScope
 		if runTools.activeSet != nil {
 			req.SkillInstructions = runTools.skillInstructions
+			req.ForgetDeactivatedSkills = runTools.forgetsDeactivatedSkills()
 		}
 	}
 

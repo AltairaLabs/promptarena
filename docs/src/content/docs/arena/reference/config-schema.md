@@ -487,14 +487,33 @@ clients:
 
 `runtime` takes a PromptKit runtime config spec: the `spec` of a standalone
 `RuntimeConfig` resource, whose schema is
-`schemas/v1alpha1/runtime-config.json`. Arena reads three of its fields:
-`evals` (below), `hooks` and `sandboxes`. Only session hooks run:
+`schemas/v1alpha1/runtime-config.json`. Arena reads four of its fields:
+`evals` and `skills.deactivate` (below), `hooks` and `sandboxes`. Only session hooks run:
 `promptarena validate` reports a `provider`, `tool` or `eval` hook as an error,
 and `promptarena run` refuses to start. For an eval program, bind it under
 `runtime.evals` instead. The schema accepts the
 spec's other fields, such as `providers`, `state_store` and `logging`, so a
 runtime config can be shared with the SDK, but Arena ignores them: loading the
 config and `promptarena validate` warn for each one that is set, naming it.
+
+#### `runtime.skills`
+
+`deactivate` sets what happens when the model calls `skill__deactivate`:
+
+| Value | Effect |
+| --- | --- |
+| `revoke` (default) | The model can't call the skill's tools. The skill's instructions stay in the conversation. |
+| `noop` | The call succeeds and changes nothing. |
+| `revoke_and_forget` | As `revoke`, and the skill's instructions are left out of what the model is sent from then on. The saved transcript keeps them. |
+
+```yaml
+spec:
+  runtime:
+    skills:
+      deactivate: revoke_and_forget
+```
+
+Arena ignores `skills.selector` and warns when it is set.
 
 #### `runtime.evals`
 
