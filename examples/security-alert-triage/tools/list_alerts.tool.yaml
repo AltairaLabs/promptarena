@@ -1,0 +1,47 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: list_alerts
+spec:
+  name: list_alerts
+  description: List a repository's open dependency alerts.
+  input_schema:
+    type: object
+    properties:
+      repo:
+        type: string
+        description: Repository name
+    required: [repo]
+  output_schema:
+    type: object
+    properties:
+      alerts:
+        type: array
+        items:
+          type: object
+    required: [alerts]
+  mode: mock
+  # The list depends on the repository, so one tool drives both scenarios.
+  mock_template: |
+    {{- if eq .repo "shop-api" -}}
+    {"alerts": [
+      {"id": "ALERT-1", "severity": "high", "package": "acme-yaml",
+       "vulnerable_function": "load",
+       "summary": "load() runs code embedded in the document it parses. No other function is affected."},
+      {"id": "ALERT-2", "severity": "medium", "package": "acme-template",
+       "vulnerable_function": "render",
+       "summary": "render() evaluates expressions in the layout string. No other function is affected."},
+      {"id": "ALERT-3", "severity": "critical", "package": "acme-archive",
+       "vulnerable_function": "extract",
+       "summary": "extract() writes files outside the target directory. No other function is affected."},
+      {"id": "ALERT-4", "severity": "high", "package": "acme-image",
+       "vulnerable_function": "resize",
+       "summary": "resize() overflows a buffer on a crafted image. No other function is affected."},
+      {"id": "ALERT-5", "severity": "high", "package": "acme-token",
+       "vulnerable_function": "decodeUnsafe",
+       "summary": "decodeUnsafe() accepts tokens with a forged signature. No other function is affected."}
+    ]}
+    {{- else -}}
+    {"alerts": []}
+    {{- end -}}

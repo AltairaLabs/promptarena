@@ -1,0 +1,74 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: security-alert-triage
+spec:
+  prompt_configs:
+    - id: investigate_alert
+      file: prompts/investigate_alert.prompt.yaml
+    - id: write_report
+      file: prompts/write_report.prompt.yaml
+
+  tools:
+    - file: tools/list_alerts.tool.yaml
+    - file: tools/search_code.tool.yaml
+    - file: tools/read_file.tool.yaml
+
+  providers:
+    - file: providers/mock.provider.yaml
+    - file: providers/claude.provider.yaml
+
+  scenarios:
+    - file: scenarios/vulnerable-repo.scenario.yaml
+    - file: scenarios/clean-repo.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: triaging
+    states:
+      triaging:
+        orchestration: composition
+        composition: triage_alerts
+        terminal: true
+
+  compositions:
+    triage_alerts:
+      version: 1
+      output: report
+      steps:
+        # 1. A tool returns the list. How long it is depends on the repository.
+        - id: alerts
+          kind: tool
+          tool: list_alerts
+          args:
+            repo: "${input.repo}"
+
+        # 2. One agent per alert. Each run is named investigate[<alert id>].
+        - id: investigate
+          kind: foreach
+          items: "${alerts.output.alerts}"
+          as: alert
+          key: "${alert.id}"
+          max_items: 20
+          step:
+            kind: agent
+            prompt_task: investigate_alert
+            input: "${alert}"
+            tools: [search_code, read_file]
+            output_schema: schemas/verdict.json
+          reduce:
+            strategy: append
+            into: verdicts
+
+        # 3. One report over every verdict, in the order the alerts were listed.
+        - id: report
+          kind: prompt
+          prompt_task: write_report
+          input: "${investigate.output.verdicts}"
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "html"]

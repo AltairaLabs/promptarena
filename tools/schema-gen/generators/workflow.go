@@ -41,6 +41,9 @@ func applyWorkflowEnums(schema *jsonschema.Schema) {
 // keeps its copy unexported, so the spec is the only source to read it from.
 const compareOpsPointer = "/$defs/ComparePredicate/properties/op/enum"
 
+const stepKindDescription = "Step kind. The spec's kinds are suggested; " +
+	"a runtime may support additional vendor-namespaced kinds."
+
 // applyCompositionShapes repairs the composition definitions the reflector gets
 // wrong or leaves loose.
 //
@@ -52,8 +55,9 @@ const compareOpsPointer = "/$defs/ComparePredicate/properties/op/enum"
 //   - StepInput is a union of a "${...}" reference string and an object. Its Go
 //     type holds the two shapes in json:"-" fields, so the reflector saw no
 //     properties and emitted a closed empty object that rejects both.
-//   - A step requires id and kind. A termination predicate requires nothing:
-//     '{}' is the same as no termination (RFC 0020).
+//   - A step requires id and kind; a foreach's inner step requires only kind,
+//     and may not be a branch or another foreach. A termination predicate
+//     requires nothing: '{}' is the same as no termination (RFC 0020).
 func applyCompositionShapes(schema *jsonschema.Schema) {
 	if schema == nil || schema.Definitions == nil {
 		return
@@ -62,8 +66,16 @@ func applyCompositionShapes(schema *jsonschema.Schema) {
 		applyOpenTypeEnum(def, "kind", []string{
 			composition.KindPrompt, composition.KindAgent, composition.KindTool,
 			composition.KindBranch, composition.KindParallel,
-		}, "Step kind. The v1 kinds are suggested; a runtime may support additional vendor-namespaced kinds.")
+			composition.KindForeach, composition.KindAwaitEvent,
+		}, stepKindDescription)
 		def.Required = []string{"id", "kind"}
+	}
+	for _, def := range definitionsNamed(schema, "ForeachInnerStep") {
+		applyOpenTypeEnum(def, "kind", []string{
+			composition.KindPrompt, composition.KindAgent, composition.KindTool,
+			composition.KindParallel, composition.KindAwaitEvent,
+		}, stepKindDescription)
+		def.Required = []string{"kind"}
 	}
 	for _, def := range definitionsNamed(schema, "Reducer") {
 		applyOpenTypeEnum(def, "strategy", []string{

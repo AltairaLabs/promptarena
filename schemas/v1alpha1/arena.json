@@ -641,6 +641,10 @@
           "type": "string",
           "description": "Human-readable description of what this composition does."
         },
+        "durable": {
+          "type": "boolean",
+          "description": "When true, the run must survive orchestrator restarts, and a runtime that cannot guarantee that rejects the composition (RFC 0019)."
+        },
         "engine": {
           "type": "object",
           "description": "Runtime-specific configuration (e.g. budgets, telemetry, scheduling hints). Opaque escape hatch with no schema enforcement."
@@ -1507,6 +1511,95 @@
       "required": [
         "root"
       ]
+    },
+    "ForeachInnerStep": {
+      "properties": {
+        "args": {
+          "type": "object",
+          "description": "Argument bindings. Variables resolved against the composition's input and prior steps' outputs."
+        },
+        "branches": {
+          "items": {
+            "$ref": "#/$defs/Step"
+          },
+          "type": "array",
+          "description": "Parallel steps only: the steps to run concurrently (at least two)."
+        },
+        "description": {
+          "type": "string",
+          "description": "Human-readable description of what this step does."
+        },
+        "event": {
+          "type": "string",
+          "description": "Name of the event the step waits for."
+        },
+        "input": {
+          "$ref": "#/$defs/StepInput",
+          "description": "Optional input binding. Variables resolved against the composition's input and prior steps' outputs."
+        },
+        "kind": {
+          "anyOf": [
+            {
+              "enum": [
+                "prompt",
+                "agent",
+                "tool",
+                "parallel",
+                "await_event"
+              ]
+            },
+            {
+              "type": "string"
+            }
+          ],
+          "description": "Step kind. The spec's kinds are suggested; a runtime may support additional vendor-namespaced kinds."
+        },
+        "modifiers": {
+          "$ref": "#/$defs/StepModifiers",
+          "description": "Optional declarative modifiers (retry, eval attachment, timeout)."
+        },
+        "output_schema": {
+          "type": "string",
+          "description": "Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema."
+        },
+        "payload_schema": {
+          "type": "string",
+          "description": "Reference to a JSON Schema the event payload must conform to. A non-conforming delivery is rejected and the step keeps waiting."
+        },
+        "prompt_task": {
+          "type": "string",
+          "description": "Reference to a prompt key defined in the pack's prompts object."
+        },
+        "provider": {
+          "type": "string",
+          "description": "Key of the provider requirement that runs this step, overriding the provider of the step's prompt_task. Absent means the prompt's provider (RFC 0017)."
+        },
+        "reduce": {
+          "$ref": "#/$defs/Reducer",
+          "description": "Parallel steps only: how the branch outputs are merged."
+        },
+        "termination": {
+          "$ref": "#/$defs/TerminationPredicate",
+          "description": "Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020)."
+        },
+        "tool": {
+          "type": "string",
+          "description": "Reference to a tool key defined in the pack's tools object."
+        },
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Subset of the pack's tools available to this agent step. Acts as a per-step scoped tool registry."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "kind"
+      ],
+      "description": "The step a foreach runs once per element (RFC 0018). Same shape as a composition step, without 'id' or 'depends_on': its identity is derived from the enclosing foreach and the element. May not be a 'branch' or a 'foreach'."
     },
     "FragmentRef": {
       "properties": {
@@ -3588,7 +3681,7 @@
       "properties": {
         "into": {
           "type": "string",
-          "description": "Field name under which the merged result is placed on the parallel step's output. Subsequent steps reference it as ${\u003cparallelStepId\u003e.output.\u003cinto\u003e}."
+          "description": "Field name under which the merged result is placed on the parallel or foreach step's output. Subsequent steps reference it as ${\u003cstepId\u003e.output.\u003cinto\u003e}."
         },
         "strategy": {
           "anyOf": [
@@ -3612,7 +3705,7 @@
         "into",
         "strategy"
       ],
-      "description": "Names how a parallel block's branch outputs are merged into a single value (RFC 0010)."
+      "description": "Names how the outputs of a parallel's branches or a foreach's iterations are merged into a single value (RFC 0010, RFC 0018)."
     },
     "RelevanceConfig": {
       "properties": {
@@ -4425,6 +4518,10 @@
           "type": "object",
           "description": "Argument bindings. Variables resolved against the composition's input and prior steps' outputs."
         },
+        "as": {
+          "type": "string",
+          "description": "Name the inner step uses to read the current element, as '${\u003cas\u003e}' or '${\u003cas\u003e.field}'. Scoped to the inner step and to 'key'."
+        },
         "branches": {
           "items": {
             "$ref": "#/$defs/Step"
@@ -4447,6 +4544,10 @@
           "type": "string",
           "description": "Step ID to execute when the predicate evaluates false."
         },
+        "event": {
+          "type": "string",
+          "description": "Name of the event the step waits for."
+        },
         "id": {
           "type": "string",
           "description": "Stable identifier for this step. Must be unique within the composition. Used for output references, eval attachment, and trace records."
@@ -4454,6 +4555,14 @@
         "input": {
           "$ref": "#/$defs/StepInput",
           "description": "Optional input binding. Variables resolved against the composition's input and prior steps' outputs."
+        },
+        "items": {
+          "type": "string",
+          "description": "Reference to the list to iterate, e.g. '${input.services}'. Resolved once when the step starts; must resolve to an array."
+        },
+        "key": {
+          "type": "string",
+          "description": "Optional reference, evaluated per element, giving a stable identity, e.g. '${service.name}'. Must resolve to a non-empty string, unique within the list. The iteration's identity is '\u003cid\u003e[\u003ckey\u003e]'; without a key it is '\u003cid\u003e[\u003cindex\u003e]'."
         },
         "kind": {
           "anyOf": [
@@ -4463,22 +4572,32 @@
                 "agent",
                 "tool",
                 "branch",
-                "parallel"
+                "parallel",
+                "foreach",
+                "await_event"
               ]
             },
             {
               "type": "string"
             }
           ],
-          "description": "Step kind. The v1 kinds are suggested; a runtime may support additional vendor-namespaced kinds."
+          "description": "Step kind. The spec's kinds are suggested; a runtime may support additional vendor-namespaced kinds."
+        },
+        "max_items": {
+          "type": "integer",
+          "description": "Optional static upper bound on the list's length. A longer list fails the step before any iteration starts."
         },
         "modifiers": {
           "$ref": "#/$defs/StepModifiers",
-          "description": "Optional declarative modifiers (retry, eval attachment). Modifier semantics are runtime-defined."
+          "description": "Optional declarative modifiers (retry, eval attachment, timeout). Semantics of 'retry' and 'eval' are runtime-defined; 'timeout' is defined by RFC 0019."
         },
         "output_schema": {
           "type": "string",
           "description": "Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema."
+        },
+        "payload_schema": {
+          "type": "string",
+          "description": "Reference to a JSON Schema the event payload must conform to. A non-conforming delivery is rejected and the step keeps waiting."
         },
         "predicate": {
           "$ref": "#/$defs/Predicate",
@@ -4495,6 +4614,10 @@
         "reduce": {
           "$ref": "#/$defs/Reducer",
           "description": "Parallel steps only: how the branch outputs are merged."
+        },
+        "step": {
+          "$ref": "#/$defs/ForeachInnerStep",
+          "description": "Foreach steps only: the step to run for each item."
         },
         "termination": {
           "$ref": "#/$defs/TerminationPredicate",
@@ -4535,7 +4658,7 @@
           "type": "object"
         }
       ],
-      "description": "Input binding for a step (RFC 0010). May be a reference of the form '${path.to.value}' against the composition input ('${input.X}') or a prior step output ('${stepId.output.X}'), or an object combining literals and references."
+      "description": "Input binding for a step (RFC 0010). May be a reference of the form '${path.to.value}' against the composition input ('${input.X}') or a prior step output ('${stepId.output.X}'), or an object combining literals and references. Inside a foreach inner step, references may also start with the 'as' binding (RFC 0018)."
     },
     "StepModifiers": {
       "properties": {
@@ -4549,11 +4672,15 @@
         "retry": {
           "$ref": "#/$defs/StepModifiersRetry",
           "description": "Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020)."
+        },
+        "timeout": {
+          "$ref": "#/$defs/StepModifiersTimeout",
+          "description": "A deadline with a declared alternative: if the step has no outcome in time, waiting included, the 'on_timeout' step runs instead (RFC 0019). Top-level steps only. A plain time limit is runtime policy (RFC 0020). A runtime that does not implement it rejects the composition at load time."
         }
       },
       "additionalProperties": false,
       "type": "object",
-      "description": "Declarative annotations on a step. Semantics are runtime-defined."
+      "description": "Declarative annotations on a step. Semantics of 'retry' and 'eval' are runtime-defined; 'timeout' is defined by RFC 0019."
     },
     "StepModifiersRetry": {
       "properties": {
@@ -4566,6 +4693,22 @@
       "additionalProperties": false,
       "type": "object",
       "description": "Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020)."
+    },
+    "StepModifiersTimeout": {
+      "properties": {
+        "on_timeout": {
+          "type": "string"
+        },
+        "seconds": {
+          "type": "integer"
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "on_timeout",
+        "seconds"
+      ]
     },
     "StreamRetryBudgetConfig": {
       "properties": {

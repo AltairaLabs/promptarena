@@ -114,10 +114,32 @@ func TestArenaSchema_CompositionShapes(t *testing.T) {
 	defs := arenaSchemaDefs(t)
 
 	t.Run("step kind and reducer strategy are open enums", func(t *testing.T) {
-		for _, dp := range [][2]string{{"Step", "kind"}, {"Reducer", "strategy"}} {
+		for _, dp := range [][2]string{{"Step", "kind"}, {"ForeachInnerStep", "kind"}, {"Reducer", "strategy"}} {
 			if n := len(defProperty(t, defs, dp[0], dp[1]).AnyOf); n != 2 {
 				t.Errorf("%s.%s should be an open enum (anyOf with 2 branches), got %d", dp[0], dp[1], n)
 			}
+		}
+	})
+
+	t.Run("step kinds suggested are the ones the spec allows in each place", func(t *testing.T) {
+		for def, want := range map[string][]string{
+			"Step":             {"prompt", "agent", "tool", "branch", "parallel", "foreach", "await_event"},
+			"ForeachInnerStep": {"prompt", "agent", "tool", "parallel", "await_event"},
+		} {
+			got := enumStrings(t, defProperty(t, defs, def, "kind").AnyOf[0].Enum)
+			if !slices.Equal(got, want) {
+				t.Errorf("%s.kind suggests %v, want %v", def, got, want)
+			}
+		}
+	})
+
+	t.Run("a foreach's inner step requires a kind and takes no id", func(t *testing.T) {
+		def := defs["ForeachInnerStep"]
+		if !slices.Equal(def.Required, []string{"kind"}) {
+			t.Errorf("ForeachInnerStep required = %v, want [kind]", def.Required)
+		}
+		if _, ok := def.Properties.Get("id"); ok {
+			t.Error("ForeachInnerStep must not offer id: the runtime derives it")
 		}
 	})
 

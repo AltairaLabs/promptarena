@@ -164,6 +164,16 @@ Examples showcasing advanced PromptKit capabilities like human-in-the-loop workf
 
 - **Requires**: `OPENAI_API_KEY` (selfplay text) plus per-scenario TTS keys (`CARTESIA_API_KEY`, `ELEVENLABS_API_KEY`). No fully-mocked CI path — see README for details.
 
+### 13. **security-alert-triage**
+
+**Category**: Arena Testing
+**Purpose**: Runs one agent per item of a list that a tool returns
+
+- A composition with a `foreach` step over a tool's output
+- Mock replies scripted separately for each item, over several tool rounds
+- Assertions on one item's verdict and on the merged list
+- The same scenarios on a mock provider and on a real model
+
 ---
 
 ## Getting Started

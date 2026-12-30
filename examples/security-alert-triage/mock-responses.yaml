@@ -1,0 +1,60 @@
+# Scripted model replies, keyed by scenario name, then by step id.
+#
+# A foreach names each run <step id>[<key>], so every alert gets its own script.
+# A list holds one entry per model call: the agent makes its tool calls, sees the
+# real results of the mocked tools, and the next entry is its next reply.
+scenarios:
+  vulnerable-repo:
+    steps:
+      "investigate[ALERT-1]":
+        - tool_calls:
+            - name: search_code
+              arguments: { name: load }
+        - '{"alert_id":"ALERT-1","decision":"must_fix","evidence":"src/routes/import.js:6 passes req.body.document to yaml.load.","action":"Upgrade acme-yaml."}'
+
+      # Three rounds: the call sits in a wrapper, so the agent looks for its callers.
+      "investigate[ALERT-2]":
+        - tool_calls:
+            - name: search_code
+              arguments: { name: render }
+        - tool_calls:
+            - name: search_code
+              arguments: { name: buildMessage }
+        - tool_calls:
+            - name: read_file
+              arguments: { path: src/routes/preview.js }
+        - '{"alert_id":"ALERT-2","decision":"must_fix","evidence":"src/routes/preview.js:6 passes req.body.layout to buildMessage, which calls template.render.","action":"Upgrade acme-template."}'
+
+      "investigate[ALERT-3]":
+        - tool_calls:
+            - name: search_code
+              arguments: { name: acme-archive }
+        - '{"alert_id":"ALERT-3","decision":"safe_to_dismiss","evidence":"Only package.json:5 mentions acme-archive.","action":"Remove the unused dependency."}'
+
+      "investigate[ALERT-4]":
+        - tool_calls:
+            - name: search_code
+              arguments: { name: acme-image }
+            - name: search_code
+              arguments: { name: resize }
+        - '{"alert_id":"ALERT-4","decision":"safe_to_dismiss","evidence":"src/routes/upload.js:6 only calls readSize.","action":"Upgrade in the next routine update."}'
+
+      "investigate[ALERT-5]":
+        - tool_calls:
+            - name: search_code
+              arguments: { name: decodeUnsafe }
+        - '{"alert_id":"ALERT-5","decision":"safe_to_dismiss","evidence":"test/token.test.js:6 is the only call.","action":"Upgrade in the next routine update."}'
+
+      report: |
+        Fix now
+        - ALERT-1: user input reaches yaml.load. Upgrade acme-yaml.
+        - ALERT-2: user input reaches template.render through buildMessage. Upgrade acme-template.
+
+        Dismiss
+        - ALERT-3: acme-archive is never used.
+        - ALERT-4: resize is never called.
+        - ALERT-5: decodeUnsafe is only called from a test.
+
+  clean-repo:
+    steps:
+      report: "No open alerts."

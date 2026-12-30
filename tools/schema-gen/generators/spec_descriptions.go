@@ -21,7 +21,7 @@ import (
 // specDescriptionSources maps a generated $defs name to the spec nodes that
 // document it. The first pointer documents the definition itself; every pointer
 // is searched, in order, for a description of each property. A spec union (a
-// Step's five kinds, a Predicate's five shapes) is flattened into one generated
+// Step's seven kinds, a Predicate's five shapes) is flattened into one generated
 // type, so its property descriptions live on the variants.
 //
 // Each pointer is re-read on every run; one that stops resolving fails
@@ -36,6 +36,11 @@ var specDescriptionSources = map[string][]string{
 	"Step": {
 		"/$defs/Step", "/$defs/PromptStep", "/$defs/AgentStep",
 		"/$defs/ToolStep", "/$defs/BranchStep", "/$defs/ParallelStep",
+		"/$defs/ForeachStep", "/$defs/AwaitEventStep",
+	},
+	"ForeachInnerStep": {
+		"/$defs/ForeachInnerStep", "/$defs/PromptStep", "/$defs/AgentStep",
+		"/$defs/ToolStep", "/$defs/ParallelStep", "/$defs/AwaitEventStep",
 	},
 	"StepInput":            {"/$defs/StepInput"},
 	"StepModifiers":        {"/$defs/StepModifiers"},
@@ -68,17 +73,13 @@ var specDescriptionFallbacks = map[string]map[string]string{
 		"branches":    "Parallel steps only: the steps to run concurrently (at least two).",
 		"reduce":      "Parallel steps only: how the branch outputs are merged.",
 		"predicate":   "Branch steps only: the condition that selects then or else.",
-		// The kinds below arrive with PromptPack v1.11.0. Once go.mod reaches a
-		// PromptKit release that embeds it, add /$defs/ForeachStep and
-		// /$defs/AwaitEventStep to specDescriptionSources so the spec's own text
-		// is used; until then those pointers would not resolve.
-		"items":          "Foreach steps only: a reference to the list to run the inner step over.",
-		"as":             "Foreach steps only: the name the inner step reads the current item by.",
-		"key":            "Foreach steps only: an optional reference to a unique string that names each item.",
-		"max_items":      "Foreach steps only: the longest list the step accepts.",
-		"step":           "Foreach steps only: the step to run for each item.",
-		"event":          "Await_event steps only: the name of the event the step waits for.",
-		"payload_schema": "Await_event steps only: a reference to the JSON Schema the event's payload must match.",
+		"step":        "Foreach steps only: the step to run for each item.",
+	},
+	"ForeachInnerStep": {
+		"description": "Human-readable description of what this step does.",
+		"modifiers":   "Optional declarative modifiers (retry, eval attachment, timeout).",
+		"branches":    "Parallel steps only: the steps to run concurrently (at least two).",
+		"reduce":      "Parallel steps only: how the branch outputs are merged.",
 	},
 	"Predicate": {
 		"op":     "Comparison operator for a compare predicate (path, op, value).",

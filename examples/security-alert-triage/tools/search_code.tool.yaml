@@ -1,0 +1,102 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: search_code
+spec:
+  name: search_code
+  description: >-
+    Find every line in the repository's own files that uses a package or function
+    name. Give the name alone: "resize", not "image.resize".
+  input_schema:
+    type: object
+    properties:
+      name:
+        type: string
+        description: A package or function name
+    required: [name]
+  output_schema:
+    type: object
+    properties:
+      result:
+        type: string
+    required: [result]
+  mode: mock
+  # A mock answers only what it is given: any other name gets the last reply, which
+  # says so, because an agent reads an unexplained empty result as evidence.
+  mock_template: |
+    {{- if eq .name "acme-archive" -}}
+    package.json:5: "acme-archive": "3.0.1",
+    {{- else if eq .name "acme-image" -}}
+    package.json:6: "acme-image": "0.9.4",
+    src/routes/upload.js:2: const image = require('acme-image');
+    {{- else if eq .name "acme-template" -}}
+    package.json:7: "acme-template": "1.4.2",
+    src/lib/messages.js:1: const template = require('acme-template');
+    {{- else if eq .name "acme-token" -}}
+    package.json:8: "acme-token": "5.2.0",
+    src/auth.js:1: const token = require('acme-token');
+    test/token.test.js:2: const token = require('acme-token');
+    {{- else if eq .name "acme-yaml" -}}
+    package.json:9: "acme-yaml": "2.1.0",
+    src/routes/import.js:2: const yaml = require('acme-yaml');
+    {{- else if eq .name "load" -}}
+    src/routes/import.js:6: const catalog = yaml.load(req.body.document);
+    {{- else if eq .name "render" -}}
+    src/lib/messages.js:4: return template.render(layout, data);
+    {{- else if eq .name "extract" -}}
+    No matches.
+    {{- else if eq .name "resize" -}}
+    No matches.
+    {{- else if eq .name "decodeUnsafe" -}}
+    test/token.test.js:6: const claims = token.decodeUnsafe(fixture);
+    {{- else if eq .name "buildMessage" -}}
+    src/lib/messages.js:3: function buildMessage(layout, data) {
+    src/lib/messages.js:7: module.exports = { buildMessage };
+    src/routes/preview.js:2: const { buildMessage } = require('../lib/messages');
+    src/routes/preview.js:6: const html = buildMessage(req.body.layout, { seller: req.user.name });
+    {{- else if eq .name "readSize" -}}
+    src/routes/upload.js:6: const { width, height } = image.readSize(Buffer.from(req.body.image, 'base64'));
+    {{- else if eq .name "verify" -}}
+    src/auth.js:4: req.user = token.verify(req.headers.authorization, process.env.KEY);
+    {{- else if eq .name "authenticate" -}}
+    src/app.js:5: app.use(require('./auth').authenticate);
+    src/auth.js:3: function authenticate(req, res, next) {
+    src/auth.js:8: module.exports = { authenticate };
+    {{- else if eq .name "express" -}}
+    package.json:10: "express": "4.21.0"
+    src/app.js:1: const express = require('express');
+    src/app.js:3: const app = express();
+    src/app.js:4: app.use(express.json());
+    src/routes/import.js:1: const router = require('express').Router();
+    src/routes/preview.js:1: const router = require('express').Router();
+    src/routes/upload.js:1: const router = require('express').Router();
+    {{- else if eq .name "router" -}}
+    src/routes/import.js:1: const router = require('express').Router();
+    src/routes/import.js:5: router.post('/import', (req, res) => {
+    src/routes/import.js:10: module.exports = router;
+    src/routes/preview.js:1: const router = require('express').Router();
+    src/routes/preview.js:5: router.post('/preview', (req, res) => {
+    src/routes/preview.js:10: module.exports = router;
+    src/routes/upload.js:1: const router = require('express').Router();
+    src/routes/upload.js:5: router.post('/upload', (req, res) => {
+    src/routes/upload.js:10: module.exports = router;
+    {{- else if eq .name "require" -}}
+    src/app.js:1: const express = require('express');
+    src/app.js:5: app.use(require('./auth').authenticate);
+    src/app.js:6: app.use(require('./routes/import'));
+    src/app.js:7: app.use(require('./routes/preview'));
+    src/app.js:8: app.use(require('./routes/upload'));
+    src/auth.js:1: const token = require('acme-token');
+    src/lib/messages.js:1: const template = require('acme-template');
+    src/routes/import.js:1: const router = require('express').Router();
+    src/routes/import.js:2: const yaml = require('acme-yaml');
+    src/routes/preview.js:1: const router = require('express').Router();
+    src/routes/preview.js:2: const { buildMessage } = require('../lib/messages');
+    src/routes/upload.js:1: const router = require('express').Router();
+    src/routes/upload.js:2: const image = require('acme-image');
+    test/token.test.js:1: const fs = require('fs');
+    test/token.test.js:2: const token = require('acme-token');
+    {{- else -}}
+    That name is not in the index. The index covers package and function names.
+    {{- end -}}

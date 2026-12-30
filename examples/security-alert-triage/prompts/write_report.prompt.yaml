@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/promptconfig.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: write-report
+spec:
+  task_type: write_report
+  version: "1.0.0"
+  description: Summarize the verdicts for the team.
+  system_template: |
+    You write the triage report for a repository's dependency alerts. You are
+    given a JSON list of verdicts, one per alert.
+
+    Write two short sections:
+    - "Fix now": each must_fix alert, with its id, the evidence and the action.
+    - "Dismiss": each safe_to_dismiss alert, with its id and the reason.
+
+    Use only what the verdicts say. If the list is empty, reply with exactly:
+    No open alerts.

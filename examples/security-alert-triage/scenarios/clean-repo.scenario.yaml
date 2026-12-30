@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: clean-repo
+spec:
+  id: clean-repo
+  task_type: ""
+  description: No open alerts, so no agent runs and the report still does.
+  turns:
+    - role: user
+      content: '{"repo": "docs-site"}'
+      assertions:
+        - type: composition_step_output
+          params:
+            step: investigate
+            equals: '{"verdicts":[]}'
+          message: "An empty list should give an empty list of verdicts"
+        - type: composition_output
+          params:
+            contains: "No open alerts"
+          message: "The report should say there is nothing to triage"

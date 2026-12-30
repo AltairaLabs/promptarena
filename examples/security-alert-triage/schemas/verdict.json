@@ -1,0 +1,25 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "alert_id": {
+      "type": "string",
+      "description": "The id of the alert that was investigated"
+    },
+    "decision": {
+      "type": "string",
+      "enum": ["must_fix", "safe_to_dismiss"],
+      "description": "must_fix if untrusted input can reach the vulnerable function in production code"
+    },
+    "evidence": {
+      "type": "string",
+      "description": "The files and lines that support the decision"
+    },
+    "action": {
+      "type": "string",
+      "description": "What the team should do next"
+    }
+  },
+  "required": ["alert_id", "decision", "evidence", "action"],
+  "additionalProperties": false
+}

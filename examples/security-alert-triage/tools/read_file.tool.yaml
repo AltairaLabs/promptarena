@@ -1,0 +1,100 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: read_file
+spec:
+  name: read_file
+  description: >-
+    Read one file from the repository, by the path search_code returns.
+  input_schema:
+    type: object
+    properties:
+      path:
+        type: string
+        description: File path, such as src/auth.js
+    required: [path]
+  output_schema:
+    type: object
+    properties:
+      result:
+        type: string
+    required: [result]
+  mode: mock
+  # Plain text is returned as {"result": "<text>"}. package.json is JSON already, so
+  # its reply spells that wrapper out.
+  mock_template: |
+    {{- if eq .path "package.json" -}}
+    {"result": "{\n  \"name\": \"shop-api\",\n  \"private\": true,\n  \"dependencies\": {\n    \"acme-archive\": \"3.0.1\",\n    \"acme-image\": \"0.9.4\",\n    \"acme-template\": \"1.4.2\",\n    \"acme-token\": \"5.2.0\",\n    \"acme-yaml\": \"2.1.0\",\n    \"express\": \"4.21.0\"\n  }\n}"}
+    {{- else if eq .path "src/app.js" -}}
+    const express = require('express');
+
+    const app = express();
+    app.use(express.json());
+    app.use(require('./auth').authenticate);
+    app.use(require('./routes/import'));
+    app.use(require('./routes/preview'));
+    app.use(require('./routes/upload'));
+    app.listen(8080);
+    {{- else if eq .path "src/auth.js" -}}
+    const token = require('acme-token');
+
+    function authenticate(req, res, next) {
+      req.user = token.verify(req.headers.authorization, process.env.KEY);
+      next();
+    }
+
+    module.exports = { authenticate };
+    {{- else if eq .path "src/lib/messages.js" -}}
+    const template = require('acme-template');
+
+    function buildMessage(layout, data) {
+      return template.render(layout, data);
+    }
+
+    module.exports = { buildMessage };
+    {{- else if eq .path "src/routes/import.js" -}}
+    const router = require('express').Router();
+    const yaml = require('acme-yaml');
+
+    // Sellers upload their catalog.
+    router.post('/import', (req, res) => {
+      const catalog = yaml.load(req.body.document);
+      res.json({ imported: catalog.items.length });
+    });
+
+    module.exports = router;
+    {{- else if eq .path "src/routes/preview.js" -}}
+    const router = require('express').Router();
+    const { buildMessage } = require('../lib/messages');
+
+    // Sellers preview a custom email layout.
+    router.post('/preview', (req, res) => {
+      const html = buildMessage(req.body.layout, { seller: req.user.name });
+      res.send(html);
+    });
+
+    module.exports = router;
+    {{- else if eq .path "src/routes/upload.js" -}}
+    const router = require('express').Router();
+    const image = require('acme-image');
+
+    // Only the dimensions are read. The image is not changed.
+    router.post('/upload', (req, res) => {
+      const { width, height } = image.readSize(Buffer.from(req.body.image, 'base64'));
+      res.json({ width, height });
+    });
+
+    module.exports = router;
+    {{- else if eq .path "test/token.test.js" -}}
+    const fs = require('fs');
+    const token = require('acme-token');
+
+    test('the fixture token names the seller', () => {
+      const fixture = fs.readFileSync('test/fixtures/seller.token', 'utf8');
+      const claims = token.decodeUnsafe(fixture);
+      expect(claims.seller).toBe('s-100');
+    });
+    {{- else -}}
+    File not found. Installed packages are not part of the repository.
+    {{- end -}}
