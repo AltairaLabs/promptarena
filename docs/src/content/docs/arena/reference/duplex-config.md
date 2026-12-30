@@ -413,13 +413,26 @@ The duplex executor builds the pipeline from these stages, in this order. A stag
 | `PromptAssemblyStage` | Always | Loads the prompt template into the shared `TurnState` (`Template`, `AllowedTools`, `Validators`) |
 | `TemplateStage` | Always | Renders the system prompt into `TurnState.SystemPrompt` |
 | `DuplexProviderStage` | Always | Opens a `StreamInputSupport` session, reading `TurnState.SystemPrompt` at session creation. When the scenario's prompt declares validators, it runs them as guardrails: on text bound for the session, on each chunk of assistant text, and on each completed assistant turn. A firing is stamped on the turn's validations, so `guardrail_triggered` sees it, and an enforcing guardrail rewrites the turn, drops its tool calls and stops the rest of its text and audio. Audio already streamed has been heard, and spoken input is not checked before the provider hears it |
+| `CueStage` | Always | Speaks a guardrail's message when it replaces a spoken reply. See [Spoken guardrail messages](#spoken-guardrail-messages) |
 | `RecordingStage` | Session recording is enabled and an event store is set | Records the session's output, one event per assistant turn. Placed after the provider stage, so a recorded turn holds the enforced content |
-| `AudioPacingStage` (`audio-pacing-output`) | Same condition as the input `AudioPacingStage` | Emits each response audio chunk at real-time cadence |
-| `MonitorTap` (output) | An audio monitor is attached | Copies response audio to the audio monitor |
 | `MediaExternalizerStage` | Media storage is set | Writes all media to storage, retained |
 | `ArenaStateStoreSaveStage` | A state store is configured | Saves the conversation messages to the state store |
+| `AudioPacingStage` (`audio-pacing-output`) | Same condition as the input `AudioPacingStage` | Emits each response audio chunk at real-time cadence. Placed after the save stage, so the transcript is stored without waiting for the audio to play |
+| `MonitorTap` (output) | An audio monitor is attached | Copies response audio to the audio monitor |
 
 An audio monitor is attached when `promptarena run` or `promptarena serve` has `--audio-monitor on`, or `--audio-monitor auto` (the default) with stdout on a terminal. After the session, the arena runs every pack eval trigger, as on the text path: turn evals once per assistant turn, then session and conversation evals. Runs started by `promptarena run` set media storage to the `media` directory under the output directory, and configure a state store.
+
+### Spoken guardrail messages
+
+When a guardrail replaces a spoken reply with its message, the listener hears the message, and the session recording holds its audio. The source depends on the provider:
+
+| Provider | What plays |
+|----------|------------|
+| OpenAI Realtime | The message, in the session's own voice |
+| Gemini Live | A short tone. The message is in the transcript |
+| A session with text replies, such as `mock-duplex` | Nothing. The message is in the transcript |
+
+OpenAI bills for speaking the messages. Arena has them spoken when the session starts, so that a message can play without a delay, and keeps the audio for the later runs of the same process in that voice. The run that had them spoken carries the cost, whether or not a guardrail fired: it is in the run's `Cost`, under the capability `cue` in `breakdown`.
 
 ---
 

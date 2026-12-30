@@ -81,11 +81,12 @@ flowchart TD
     vps --> pas["PromptAssemblyStage"]
     pas --> ts["TemplateStage<br/>(renders system prompt)"]
     ts --> dps["DuplexProviderStage<br/>(runs the prompt's guardrails)"]
-    dps -->|WebSocket session| rec["RecordingStage<br/>(when session recording is enabled)"]
-    rec --> pout["audio-pacing-output<br/>(when paced)"]
-    pout --> tout["MonitorTap, output<br/>(when an audio monitor is attached)"]
-    tout --> mes["MediaExternalizerStage<br/>(when media storage is configured)"]
+    dps -->|WebSocket session| cue["CueStage<br/>(speaks a guardrail's message)"]
+    cue --> rec["RecordingStage<br/>(when session recording is enabled)"]
+    rec --> mes["MediaExternalizerStage<br/>(when media storage is configured)"]
     mes --> ass["ArenaStateStoreSaveStage<br/>(when a state store is configured)"]
+    ass --> pout["audio-pacing-output<br/>(when paced)"]
+    pout --> tout["MonitorTap, output<br/>(when an audio monitor is attached)"]
 ```
 
 [Audio Pacing](#audio-pacing) explains when a run is paced.

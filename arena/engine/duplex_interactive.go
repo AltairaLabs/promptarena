@@ -115,6 +115,7 @@ func (de *DuplexConversationExecutor) RunInteractiveVoice(
 	defer func() {
 		close(inputChan)
 		wg.Wait()
+		req.cueCosts.record(ctx, req, nil)
 	}()
 
 	return de.feedMicToPipeline(ctx, mic, inputChan)

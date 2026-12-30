@@ -35,6 +35,9 @@ const defaultPipelineIdleTimeout = 30 * time.Second
 // audio, so this doesn't starve normal playback.
 const bargeInChannelBufferSize = 2
 
+// mediaPolicyRetain is the storage policy for a run's media: keep all of it.
+const mediaPolicyRetain = "retain"
+
 // executeDuplexConversation handles the main duplex conversation logic.
 // The pipeline is the single source of truth: PromptAssemblyStage loads the prompt,
 // then DuplexProviderStage creates the session using system_prompt from metadata.
@@ -48,6 +51,7 @@ func (de *DuplexConversationExecutor) executeDuplexConversation(
 	emitter *events.Emitter,
 ) *ConversationResult {
 	de.emitSessionStarted(emitter, req)
+	req.cueCosts = &cueCostRecorder{} // kept across attempts: each one's renders are billed
 
 	// Get retry configuration from scenario
 	var resilience *arenaconfig.DuplexResilienceConfig
@@ -97,6 +101,7 @@ func (de *DuplexConversationExecutor) executeDuplexConversation(
 		}
 	}
 
+	req.cueCosts.record(ctx, req, result)
 	de.emitSessionCompleted(emitter, req)
 	return result
 }
@@ -266,6 +271,20 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 	// `duplex.timeout` instead so a scenario declaring `timeout: 10m`
 	// gets a 10-minute idle ceiling, not 30s.
 	builder := stage.NewPipelineBuilderWithConfig(de.buildDuplexPipelineConfig(req))
+	stages, emitter, err := de.buildDuplexStages(req, streamProvider)
+	if err != nil {
+		return nil, err
+	}
+	return builder.WithEventEmitter(emitter).Chain(stages...).Build()
+}
+
+// buildDuplexStages returns the duplex pipeline's stages, in order, and the
+// emitter its events go out on: Arena's own stages up to prompt assembly, then
+// the runtime's realtime chain from the provider on.
+func (de *DuplexConversationExecutor) buildDuplexStages(
+	req *ConversationRequest,
+	streamProvider providers.StreamInputSupport,
+) ([]stage.Stage, *events.Emitter, error) {
 	var stages []stage.Stage
 
 	// Build merged variables for prompt assembly (consistent with non-duplex pipeline)
@@ -277,7 +296,7 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 
 	stages, err := de.appendDuplexInputStages(stages, req, targetSampleRate)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 
 	// 1. Prompt assembly stage (runs BEFORE provider, like non-duplex)
@@ -304,12 +323,13 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 	// system_prompt from the element's metadata (set by PromptAssemblyStage).
 	baseConfig := de.buildBaseSessionConfig(req, targetSampleRate)
 
-	// Create emitter for audio event recording if event bus is available
+	// The emitter goes through the cue cost recorder, with or without an event
+	// bus: rendering a cue is billed, and its event is the only report of it.
 	// Use RunID as SessionID to ensure events are stored (EventBus only stores events with non-empty SessionID)
-	var emitter *events.Emitter
-	if req.EventBus != nil {
-		emitter = events.NewEmitter(req.EventBus, req.RunID, req.RunID, req.ConversationID)
+	if req.cueCosts == nil {
+		req.cueCosts = &cueCostRecorder{}
 	}
+	emitter := events.NewEmitter(req.cueCosts.bus(req.EventBus), req.RunID, req.RunID, req.ConversationID)
 
 	duplexStage := stage.NewDuplexProviderStageWithTurnState(
 		streamProvider, baseConfig, emitter, turnState,
@@ -332,16 +352,16 @@ func (de *DuplexConversationExecutor) buildDuplexPipeline(
 	// chunk of assistant text, and on each completed assistant turn.
 	guardrails, err := de.buildDuplexGuardrailRegistry(req, mergedVars)
 	if err != nil {
-		return nil, err
+		return nil, nil, err
 	}
 	if guardrails != nil {
 		duplexStage.SetHookRegistry(guardrails)
 	}
-	stages = append(stages, duplexStage)
-
-	stages = de.appendDuplexOutputStages(stages, req, turnState)
-
-	return builder.WithEventEmitter(emitter).Chain(stages...).Build()
+	chain, err := de.duplexOutputChain(duplexStage, req, turnState)
+	if err != nil {
+		return nil, nil, err
+	}
+	return append(stages, chain...), emitter, nil
 }
 
 // buildDuplexGuardrailRegistry compiles the validators the scenario's prompt
@@ -462,68 +482,77 @@ func (de *DuplexConversationExecutor) appendDuplexInputStages(
 	return stages, nil
 }
 
-// appendDuplexOutputStages appends the output-side stages (output audio pacing,
-// output monitor tap, media externalizer, arena state-store save) in order.
-// Each is gated on its enabling condition; the save stage wires Arena's event
-// bus when one is available so message elements are broadcast to the live TUI.
-func (de *DuplexConversationExecutor) appendDuplexOutputStages(
-	stages []stage.Stage,
+// duplexOutputChain returns the stages from the duplex provider on: the
+// runtime's realtime chain, with Arena's stages in its slots. Its order is
+// the runtime's. Pacing comes after the save stage, so the transcript and the
+// live view don't wait for the reply to play, and the output monitor tap
+// comes after pacing, so a listener hears the reply at playback rate.
+func (de *DuplexConversationExecutor) duplexOutputChain(
+	duplexStage *stage.DuplexProviderStage,
 	req *ConversationRequest,
 	turnState *stage.TurnState,
-) []stage.Stage {
-	// 2a-rec. Output session recording (opt-in via RecordingConfig + EventStore),
-	// after the provider stage, whose guardrails have already run, so a
-	// recorded turn holds the enforced content.
+) ([]stage.Stage, error) {
+	cfg := stage.RealtimeChainConfig{
+		Pacing: duplexOutputPacing(req),
+		After:  map[stage.RealtimeSlot][]stage.Stage{},
+	}
+	// Session recording is opt-in. It follows the provider stage, whose
+	// guardrails have already run, so a recorded turn holds the enforced
+	// content.
 	if req.RecordingConfig != nil && req.EventStore != nil {
-		cfg := *req.RecordingConfig
-		cfg.Position = stage.RecordingPositionOutput
-		cfg.SessionID = req.RunID
-		cfg.ConversationID = req.ConversationID
-		stages = append(stages, stage.NewRecordingStage(req.EventStore, cfg))
+		cfg.RecordingStore = req.EventStore
+		cfg.Recording = *req.RecordingConfig
+		cfg.Recording.SessionID = req.RunID
+		cfg.Recording.ConversationID = req.ConversationID
 	}
-
-	// 2a-pre. Output audio pacing. Realtime providers stream assistant audio
-	// faster than playback rate; without output pacing the LocalSink queue fills
-	// instantly (turn-end fires before audio is heard) and the next selfplay turn
-	// overlaps the still-playing response. Same gate as input pacing; distinct
-	// name so the builder doesn't reject the pair as duplicates.
-	if needsAudioPacing(req) {
-		stages = append(stages, stage.NewNamedAudioPacingStage("audio-pacing-output"))
-	}
-
-	// 2a. Output audio monitor tap (opt-in). Placed after the provider so
-	// generated agent audio flows through the tap to the router at realtime rate.
-	if req.AudioRouter != nil {
-		stages = append(stages, arenaaudio.NewMonitorTap(req.AudioRouter, arenaaudio.MonitorTapConfig{
-			Position: stage.RecordingPositionOutput,
-		}))
-	}
-
-	// 3. Media externalizer stage to save audio files
+	// Audio goes to files before the save stage stores the message.
 	if de.mediaStorage != nil {
-		stages = append(stages, stage.NewMediaExternalizerStage(&stage.MediaExternalizerConfig{
-			Enabled:         true,
-			StorageService:  de.mediaStorage,
-			SizeThresholdKB: 0, // Externalize all media (audio can be large)
-			DefaultPolicy:   "retain",
-			RunID:           req.RunID,
-			ConversationID:  req.ConversationID,
-		}))
+		cfg.After[stage.RealtimeSlotRecording] = []stage.Stage{
+			stage.NewMediaExternalizerStage(&stage.MediaExternalizerConfig{
+				Enabled:         true,
+				StorageService:  de.mediaStorage,
+				SizeThresholdKB: 0, // Externalize all media (audio can be large)
+				DefaultPolicy:   mediaPolicyRetain,
+				RunID:           req.RunID,
+				ConversationID:  req.ConversationID,
+			}),
+		}
 	}
-
-	// 5. Arena state store save stage to capture conversation messages. Handles
-	// system_prompt in metadata and prepends it as a system message. When an
-	// event bus is available the stage publishes each Message element on it —
-	// that feeds the live TUI conversation panel.
+	// The save stage handles system_prompt in metadata and prepends it as a
+	// system message. When an event bus is available it publishes each Message
+	// element on it, which feeds the live TUI conversation panel.
 	if req.StateStoreConfig != nil && req.StateStoreConfig.Store != nil {
 		saveStage := arenastages.NewArenaStateStoreSaveStageWithTurnState(
 			de.buildPipelineStateStoreConfig(req), turnState)
 		if req.EventBus != nil {
 			saveStage = saveStage.WithLiveMessages(req.EventBus, req.RunID, req.RunID, req.ConversationID)
 		}
-		stages = append(stages, saveStage)
+		cfg.Save = saveStage
 	}
-	return stages
+	if req.AudioRouter != nil {
+		cfg.After[stage.RealtimeSlotPacing] = []stage.Stage{
+			arenaaudio.NewMonitorTap(req.AudioRouter, arenaaudio.MonitorTapConfig{
+				Position: stage.RecordingPositionOutput,
+			}),
+		}
+	}
+	return stage.NewRealtimeChain(duplexStage, cfg)
+}
+
+// duplexOutputPacing selects how the reply's audio is paced. Realtime
+// providers send it faster than it plays; unpaced, a turn ends before it is
+// heard and the next self-play turn talks over it. The gate is the input
+// side's (needsAudioPacing). With barge-in on, a cut reply's queued audio is
+// dropped.
+func duplexOutputPacing(req *ConversationRequest) stage.RealtimePacing {
+	switch {
+	case !needsAudioPacing(req):
+		return stage.RealtimePacingNone
+	case req.VoiceBargeIn:
+		return stage.RealtimePacingFlushOnCut
+	default:
+		return stage.RealtimePacingPlayThrough
+	}
 }
 
 // buildBaseSessionConfig creates the base streaming configuration without system instruction.
