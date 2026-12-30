@@ -93,6 +93,7 @@ Fields under `spec`:
 | field | type | required | description |
 |-------|------|----------|-------------|
 | `description` | string |  | Human-readable description of what this composition does. |
+| `durable` | boolean |  | When true, the run must survive orchestrator restarts, and a runtime that cannot guarantee that rejects the composition (RFC 0019). |
 | `engine` | object |  | Runtime-specific configuration (e.g. budgets, telemetry, scheduling hints). Opaque escape hatch with no schema enforcement. |
 | `extensions` | object |  | Opaque policy annotations about this object (RFC 0016). Never interpreted by this specification and never passed to a scorer, guardrail or model as configuration. Keys SHOULD be namespaced. |
 | `input_schema` | string |  | Reference to a JSON Schema declaring the structured input shape. Path or fragment reference. |
@@ -106,19 +107,26 @@ Fields under `spec`:
 | field | type | required | description |
 |-------|------|----------|-------------|
 | `args` | object |  | Argument bindings. Variables resolved against the composition's input and prior steps' outputs. |
+| `as` | string |  | Name the inner step uses to read the current element, as '${<as>}' or '${<as>.field}'. Scoped to the inner step and to 'key'. |
 | `branches` | array |  | Parallel steps only: the steps to run concurrently (at least two). |
 | `depends_on` | array |  | Optional explicit predecessor step IDs. If omitted, the step sequentially follows the prior step in steps[]. Required when steps run after a branch or parallel and need to declare a join point. |
 | `description` | string |  | Human-readable description of what this step does. |
 | `else` | string |  | Step ID to execute when the predicate evaluates false. |
+| `event` | string |  | Name of the event the step waits for. |
 | `id` | string | ✓ | Stable identifier for this step. Must be unique within the composition. Used for output references, eval attachment, and trace records. |
 | `input` | object |  | Optional input binding. Variables resolved against the composition's input and prior steps' outputs. |
-| `kind` | — | ✓ | Step kind. The v1 kinds are suggested; a runtime may support additional vendor-namespaced kinds. |
-| `modifiers` | object |  | Optional declarative modifiers (retry, eval attachment). Modifier semantics are runtime-defined. |
+| `items` | string |  | Reference to the list to iterate, e.g. '${input.services}'. Resolved once when the step starts; must resolve to an array. |
+| `key` | string |  | Optional reference, evaluated per element, giving a stable identity, e.g. '${service.name}'. Must resolve to a non-empty string, unique within the list. The iteration's identity is '<id>[<key>]'; without a key it is '<id>[<index>]'. |
+| `kind` | — | ✓ | Step kind. The spec's kinds are suggested; a runtime may support additional vendor-namespaced kinds. |
+| `max_items` | integer |  | Optional static upper bound on the list's length. A longer list fails the step before any iteration starts. |
+| `modifiers` | object |  | Optional declarative modifiers (retry, eval attachment, timeout). Semantics of 'retry' and 'eval' are runtime-defined; 'timeout' is defined by RFC 0019. |
 | `output_schema` | string |  | Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema. |
+| `payload_schema` | string |  | Reference to a JSON Schema the event payload must conform to. A non-conforming delivery is rejected and the step keeps waiting. |
 | `predicate` | object |  | Branch steps only: the condition that selects then or else. |
 | `prompt_task` | string |  | Reference to a prompt key defined in the pack's prompts object. |
 | `provider` | string |  | Key of the provider requirement that runs this step, overriding the provider of the step's prompt_task. Absent means the prompt's provider (RFC 0017). |
 | `reduce` | object |  | Parallel steps only: how the branch outputs are merged. |
+| `step` | object |  | Foreach steps only: the step to run for each item. |
 | `termination` | object |  | Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020). |
 | `then` | string |  | Step ID to execute when the predicate evaluates true. |
 | `tool` | string |  | Reference to a tool key defined in the pack's tools object. |
@@ -147,7 +155,7 @@ Fields under `spec`:
 
 | field | type | required | description |
 |-------|------|----------|-------------|
-| `into` | string | ✓ | Field name under which the merged result is placed on the parallel step's output. Subsequent steps reference it as ${<parallelStepId>.output.<into>}. |
+| `into` | string | ✓ | Field name under which the merged result is placed on the parallel or foreach step's output. Subsequent steps reference it as ${<stepId>.output.<into>}. |
 | `strategy` | — | ✓ | How branch outputs merge: 'append' extends lists, 'replace' keeps the last write, 'barrier' collects every output into a named map. |
 
 ### `steps[].modifiers`
@@ -156,6 +164,7 @@ Fields under `spec`:
 |-------|------|----------|-------------|
 | `eval` | array |  | References to eval keys defined in the pack's evals object (RFC 0006). Runtimes may execute these inline or post-Send. |
 | `retry` | object |  | Declares that the step may be retried. The number of attempts is runtime policy; 'retry: {}' is valid. A runtime MUST NOT retry an attempt that failed as 'budget_exhausted' (RFC 0020). |
+| `timeout` | object |  | A deadline with a declared alternative: if the step has no outcome in time, waiting included, the 'on_timeout' step runs instead (RFC 0019). Top-level steps only. A plain time limit is runtime policy (RFC 0020). A runtime that does not implement it rejects the composition at load time. |
 
 ## eval
 
