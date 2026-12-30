@@ -18,6 +18,12 @@ Chat interactively with an agent defined in an Arena config
 
 Flags: `--barge-in`, `--config`, `--echo-guard`, `--mock-config`, `--mock-provider`, `--verbose`, `--voice-output-voice`, `--voice-stt`, `--voice`
 
+## promptarena compare
+
+Compare two runs' results, with held-out scenarios apart from the rest
+
+Flags: `--holdout-label`, `--json`, `--max-regression`, `--out`
+
 ## promptarena config-inspect
 
 Inspect and validate prompt arena configuration

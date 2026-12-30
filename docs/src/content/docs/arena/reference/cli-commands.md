@@ -29,6 +29,7 @@ verified:
     - arena/calibrate/markdown.go
     - arena/cmd/promptarena/agent_brief.go
     - arena/cmd/promptarena/calibrate_cmd.go
+    - arena/cmd/promptarena/compare_cmd.go
     - arena/cmd/promptarena/chat.go
     - arena/cmd/promptarena/chat_interactive.go
     - arena/cmd/promptarena/completion_interactive.go
@@ -164,6 +165,7 @@ promptarena [command] [flags]
 | `serve` | Start the live web UI with SSE streaming and REST API |
 | `validate` | Validate configuration files |
 | `calibrate` | Score a check, such as an LLM judge, against examples a person has labeled |
+| `compare` | Compare two runs' results, with held-out scenarios apart from the rest |
 | `view` | Browse and view past test results in the TUI |
 | `export` | Export arena config as a PromptPack JSON file |
 | `deploy` | Deploy prompt packs to cloud providers via adapter plugins |
@@ -750,6 +752,56 @@ promptarena calibrate --check checks/refusal.yaml --examples data/refusal-labels
 
 # Gate CI on the judge's agreement with the team's labels
 promptarena calibrate --check checks/judge.yaml --examples data/judge-labels.jsonl --min-kappa 0.6
+```
+
+---
+
+## `promptarena compare`
+
+Compare the results of two runs, scenario by scenario, to see what a change to an agent did. Scenarios the agent was not tuned on can be totaled apart from the others, so a gain on the scenarios it was tuned on can't hide a loss on these.
+
+### Usage
+
+```bash
+promptarena compare <baseline-dir> <candidate-dir> [flags]
+```
+
+Both arguments are results directories written by `promptarena run` with the `json` format.
+
+### Flags
+
+| Flag | Type | Default | Description |
+|------|------|---------|-------------|
+| `--holdout-label` | string | none | Label of the held-out scenarios, as `key` or `key=value`, from their `metadata.labels` |
+| `--max-regression` | float | none | Exit non-zero when the held-out pass rate, 0 to 1, fell by more than this. Needs `--holdout-label` |
+| `-o, --out` | string | none | Directory to write `comparison.json` and `comparison.md` to |
+| `--json` | bool | `false` | Print the comparison as JSON instead of tables |
+
+### Report
+
+- Each scenario's pass rate on both sides, over every provider and region it ran on, with the number of trials behind it and the change in percentage points.
+- `now fails` or `now passes` where the scenario's verdict changed, and `flaky` where the candidate's trials disagreed.
+- The held-out scenarios' mean pass rate, then the others'. Each scenario counts once, whatever its number of trials. One without a pass rate on both sides is left out.
+- Trials, cost and average run time on each side. A scenario run with several trials adds the duration of one of them to the average.
+
+A trial that reached no verdict, such as one a provider outage stopped, is left out of the pass rate and counted as `inconclusive`.
+
+### Exit codes
+
+| Code | Meaning |
+|------|---------|
+| `0` | The comparison was made, and the held-out pass rate held if `--max-regression` was given |
+| `1` | The held-out pass rate fell by more than `--max-regression`, or the comparison could not be made |
+| `3` | With `--max-regression`, a held-out scenario has no pass rate on one of the sides |
+
+### Examples
+
+```bash
+# What did the change do?
+promptarena compare out/baseline out/candidate
+
+# Fail CI when the held-out scenarios drop by more than 5 points
+promptarena compare out/baseline out/candidate --holdout-label split=holdout --max-regression 0.05
 ```
 
 ---

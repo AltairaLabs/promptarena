@@ -75,18 +75,9 @@ func loadRerun(dir string) (*rerun, error) {
 	if dir == "" {
 		return nil, nil
 	}
-	repo := jsonrepo.NewJSONResultRepository(dir)
-	prior, err := repo.LoadResults()
+	prior, err := loadResultsDir(dir)
 	if err != nil {
-		return nil, fmt.Errorf("--%s: %s: %w", flagRerunInconclusive, dir, err)
-	}
-	index, err := repo.GetSummary()
-	if err != nil {
-		return nil, fmt.Errorf("--%s: %s: %w", flagRerunInconclusive, dir, err)
-	}
-	if ids, _ := index["run_ids"].([]interface{}); len(ids) != len(prior) {
-		return nil, fmt.Errorf("--%s: %s: read %d of the %d results index.json lists",
-			flagRerunInconclusive, dir, len(prior), len(ids))
+		return nil, fmt.Errorf("--%s: %w", flagRerunInconclusive, err)
 	}
 	r := &rerun{prior: prior, groups: map[engine.TrialGroupKey]bool{}}
 	for i := range prior {
@@ -95,6 +86,24 @@ func loadRerun(dir string) (*rerun, error) {
 		}
 	}
 	return r, nil
+}
+
+// loadResultsDir reads the results of an earlier run. A result that index.json
+// lists and can't be read is an error, not a gap.
+func loadResultsDir(dir string) ([]engine.RunResult, error) {
+	repo := jsonrepo.NewJSONResultRepository(dir)
+	runs, err := repo.LoadResults()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	index, err := repo.GetSummary()
+	if err != nil {
+		return nil, fmt.Errorf("%s: %w", dir, err)
+	}
+	if ids, _ := index["run_ids"].([]interface{}); len(ids) != len(runs) {
+		return nil, fmt.Errorf("%s: read %d of the %d results index.json lists", dir, len(runs), len(ids))
+	}
+	return runs, nil
 }
 
 // narrow keeps the plan's runs that reached no verdict. One the plan no longer
