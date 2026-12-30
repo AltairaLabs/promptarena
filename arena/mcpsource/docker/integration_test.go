@@ -19,7 +19,7 @@ import (
 // Run with:
 //
 //	docker pull ghcr.io/altairalabs/codegen-sandbox:latest
-//	go -C tools/arena test ./mcpsource/docker/... -tags=integration_docker -v -count=1
+//	go test -tags=integration_docker ./arena/mcpsource/docker/... -v -count=1
 func TestSource_AgainstRealDocker(t *testing.T) {
 	image := os.Getenv("PROMPTKIT_SANDBOX_IMAGE")
 	if image == "" {
