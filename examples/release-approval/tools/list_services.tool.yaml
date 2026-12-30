@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: list_services
+spec:
+  name: list_services
+  description: List the services a release touches, with their owners.
+  input_schema:
+    type: object
+    properties:
+      version:
+        type: string
+        description: Release version
+    required: [version]
+  output_schema:
+    type: object
+    properties:
+      services:
+        type: array
+    required: [services]
+  mode: mock
+  mock_template: |
+    {"services": [
+      {"name": "basket", "owner": "ann"},
+      {"name": "payments", "owner": "bob"}
+    ]}

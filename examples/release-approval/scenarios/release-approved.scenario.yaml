@@ -1,0 +1,117 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: release-approved
+spec:
+  id: release-approved
+  task_type: ""
+  description: Everyone signs off and both held calls are approved.
+  now: "2026-03-02T09:00:00Z"
+  # The host decides which calls need a person. In a test, the scenario does.
+  approvals:
+    tools: [deploy_production, publish_notes]
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: '{"service": "shop", "version": "2.4.0"}'
+      assertions:
+        - type: composition_step_output
+          params: { step: assess, contains: SHOP-102 }
+          message: "The shorter payment timeout is the riskiest change"
+        - type: composition_step_output
+          params: { step: assess, contains: payment_timeouts }
+          message: "payment_timeouts would show it going wrong"
+        - type: composition_step_output
+          params: { step: staging, contains: "0.2%" }
+          message: "Staging was tried while the sign-offs were still open"
+        - type: composition_waiting
+          params: { step: "owners[basket]", event: owner_signed_off }
+          message: "One owner has to sign off"
+        - type: composition_waiting
+          params: { step: "owners[payments]", event: owner_signed_off }
+          message: "So has the other"
+        - type: composition_waiting
+          params: { step: window, event: window_booked }
+          message: "So does operations"
+
+    # The owners answer in the opposite order to the list.
+    - role: external
+      after: 2h
+      event:
+        name: owner_signed_off
+        step: "owners[payments]"
+        payload: { owner: bob }
+      assertions:
+        - type: composition_waiting
+          params: { step: "owners[basket]" }
+          message: "The other owner still has to answer"
+        - type: composition_step_output
+          params: { step: "owners[payments]", contains: bob }
+          message: "The event went to the service it names"
+
+    # The second owner.
+    - role: external
+      after: 1h
+      event:
+        name: owner_signed_off
+        step: "owners[basket]"
+        payload: { owner: ann }
+      assertions:
+        - type: composition_step_output
+          params: { step: owners, contains: '"signoffs":[{"owner":"ann"},{"owner":"bob"}]' }
+          message: "The sign-offs are in the order of the list, not of the answers"
+        - type: composition_waiting
+          params: { step: window }
+          message: "The change window is still open"
+
+    # Operations book the change window.
+    - role: external
+      after: 1h
+      event:
+        name: window_booked
+        payload: { ticket: CHG-88 }
+      assertions:
+        - type: composition_parallel_complete
+          params: { parallel: prepare }
+          message: "Staging and the change window are both done"
+        - type: composition_waiting
+          params: { step: decision, event: release_signed_off }
+          message: "Only the release manager is left"
+
+    # The release manager decides a day later, inside the deadline.
+    - role: external
+      after: 24h
+      event:
+        name: release_signed_off
+        payload: { approver: sam }
+      assertions:
+        - type: composition_waiting
+          params: { tool: deploy_production }
+          message: "The agent's production deploy is held"
+
+    # The held call runs, and the agent carries on with its result.
+    - role: external
+      after: 1h
+      approve: { tool: deploy_production }
+      assertions:
+        - type: composition_branch_taken
+          params: { branch: outcome, expected: publish }
+          message: "The release reaches production"
+        - type: composition_waiting
+          params: { tool: publish_notes }
+          message: "Publishing the notes is held as well"
+
+    # The tool step's call.
+    - role: external
+      approve: { tool: publish_notes }
+      assertions:
+        - type: composition_step_output
+          params: { step: publish, contains: 2.4.0 }
+          message: "The notes are published"
+        - type: composition_output
+          params: { contains: CHG-88 }
+          message: "The last step reads the ticket from the event"
+        - type: tools_not_called
+          params: { tool_names: [page_duty_manager] }
+          message: "The decision came in time, so nobody is paged"

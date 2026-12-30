@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: list_changes
+spec:
+  name: list_changes
+  description: List the changes in a release.
+  input_schema:
+    type: object
+    properties:
+      service:
+        type: string
+        description: Service name
+      version:
+        type: string
+        description: Release version
+    required: [service, version]
+  output_schema:
+    type: object
+    properties:
+      changes:
+        type: array
+    required: [changes]
+  mode: mock
+  mock_template: |
+    {"changes": [
+      {"id": "SHOP-101", "title": "Reword the empty basket message"},
+      {"id": "SHOP-102", "title": "Tidy up payment client settings"},
+      {"id": "SHOP-103", "title": "Add a test for discount codes"}
+    ]}

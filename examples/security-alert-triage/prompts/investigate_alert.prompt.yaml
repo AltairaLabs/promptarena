@@ -7,9 +7,6 @@ spec:
   task_type: investigate_alert
   version: "1.0.0"
   description: Decide whether one dependency alert affects this codebase.
-  allowed_tools:
-    - search_code
-    - read_file
   system_template: |
     You are a security engineer triaging one dependency alert. Work out whether
     untrusted input can reach the vulnerable function in this codebase.

@@ -1,0 +1,14 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "ticket": {
+      "type": "string",
+      "description": "The change ticket that holds the window"
+    }
+  },
+  "required": [
+    "ticket"
+  ],
+  "additionalProperties": false
+}

@@ -1,0 +1,27 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "production": {
+      "type": "string",
+      "enum": [
+        "deployed",
+        "not_deployed"
+      ]
+    },
+    "summary": {
+      "type": "string",
+      "description": "What happened and why, for the team"
+    },
+    "customer_note": {
+      "type": "string",
+      "description": "One sentence for customers, or empty"
+    }
+  },
+  "required": [
+    "production",
+    "summary",
+    "customer_note"
+  ],
+  "additionalProperties": false
+}

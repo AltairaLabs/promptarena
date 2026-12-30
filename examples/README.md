@@ -174,6 +174,16 @@ Examples showcasing advanced PromptKit capabilities like human-in-the-loop workf
 - Assertions on one item's verdict and on the merged list
 - The same scenarios on a mock provider and on a real model
 
+### 14. **release-approval**
+
+**Category**: Arena Testing
+**Purpose**: Tests a composition that waits for people: events, approvals and a deadline
+
+- `await_event` steps on their own, for each item of a `foreach` and in a `parallel` branch
+- Tool calls held for approval, from an agent and from a `tool` step
+- `external` turns that deliver events, answer approvals and move the clock
+- The same scenarios on a mock provider and on a real model
+
 ---
 
 ## Getting Started

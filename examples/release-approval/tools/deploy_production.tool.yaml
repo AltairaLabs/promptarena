@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: deploy_production
+spec:
+  name: deploy_production
+  description: Deploy a version of a service to production.
+  input_schema:
+    type: object
+    properties:
+      service:
+        type: string
+        description: Service name
+      version:
+        type: string
+        description: Version to deploy
+    required: [service, version]
+  output_schema:
+    type: object
+    properties:
+      status:
+        type: string
+    required: [status]
+  mode: mock
+  mock_template: |
+    {"status": "{{.service}} {{.version}} is live in production"}

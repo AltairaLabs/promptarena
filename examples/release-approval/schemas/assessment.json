@@ -1,0 +1,15 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "riskiest_change": { "type": "string", "description": "The id of the change most likely to cause an incident" },
+    "watch": {
+      "type": "string",
+      "enum": ["error_rate", "page_latency", "payment_timeouts"],
+      "description": "The metric that would show that change going wrong"
+    },
+    "reason": { "type": "string", "description": "What could go wrong" }
+  },
+  "required": ["riskiest_change", "watch", "reason"],
+  "additionalProperties": false
+}
