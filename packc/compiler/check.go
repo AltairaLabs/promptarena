@@ -175,7 +175,7 @@ func (r *CheckResult) checkPack(pack *prompt.Pack, configDir, configFile string)
 	report(StageWorkflow, wf.Errors, wf.Warnings)
 
 	if len(pack.Compositions) > 0 {
-		c := pack.ValidateCompositionsForRuntime(arenaconfig.CompositionSupport, false)
+		c := pack.ValidateCompositionsForRuntime(arenaconfig.AuthoringSupport, false)
 		report(StageCompositions, c.Errors, c.Warnings)
 	}
 
@@ -223,7 +223,7 @@ func structuralFindings(pack *prompt.Pack, reported map[string]bool) *prompt.Pac
 		}
 		return out
 	}
-	found := pack.ValidateDetailedForRuntime(arenaconfig.CompositionSupport)
+	found := pack.ValidateDetailedForRuntime(arenaconfig.AuthoringSupport)
 	return &prompt.PackValidationResult{
 		Errors:   unreported(found.Errors),
 		Warnings: unreported(found.Warnings),

@@ -1128,9 +1128,16 @@ func TestCheck_WaitingCompositions(t *testing.T) {
 	assert.Empty(t, r.Errors)
 }
 
-func TestCheck_RefusesDurable(t *testing.T) {
-	r := Check(waitingConfig(t, "      durable: true\n"), WithPackID("waits"), WithSkipSchemaValidation())
-	require.Len(t, r.Errors, 1)
-	assert.Equal(t, StageCompositions, r.Errors[0].Stage)
-	assert.Contains(t, r.Errors[0].Message, "durable: true is not supported by this runtime (RFC 0019)")
+// packc compiles packs for other runtimes, so what `promptarena run` cannot do
+// is no reason to refuse one.
+func TestCheck_AcceptsDurable(t *testing.T) {
+	path := waitingConfig(t, "      durable: true\n")
+	r := Check(path, WithPackID("waits"), WithSkipSchemaValidation())
+	assert.Empty(t, r.Errors)
+
+	compiled, err := Compile(path, WithPackID("waits"), WithSkipSchemaValidation())
+	require.NoError(t, err)
+	durable := compiled.Pack.Compositions["flow"].Durable
+	require.NotNil(t, durable)
+	assert.True(t, *durable)
 }

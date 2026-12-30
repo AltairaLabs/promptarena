@@ -138,19 +138,13 @@ func (ce *DefaultConversationExecutor) finish(ctx context.Context, req *Conversa
 }
 
 // checkCompositionSupport fails the run before it starts when a composition
-// needs what Arena cannot do. A run is kept in memory, so none is durable.
+// needs what Arena cannot do. A run is kept in memory, so none is durable, and
+// RFC 0019 has a runtime refuse such a composition rather than run it anyway.
 func (e *Engine) checkCompositionSupport() error {
-	comps := e.config.RunCompositions()
-	names := make([]string, 0, len(comps))
-	for name, c := range comps {
-		if c != nil && c.Durable != nil && *c.Durable {
-			names = append(names, name)
-		}
-	}
+	names := e.config.DurableCompositions()
 	if len(names) == 0 {
 		return nil
 	}
-	slices.Sort(names)
-	// The words `promptarena validate` and packc refuse it with.
-	return fmt.Errorf("compositions[%q]: durable: true is not supported by this runtime (RFC 0019)", names[0])
+	return fmt.Errorf("compositions[%q]: durable: true is not supported by promptarena run, "+
+		"which keeps runs in memory (RFC 0019)", names[0])
 }

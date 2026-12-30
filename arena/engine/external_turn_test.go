@@ -295,7 +295,7 @@ func TestRun_RefusesDurable(t *testing.T) {
 	_, err := NewEngineFromConfig(cfg)
 
 	assert.ErrorContains(t, err,
-		`compositions["release"]: durable: true is not supported by this runtime (RFC 0019)`)
+		`compositions["release"]: durable: true is not supported by promptarena run`)
 }
 
 func TestEstimatePlan_ExternalTurnIsNoExchange(t *testing.T) {

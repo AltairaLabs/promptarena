@@ -63,6 +63,7 @@ func (v *ConfigValidator) Validate() error {
 	v.validateJudgeDefaults()
 	v.validateCrossReferences()
 	v.validateToolUsage()
+	v.validateDurable()
 	v.validateSkillAllowedTools()
 	v.validateToolModes()
 	v.validateAllowedToolsResolve()

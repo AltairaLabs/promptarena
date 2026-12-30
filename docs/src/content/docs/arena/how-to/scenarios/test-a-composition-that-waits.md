@@ -143,7 +143,7 @@ compositions:
 
 - An event arrives between turns, never while another step is running.
 - Only a composition can hold a call. If a tool in `approvals.tools` is called in an ordinary turn, the run fails.
-- Runs are kept in memory, so `promptarena run`, `promptarena validate` and `packc` refuse a composition with `durable: true`.
+- Runs are kept in memory, so `promptarena run` refuses a composition with `durable: true`. `promptarena validate` and `packc` accept it, so you can still author and compile one for a runtime that keeps runs across a restart.
 - `external` turns are for text scenarios. A `duplex` scenario cannot have them.
 
 ## Verify

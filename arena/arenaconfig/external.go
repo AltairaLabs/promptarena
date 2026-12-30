@@ -20,10 +20,10 @@ const (
 	EventExpectRejected = "rejected"
 )
 
-// CompositionSupport is what Arena can do for a composition beyond running its
-// steps: it delivers events and keeps the clocks of timeouts. It keeps nothing
-// across a restart, so it refuses `durable: true`.
-var CompositionSupport = composition.RuntimeSupport{Events: true, Timeouts: true}
+// AuthoringSupport is what a composition may use to pass `promptarena validate`
+// and packc: everything the spec has, since another runtime may run the pack.
+// What `promptarena run` itself cannot do, the engine refuses.
+var AuthoringSupport = composition.RuntimeSupport{Events: true, Timeouts: true, Durable: true}
 
 // ExternalEvent is an event delivered to a composition that awaits it.
 type ExternalEvent struct {
