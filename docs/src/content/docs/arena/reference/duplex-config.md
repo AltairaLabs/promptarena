@@ -439,6 +439,7 @@ The duplex executor builds the pipeline from these stages, in this order. A stag
 | `DuplexProviderStage` | Always | Opens a `StreamInputSupport` session, reading `TurnState.SystemPrompt` at session creation. When the scenario's prompt declares validators, it runs them as guardrails: on text bound for the session, on each chunk of assistant text, and on each completed assistant turn. A firing is stamped on the turn's validations, so `guardrail_triggered` sees it, and an enforcing guardrail rewrites the turn, drops its tool calls and stops the rest of its text and audio. Audio already streamed has been heard, and spoken input is not checked before the provider hears it |
 | `CueStage` | Always | Speaks a guardrail's message when it replaces a spoken reply. See [Spoken guardrail messages](#spoken-guardrail-messages) |
 | `RecordingStage` | Session recording is enabled and an event store is set | Records the session's output, one event per assistant turn. Placed after the provider stage, so a recorded turn holds the enforced content |
+| `CallerOutputStage` | Always | Records how much of a reply had reached the caller when a guardrail replaced it, and which guardrail messages were played |
 | `MediaExternalizerStage` | Media storage is set | Writes all media to storage, retained |
 | `ArenaStateStoreSaveStage` | A state store is configured | Saves the conversation messages to the state store |
 | `AudioPacingStage` (`audio-pacing-output`) | Same condition as the input `AudioPacingStage` | Emits each response audio chunk at real-time cadence. Placed after the save stage, so the transcript is stored without waiting for the audio to play |
@@ -454,7 +455,10 @@ When a guardrail replaces a spoken reply with its message, the listener hears th
 |----------|------------|
 | OpenAI Realtime | The message, in the session's own voice |
 | Gemini Live | The message, in the voice set by [`cues.voice`](#duplexcuesconfig). Without one, a short tone. The message is in the transcript either way |
-| A session with text replies, such as `mock-duplex` | Nothing. The message is in the transcript |
+| A `mock` provider with `output_voice` in its `additional_config` | The message, in the voice set by `cues.voice`. Without one, a short tone |
+| A session with text replies, such as a `mock` provider without `output_voice` | Nothing. The message is in the transcript |
+
+To check that a message was played, use the [`guardrail_message_spoken`](/arena/reference/assertions/#what-a-guarded-caller-got) assertion.
 
 OpenAI and hosted TTS services bill for speaking the messages. Arena has them spoken when the session starts, so that a message can play without a delay, and keeps the audio for the later runs of the same process in that voice, or in `cues.clips_dir` for later processes too. The run that had them spoken carries the cost, whether or not a guardrail fired: it is in the run's `Cost`, under the capability `cue` in `breakdown`.
 

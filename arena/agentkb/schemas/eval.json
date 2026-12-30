@@ -44,6 +44,8 @@
                 "faithfulness",
                 "field_presence",
                 "guardrail",
+                "guardrail_message_spoken",
+                "guardrail_reply_held",
                 "guardrail_triggered",
                 "hallucination",
                 "image_dimensions",

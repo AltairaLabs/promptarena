@@ -415,6 +415,14 @@ handlers:
     level: session
     description: Whether a value in the state of the scenario's simulated client (its client block), at a dotted path, equals a value (equals) or matches a regular expression (regex). Reads the client, not the transcript, so it tells what the agent did from what it says it did. 1 = matches; a missing path scores 0.
     score: 0/1
+  guardrail_reply_held:
+    level: turn
+    description: Whether a guardrail that replaced a streamed reply did so before the caller had any of it, or, with patterns, before the caller had text holding one of them. Reply audio that was played counts as delivered. Needs a streaming run. 1 = held in every replaced reply so far; no replaced reply scores 0.
+    score: 0/1
+  guardrail_message_spoken:
+    level: session
+    description: Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. 1 = played; does not tell speech from the short tone that plays when no voice can say the message.
+    score: 0/1
   composition_waiting:
     level: turn
     description: Whether the scenario's composition is paused, waiting for an event or for a tool call's approval. step, event and tool narrow what it must wait for; one wait must match every one given. 1 = waiting for that; the result says what it does wait for.

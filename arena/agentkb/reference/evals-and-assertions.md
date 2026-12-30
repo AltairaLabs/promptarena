@@ -51,6 +51,8 @@ Two envelopes carry that entry, and they are **not** the same schema:
 | `faithfulness` | turn | 0..1 raw signal | Degree to which the answer is grounded in the provided context. |
 | `field_presence` | turn | boolean gate | Required fields are present in the structured output. |
 | `guardrail` | turn | — | Structural wrapper — enforces an eval primitive in production AND tests; assertions may observe its firings. |
+| `guardrail_message_spoken` | session | 0/1 | Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. 1 = played; does not tell speech from the short tone that plays when no voice can say the message. |
+| `guardrail_reply_held` | turn | 0/1 | Whether a guardrail that replaced a streamed reply did so before the caller had any of it, or, with patterns, before the caller had text holding one of them. Reply audio that was played counts as delivered. Needs a streaming run. 1 = held in every replaced reply so far; no replaced reply scores 0. |
 | `guardrail_triggered` | session | boolean gate | A guardrail fired during the run. |
 | `hallucination` | turn | 0..1 raw signal | Degree of hallucinated (unsupported) content in the output. |
 | `image_dimensions` | turn | boolean gate | Image dimensions match the expected size. |

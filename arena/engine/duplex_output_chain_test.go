@@ -55,7 +55,7 @@ func TestDuplexStages_FullRun(t *testing.T) {
 	want := []string{
 		"audio-pacing", "monitor_tap_input", "audio-resample", "audio_turn",
 		"variable_provider", "prompt_assembly", "template",
-		"duplex_provider", "cue", "recording_output", "media_externalizer",
+		"duplex_provider", "cue", "recording_output", "caller_output", "media_externalizer",
 		"arena_statestore_save", "audio-pacing-output", "monitor_tap_output",
 	}
 	if !slices.Equal(got, want) {
@@ -73,7 +73,7 @@ func TestDuplexStages_HeadlessSelfPlay(t *testing.T) {
 	})
 	want := []string{
 		"audio-resample", "audio_turn", "variable_provider", "prompt_assembly", "template",
-		"duplex_provider", "cue",
+		"duplex_provider", "cue", "caller_output",
 	}
 	if !slices.Equal(got, want) {
 		t.Fatalf("duplex stages\n got %q\nwant %q", got, want)

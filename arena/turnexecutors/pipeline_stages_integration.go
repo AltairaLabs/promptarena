@@ -738,6 +738,10 @@ func (e *PipelineExecutor) appendPostProviderStages(
 		stages = append(stages, stage.NewMediaExternalizerStage(mediaConfig))
 	}
 
+	// 7c. What the caller got of a reply a guardrail replaced, for the checks
+	// and the saved message.
+	stages = append(stages, arenastages.NewCallerOutputStage())
+
 	// 8. Assertion stage - must run before state store save
 	if len(req.Assertions) > 0 {
 		assertionStage := arenastages.NewArenaAssertionStage(req.Assertions)
