@@ -360,6 +360,11 @@ entry has exactly one transport selected by which fields are set: one of
 - `tool_filter` (object, optional): `allowlist` / `blocklist` of tool
   names to include or exclude.
 
+A `command` or `url` server can change its tools while Arena is running. A run
+in progress keeps the tools it started with, and a call to a tool the server
+has removed fails. The run's events record the change as `mcp.tools.changed`.
+Runs that start afterwards get the new tools.
+
 **Transport — `command` (stdio)**
 
 PromptArena spawns a local subprocess and speaks MCP over stdio.
