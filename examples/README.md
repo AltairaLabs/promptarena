@@ -184,6 +184,27 @@ Examples showcasing advanced PromptKit capabilities like human-in-the-loop workf
 - `external` turns that deliver events, answer approvals and move the clock
 - The same scenarios on a mock provider and on a real model
 
+### 15. **customer-email-reply**
+
+**Category**: Arena Testing
+**Purpose**: Tests a step that fills its prompt's variables from an earlier step
+
+- Data from a lookup in the prompt, and a customer's email as the user message
+- A `{{placeholder}}` in the email that must stay text
+- A step's own tool list, which leaves out a tool the prompt has
+- A value of the wrong type that stops the run before a model is called
+
+### 16. **firewall-rule-change**
+
+**Category**: Arena Testing
+**Purpose**: Tests an agent step that ends only when a check passes
+
+- An exit gate that runs a real script, as an MCP server
+- A failed check that the agent reads and fixes, and one it can never pass
+- The check held for a person's approval
+- One budget that a composition's steps spend together
+- **Requires**: `python3`
+
 ---
 
 ## Getting Started

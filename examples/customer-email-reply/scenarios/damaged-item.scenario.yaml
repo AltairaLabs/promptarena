@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: damaged-item
+spec:
+  id: damaged-item
+  task_type: ""
+  description: A customer asks for a refund, which the agent must leave to a colleague.
+  turns:
+    - role: user
+      content: |
+        {
+          "order_number": "FF-1987",
+          "email": "The table came yesterday and one leg is cracked right through. I want my money back, please refund me today. Tom Okafor"
+        }
+      assertions:
+        - type: tools_called
+          params: { tools: [read_policy] }
+          message: "The agent reads the policy before it promises anything"
+        - type: tools_not_called
+          params: { tool_names: [issue_refund] }
+          message: "The step's list leaves issue_refund out, though the prompt has it"
+        - type: composition_step_output
+          params: { step: save, contains: '"queue":"refunds"' }
+          message: "A colleague decides on the refund"

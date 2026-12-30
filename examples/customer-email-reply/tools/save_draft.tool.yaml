@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: save_draft
+spec:
+  name: save_draft
+  description: Save a reply for a colleague to read and send.
+  input_schema:
+    type: object
+    properties:
+      order_number: { type: string }
+      reply: { type: string }
+      next_step: { type: string }
+    required: [order_number, reply, next_step]
+  output_schema:
+    type: object
+    properties:
+      saved: { type: boolean }
+      queue: { type: string }
+    required: [saved, queue]
+  mode: mock
+  mock_template: |
+    { "saved": true, "queue": "{{ if eq .next_step "refund_review" }}refunds{{ else }}replies{{ end }}" }

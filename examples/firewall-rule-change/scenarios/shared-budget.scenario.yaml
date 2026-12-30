@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: shared-budget
+spec:
+  id: shared-budget
+  task_type: ""
+  description: Neither step costs more than the budget, but both together do.
+  # The replies of the mock provider have a fixed length, so their cost is known.
+  providers: [mock]
+  tool_policy:
+    max_cost_usd: 0.004
+  turns:
+    - role: user
+      content: |
+        {
+          "change": "NET-12",
+          "request": "Developers on the office VPN need the reporting database, port 5432."
+        }
+      expect_failure: 'step "ticket"'
+  conversation_assertions:
+    - type: composition_step_output
+      params: { step: rules, contains: "10.8.200.0/24" }
+      message: "The first step is done within the budget"
+    - type: composition_step_error
+      params: { step: ticket, kind: budget_exhausted }
+      message: "The second step goes past it"

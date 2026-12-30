@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: unknown-order
+spec:
+  id: unknown-order
+  task_type: ""
+  description: The order does not exist, so there is nothing to base a reply on.
+  turns:
+    - role: user
+      content: |
+        {
+          "order_number": "FF-9999",
+          "email": "Where is my order? Sam"
+        }
+      # The lookup returns no customer, and the prompt requires a name.
+      expect_failure: 'variable "customer_name": it has to be of type string, not null'
+  conversation_assertions:
+    - type: composition_step_output
+      params: { step: order, contains: '"customer":null' }
+      message: "The lookup finds no customer"
+    - type: cost_budget
+      params: { max_cost_usd: 0 }
+      message: "No model was called"

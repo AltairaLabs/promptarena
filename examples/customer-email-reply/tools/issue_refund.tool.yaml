@@ -1,0 +1,21 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: issue_refund
+spec:
+  name: issue_refund
+  description: Pay a customer back.
+  input_schema:
+    type: object
+    properties:
+      order_number: { type: string }
+      amount: { type: string }
+    required: [order_number, amount]
+  output_schema:
+    type: object
+    properties:
+      refunded: { type: boolean }
+    required: [refunded]
+  mode: mock
+  mock_result: { refunded: true }

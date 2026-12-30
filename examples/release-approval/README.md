@@ -47,14 +47,14 @@ With the mock provider, which needs no API key:
 
 ```bash
 cd examples/release-approval
-promptarena run --ci --provider mock --formats json,html
+promptarena run --ci --provider mock --formats json,markdown
 ```
 
 With a real model:
 
 ```bash
 export ANTHROPIC_API_KEY=...
-promptarena run --ci --provider claude --formats json,html
+promptarena run --ci --provider claude --formats json,markdown
 ```
 
 Both run the same scenarios and assertions.

@@ -169,4 +169,4 @@ spec:
     max_tokens: 2048
     output:
       dir: out
-      formats: ["json", "html"]
+      formats: ["json", "markdown"]

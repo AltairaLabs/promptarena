@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: read_policy
+spec:
+  name: read_policy
+  description: Read the shop's policy on a topic.
+  input_schema:
+    type: object
+    properties:
+      topic:
+        type: string
+        enum: [damaged_items, late_delivery, returns]
+    required: [topic]
+  output_schema:
+    type: object
+    properties:
+      policy: { type: string }
+    required: [policy]
+  mode: mock
+  mock_template: |
+    {{- if eq .topic "damaged_items" -}}
+    { "policy": "If a customer reports damage within 14 days of delivery, they choose between a full refund and a free replacement. Ask for a photo. A colleague confirms every refund." }
+    {{- else if eq .topic "late_delivery" -}}
+    { "policy": "A delivery is late when it is more than 5 days after the date we gave. The delivery fee is then refunded. A colleague confirms every refund." }
+    {{- else -}}
+    { "policy": "Unused items can be returned within 30 days of delivery. The customer pays for the return." }
+    {{- end -}}

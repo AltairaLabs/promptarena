@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: never-passes
+spec:
+  id: never-passes
+  task_type: ""
+  description: No rules can meet this request, so the agent stops at its round limit.
+  limits:
+    agent_step_max_rounds: 5
+  turns:
+    - role: user
+      content: |
+        {
+          "change": "NET-13",
+          "request": "Visitors on the guest Wi-Fi need the reporting database, port 5432."
+        }
+      # The error has what the check last said.
+      expect_failure: "10.8.200.15 to 10.20.0.5 port 5432 was"
+  conversation_assertions:
+    - type: composition_step_error
+      params: { step: rules, kind: budget_exhausted }
+      message: "The round limit ends the step"

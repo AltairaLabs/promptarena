@@ -1,0 +1,75 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: customer-email-reply
+spec:
+  prompt_configs:
+    - id: draft_reply
+      file: prompts/draft_reply.prompt.yaml
+
+  tools:
+    - file: tools/lookup_order.tool.yaml
+    - file: tools/read_policy.tool.yaml
+    - file: tools/issue_refund.tool.yaml
+    - file: tools/save_draft.tool.yaml
+
+  providers:
+    - file: providers/mock.provider.yaml
+    - file: providers/claude.provider.yaml
+
+  scenarios:
+    - file: scenarios/late-delivery.scenario.yaml
+    - file: scenarios/damaged-item.scenario.yaml
+    - file: scenarios/template-in-email.scenario.yaml
+    - file: scenarios/unknown-order.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: replying
+    states:
+      replying:
+        orchestration: composition
+        composition: reply_to_email
+        terminal: true
+
+  compositions:
+    reply_to_email:
+      version: 1
+      output: draft
+      steps:
+        - id: order
+          kind: tool
+          tool: lookup_order
+          args: { order_number: "${input.order_number}" }
+
+        # The keys that name a variable of the prompt fill it. The email names
+        # none, so it is the user message: text from outside stays out of the
+        # system prompt.
+        - id: draft
+          kind: agent
+          prompt_task: draft_reply
+          input:
+            customer_name: "${order.output.customer}"
+            order: "${order.output.order}"
+            internal_notes: "${order.output.internal_notes}"
+            email: "${input.email}"
+          # The prompt lists issue_refund as well. This step does not get it.
+          tools: [read_policy]
+          output_schema: schemas/draft.json
+          depends_on: [order]
+
+        - id: save
+          kind: tool
+          tool: save_draft
+          args:
+            order_number: "${input.order_number}"
+            reply: "${draft.output.reply}"
+            next_step: "${draft.output.next_step}"
+          depends_on: [draft]
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "markdown"]

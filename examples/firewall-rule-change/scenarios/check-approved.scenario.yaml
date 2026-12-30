@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: check-approved
+spec:
+  id: check-approved
+  task_type: ""
+  description: Every run of the check waits for a person.
+  # The host decides which calls need a person. In a test, the scenario does.
+  approvals:
+    tools: [mcp__firewall__check_rules]
+  turns:
+    - role: user
+      content: |
+        {
+          "change": "NET-12",
+          "request": "Developers on the office VPN need the reporting database, port 5432. The guest Wi-Fi is part of its network and has to stay out."
+        }
+      assertions:
+        - type: composition_waiting
+          params: { tool: mcp__firewall__check_rules }
+          message: "The check is held"
+
+    - role: external
+      approve: { tool: mcp__firewall__check_rules }
+      assertions:
+        - type: composition_output
+          params: { contains: "10.8.200.0/24" }
+          message: "The rules pass, and the ticket is written"

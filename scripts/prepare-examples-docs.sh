@@ -35,7 +35,7 @@ category_for() {
             echo "Self-play and red-teaming" ;;
         client-browser|customer-support-integrated|mcp-chatbot|mcp-filesystem-test|mcp-memory-test)
             echo "Tools and MCP" ;;
-        workflow-support|workflow-order-processing|workflow-agent-loops|workflow-skills|document-analysis|security-alert-triage|release-approval|multi-agent-demo)
+        workflow-support|workflow-order-processing|workflow-agent-loops|workflow-skills|document-analysis|security-alert-triage|release-approval|customer-email-reply|firewall-rule-change|multi-agent-demo)
             echo "Workflows and multi-agent" ;;
         context-management|memory-agent)
             echo "Context and memory" ;;
