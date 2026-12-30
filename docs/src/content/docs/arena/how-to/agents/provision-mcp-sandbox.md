@@ -214,7 +214,7 @@ spec:
       message: "Hidden test suite must pass"
 ```
 
-The session-scoped container stays alive across the agent's tool calls and the gate. The gate runs `run_tests` once more after the agent finishes.
+The session-scoped container stays alive across the agent's tool calls and the gate. The gate runs `run_tests` once more after the agent finishes. If the kit also defines a tool of the same name, the gate calls the sandbox's.
 
 ## Verify
 
