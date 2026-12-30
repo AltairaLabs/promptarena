@@ -93,6 +93,9 @@ func portView(urls map[string]string) map[string]any {
 // withArenaEvalMetadata adds the arena document to evalCtx's metadata. The
 // metadata map can be shared across runs, so it is copied, never mutated.
 //
+// A run with tools of its own replaces the shared tool registry with its own
+// (withRunEvalTools), so a tool_exec eval reaches the run's sandbox.
+//
 // It also sets the context's run and conversation, which a tool_exec eval
 // stamps on the call it makes (ToolCall.Origin), so a file that tool presents
 // is stored under the same run as the conversation's own tool calls. The
@@ -109,14 +112,20 @@ func withArenaEvalMetadata(ctx context.Context, evalCtx *evals.EvalContext) *eva
 		evalCtx.RunID = info.RunID
 	}
 	meta := arenaEvalMetadata(ctx)
-	if meta == nil {
+	registry := evalToolsFromContext(ctx)
+	if meta == nil && registry == nil {
 		return evalCtx
 	}
-	merged := make(map[string]any, len(evalCtx.Metadata)+1)
+	merged := make(map[string]any, len(evalCtx.Metadata)+2) //nolint:mnd // the two keys added below
 	for k, v := range evalCtx.Metadata {
 		merged[k] = v
 	}
-	merged[evalMetadataKey] = meta
+	if meta != nil {
+		merged[evalMetadataKey] = meta
+	}
+	if registry != nil {
+		merged[toolRegistryMetadataKey] = registry
+	}
 	evalCtx.Metadata = merged
 	return evalCtx
 }

@@ -216,7 +216,7 @@ func configureOrchestratorMetadata(
 		metadata["prompt_registry"] = promptRegistry
 	}
 	if toolRegistry != nil {
-		metadata["tool_registry"] = toolRegistry
+		metadata[toolRegistryMetadataKey] = toolRegistry
 	}
 	evalOrchestrator.SetMetadata(metadata)
 	evalOrchestrator.SetInferenceRegistry(inferenceReg)

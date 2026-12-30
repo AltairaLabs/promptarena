@@ -591,6 +591,7 @@ func (e *Engine) executeScenarioRun(
 		e.workflowTransExec.SetOnStateChange(runID, runTools.stateChanged)
 	}
 	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCPToolsFromContext(runCtx))
+	runCtx = e.withRunEvalTools(runCtx)
 	// Hand evals the run's identity; exec evals receive it, with the
 	// sandboxes, as context.metadata.arena.
 	runCtx = withEvalRunInfo(runCtx, &evalRunInfo{
