@@ -95,6 +95,7 @@ func (ce *DefaultConversationExecutor) ExecuteConversation(ctx context.Context, 
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
 	req.clock = newRunClock(req.Config, req.Scenario)
+	req.heldCalls = turnexecutors.NewHeldCalls()
 	if err := ce.objectiveRoleError(req.Scenario); err != nil {
 		return &ConversationResult{Error: err.Error(), Failed: true}
 	}
@@ -462,6 +463,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		Metadata:              metadata,
 		ActiveComposition:     activeComposition,
 		CompositionRecorder:   req.CompositionRecorder,
+		HeldCalls:             req.heldCalls,
 		ContextBuilder:        req.contextBuilder,
 		PromptProviders:       req.PromptProviders,
 		Toolset:               req.Toolset,
@@ -867,6 +869,7 @@ func (ce *DefaultConversationExecutor) executeStreamingConversation(ctx context.
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
 	req.clock = newRunClock(req.Config, req.Scenario)
+	req.heldCalls = turnexecutors.NewHeldCalls()
 
 	// This path runs one exchange per self-play turn and has no objective
 	// check, so an objective here would be silently skipped.

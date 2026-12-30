@@ -184,6 +184,11 @@ type TurnRequest struct {
 	// Only set on workflow composition turns; nil on non-composition turns.
 	CompositionRecorder *stage.CompositionRecorder
 
+	// HeldCalls, when non-nil, remembers the keys of the calls the
+	// conversation's composition holds for approval, so that an approved call
+	// runs with the key it was held with. One per conversation, never shared.
+	HeldCalls *HeldCalls
+
 	// ContextBuilder, when non-nil, is the conversation's context-builder
 	// stage, reused on every turn so its relevance embedding cache carries
 	// over. One per conversation, never shared. Nil builds a new stage per

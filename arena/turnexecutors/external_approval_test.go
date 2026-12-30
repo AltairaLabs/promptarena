@@ -97,6 +97,45 @@ func TestExternal_ApproveAnswersEveryCallAtOnce(t *testing.T) {
 	assert.Contains(t, w.last().Content, `"amount":9`)
 }
 
+// A tool can tell a repeated call by its key (RFC 0019), so an approved call has
+// the key and the step attempt it was held with.
+func TestExternal_ApprovedCallsKeepTheirKeys(t *testing.T) {
+	w := newHolding(t, payTwice())
+	w.user(`{"x":1}`)
+	require.NoError(t, w.external(approvePay(map[string]any{"amount": 9})))
+	require.NoError(t, w.external(approvePay(map[string]any{"amount": 5})))
+
+	require.Len(t, w.tools.origins, 2)
+	for i, step := range []string{"p2", "p1"} {
+		origin := w.tools.origins[i]
+		assert.Equal(t, "c1", origin.RunID)
+		assert.Contains(t, origin.StepAttempt, "/"+step+"#1")
+		assert.Contains(t, origin.CallKey, origin.StepAttempt+"/call-")
+	}
+
+	w = newHolding(t, agentPays(t))
+	w.withAgent()
+	w.user(`{"x":1}`)
+	require.NoError(t, w.external(approvePay(nil)))
+
+	require.Len(t, w.tools.origins, 1)
+	assert.Contains(t, w.tools.origins[0].StepAttempt, "/a#1")
+	assert.Contains(t, w.tools.origins[0].CallKey, w.tools.origins[0].StepAttempt+"/call-")
+}
+
+func TestHeldCalls_ForgetsAWithdrawnCall(t *testing.T) {
+	held := NewHeldCalls()
+	require.NoError(t, held.RecordHold(t.Context(), &tools.PendingToolExecution{
+		CallID: "1", StepAttempt: "r/p#1", CallKey: "r/p#1/call-x",
+	}))
+	assert.Equal(t, tools.CallOrigin{RunID: "r", StepAttempt: "r/p#1", CallKey: "r/p#1/call-x"},
+		held.origin("1", tools.CallOrigin{RunID: "r"}))
+
+	held.WithdrawHold(t.Context(), "1")
+
+	assert.Equal(t, tools.CallOrigin{RunID: "r"}, held.origin("1", tools.CallOrigin{RunID: "r"}))
+}
+
 func TestExternal_ArgsNarrowTheCalls(t *testing.T) {
 	w := newHolding(t, payTwice())
 	w.user(`{"x":1}`)

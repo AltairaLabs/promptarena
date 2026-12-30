@@ -138,6 +138,10 @@ type ConversationRequest struct {
 	// the conversation starts.
 	clock *runClock
 
+	// heldCalls are the calls the conversation's composition holds for approval.
+	// One per conversation.
+	heldCalls *turnexecutors.HeldCalls
+
 	// VoiceSTT is the STT provider for the VAD voice path (Task 7). Nil in ASM mode.
 	// Set from --voice-stt by the chat command; consumed by runInteractiveVADVoice.
 	VoiceSTT *config.Provider

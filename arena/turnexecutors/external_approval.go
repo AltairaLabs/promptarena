@@ -265,7 +265,7 @@ func (a *approvedCalls) reserve() (stage.ToolCallReservation, error) {
 func (a *approvedCalls) execute(ctx context.Context, held *compositionwait.Wait) (*tools.ToolExecutionResult, error) {
 	call := tools.ToolCall{
 		Name: held.Tool, Args: held.Args, ID: held.CallID, AnswerID: held.CallID,
-		Origin: CallOriginFor(a.req.RunID, a.req.ConversationID),
+		Origin: a.req.HeldCalls.origin(held.CallID, CallOriginFor(a.req.RunID, a.req.ConversationID)),
 	}
 	if a.req.ToolCatalog != nil {
 		entry, ok := toolset.NewStepToolset(a.req.ToolCatalog, toolset.StepInputs{

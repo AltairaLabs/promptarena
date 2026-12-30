@@ -12,6 +12,7 @@ import (
 	"github.com/stretchr/testify/require"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
@@ -285,6 +286,42 @@ func TestWaiting_RecordsExternalTurns(t *testing.T) {
 	assert.Equal(t, []interface{}{
 		map[string]interface{}{"turn": 1, "after": "48h", "event": "release_approved", "outcome": "accepted"},
 	}, lastReply(t, runs[0]).Meta[externalTurnsMetaKey])
+}
+
+// keyedMocks answers as the static mock does, and keeps the calls' origins.
+type keyedMocks struct {
+	tools.MockStaticExecutor
+	mu      sync.Mutex
+	origins map[string]tools.CallOrigin // by tool
+}
+
+func (k *keyedMocks) ExecuteCallAsync(
+	ctx context.Context, d *tools.ToolDescriptor, call tools.ToolCall,
+) (*tools.ToolExecutionResult, error) {
+	k.mu.Lock()
+	k.origins[d.Name] = call.Origin
+	k.mu.Unlock()
+	return k.MockStaticExecutor.ExecuteCallAsync(ctx, d, call)
+}
+
+func TestWaiting_ApprovedCallKeepsItsKey(t *testing.T) {
+	eng, err := NewEngineFromConfig(loadWaitingKit(t, "approvals: {tools: [merge]}\nturns:\n"+
+		releaseTurn+approvedTurn+"  - {role: external, approve: {tool: merge}}\n"))
+	require.NoError(t, err)
+	t.Cleanup(func() { _ = eng.Close() })
+	mocks := &keyedMocks{origins: map[string]tools.CallOrigin{}}
+	eng.toolRegistry.RegisterExecutor(mocks)
+	plan, err := eng.GenerateRunPlan(nil, nil, nil, nil)
+	require.NoError(t, err)
+
+	_, err = eng.ExecuteRuns(context.Background(), plan, 1)
+
+	require.NoError(t, err)
+	for _, tool := range []string{"open_pr", "merge"} { // merge is approved
+		origin := mocks.origins[tool]
+		assert.Contains(t, origin.CallKey, origin.StepAttempt+"/call-", tool)
+	}
+	assert.Contains(t, mocks.origins["merge"].StepAttempt, "/merge#1")
 }
 
 func TestRun_RefusesDurable(t *testing.T) {

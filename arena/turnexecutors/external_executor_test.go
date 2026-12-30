@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"os"
 	"path/filepath"
+	"sync"
 	"sync/atomic"
 	"testing"
 	"time"
@@ -30,6 +31,9 @@ type countingExecutor struct {
 	hang   bool
 	hangOn string // the tool that hangs, when only one does
 	fail   error
+
+	mu      sync.Mutex
+	origins []tools.CallOrigin // of each call
 }
 
 func (*countingExecutor) Name() string { return "counting" }
@@ -42,6 +46,16 @@ func (c *countingExecutor) Execute(
 		return nil, ctx.Err()
 	}
 	return args, c.fail
+}
+
+func (c *countingExecutor) ExecuteCall(
+	ctx context.Context, d *tools.ToolDescriptor, call tools.ToolCall,
+) (json.RawMessage, []types.ContentPart, error) {
+	c.mu.Lock()
+	c.origins = append(c.origins, call.Origin)
+	c.mu.Unlock()
+	raw, err := c.Execute(ctx, d, call.Args)
+	return raw, nil, err
 }
 
 // waiting is a conversation in a composition that waits.
@@ -79,6 +93,7 @@ func newWaiting(t *testing.T, comp *composition.Composition) *waiting {
 		BaseDir: dir, ConversationID: "c1", RunID: "c1", EventBus: bus,
 		CompositionRecorder: stage.NewCompositionRecorder(),
 		StateStoreConfig:    &StateStoreConfig{Store: w.store},
+		HeldCalls:           NewHeldCalls(),
 		Now:                 func() time.Time { return w.now },
 	}
 	w.exec = NewExternalExecutor(NewPipelineExecutor(reg, nil))

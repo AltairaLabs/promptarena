@@ -670,6 +670,9 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		// Held until an external turn answers.
 		ApprovalChecker: approvalChecker(req),
 	}
+	if req.HeldCalls != nil {
+		deps.HoldRecorder = req.HeldCalls
+	}
 	given, err := newCompositionEvents(req)
 	if err != nil {
 		return nil, err
