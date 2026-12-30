@@ -66,6 +66,7 @@ func (v *ConfigValidator) Validate() error {
 	v.validateDurable()
 	v.validateRuntimeHooks()
 	v.validateSkillAllowedTools()
+	v.validateRealtimeSessions()
 	v.validateToolModes()
 	v.validateAllowedToolsResolve()
 	v.validateMCPMounts()

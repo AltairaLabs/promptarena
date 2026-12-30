@@ -7,6 +7,7 @@ verified:
     - arena/arenaconfig/loader.go
     - arena/arenaconfig/persona.go
     - arena/arenaconfig/types.go
+    - arena/arenaconfig/validator_realtime.go
     - arena/arenaconfig/voice.go
     - arena/cmd/promptarena/run.go
     - arena/cmd/promptarena/serve_interactive.go
@@ -440,6 +441,10 @@ Common configuration errors and solutions:
 | `scenario <name>: set voice or voices, not both` | A scenario sets both `voice` and `voices` | Keep one of them |
 | `scenario <name>: voices need a duplex scenario` | A scenario sets `voices` without a `duplex` block | Add `duplex:` or remove `voices` |
 | `turns[N].objective is not supported in duplex scenarios` | A duplex scenario's turn sets `objective` | Remove the objective from the duplex scenario |
+| `runs a workflow with N states on provider "X"` | The scenario runs on a `gemini` provider, whose realtime session keeps the prompt and tools it was opened with | Set the scenario's `providers` to OpenAI Realtime, or use a workflow with one state |
+| `skill "X" grants ... when it is activated` | The scenario runs on a `gemini` provider, and the skill adds a tool that no prompt offers | Set `preload: true` on the `skills` entry, so the session opens with the tool |
+
+The last two come from `promptarena validate` only. `promptarena run` still runs the scenario, so a `--provider` filter can leave the `gemini` provider out.
 
 ---
 
