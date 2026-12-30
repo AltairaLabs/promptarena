@@ -492,7 +492,12 @@ func (de *DuplexConversationExecutor) duplexOutputChain(
 	req *ConversationRequest,
 	turnState *stage.TurnState,
 ) ([]stage.Stage, error) {
+	cues, err := de.cueOptions(req)
+	if err != nil {
+		return nil, err
+	}
 	cfg := stage.RealtimeChainConfig{
+		Cue:    cues,
 		Pacing: duplexOutputPacing(req),
 		After:  map[stage.RealtimeSlot][]stage.Stage{},
 	}
