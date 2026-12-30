@@ -593,6 +593,7 @@ func (e *Engine) executeScenarioRun(
 	sessionMCP := sessionMCPToolsFromContext(runCtx)
 	runTools.startToolset(scenario.TaskType, runTransExec, sessionMCP)
 	e.reportUnknownSkillGrants(runCtx, runEmitter, sessionMCP)
+	runCtx = e.withRunEvalTools(runCtx)
 	// Hand evals the run's identity; exec evals receive it, with the
 	// sandboxes, as context.metadata.arena.
 	runCtx = withEvalRunInfo(runCtx, &evalRunInfo{
