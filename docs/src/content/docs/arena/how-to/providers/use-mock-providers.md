@@ -49,7 +49,7 @@ Each provider keeps its ID and model but runs as a mock. That includes the provi
 
 If providers declare two different `mock_config` files, step 3 does not apply and providers without their own file get the generic reply.
 
-A replacement for a duplex (realtime voice) provider answers each turn automatically. `additional_config.auto_respond` defaults to on, and only an explicit `auto_respond: false` turns it off. The replacement also carries over the provider's `response_text`, `interrupt_on_turn` and `close_after_turns` settings when it declares them.
+A replacement for a duplex (realtime voice) provider answers each turn automatically. `additional_config.auto_respond` defaults to on, and only an explicit `auto_respond: false` turns it off. The replacement also carries over the provider's `response_text`, `output_voice`, `interrupt_on_turn` and `close_after_turns` settings when it declares them.
 
 ## Mock Configuration File
 

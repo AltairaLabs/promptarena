@@ -14,6 +14,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/adapters"
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/artifacts"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/calleroutput"
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 	"github.com/AltairaLabs/promptarena/v2/arena/toolresult"
@@ -606,6 +607,7 @@ func (e *Engine) executeScenarioRun(
 		Labels:       e.runLabels(combo),
 		ArtifactsDir: e.runArtifactsDir(runID),
 	})
+	runCtx = calleroutput.WithRecorder(runCtx, &calleroutput.Recorder{})
 
 	// Get provider
 	provider, exists := e.providerRegistry.Get(combo.ProviderID)

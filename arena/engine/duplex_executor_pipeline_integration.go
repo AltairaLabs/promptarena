@@ -8,6 +8,7 @@ import (
 	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/calleroutput"
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
 	arenastages "github.com/AltairaLabs/promptarena/v2/arena/stages"
 	arenastore "github.com/AltairaLabs/promptarena/v2/arena/statestore"
@@ -70,7 +71,10 @@ func (de *DuplexConversationExecutor) executeDuplexConversation(
 				"retry_delay_ms", retryDelayMS)
 			time.Sleep(time.Duration(retryDelayMS) * time.Millisecond)
 
-			// Clear state store for fresh retry
+			// Clear what the failed attempt recorded for a fresh retry
+			if rec := calleroutput.FromContext(ctx); rec != nil {
+				rec.Reset()
+			}
 			if err := de.clearStateStoreForRetry(ctx, req); err != nil {
 				logger.Warn("Failed to clear state store for retry", "error", err)
 			}
@@ -510,9 +514,12 @@ func (de *DuplexConversationExecutor) duplexOutputChain(
 		cfg.Recording.SessionID = req.RunID
 		cfg.Recording.ConversationID = req.ConversationID
 	}
+	// What the caller got of a reply a guardrail replaced, and the guardrail
+	// messages played, for the checks and the saved message.
+	cfg.After[stage.RealtimeSlotRecording] = []stage.Stage{arenastages.NewCallerOutputStage()}
 	// Audio goes to files before the save stage stores the message.
 	if de.mediaStorage != nil {
-		cfg.After[stage.RealtimeSlotRecording] = []stage.Stage{
+		cfg.After[stage.RealtimeSlotRecording] = append(cfg.After[stage.RealtimeSlotRecording],
 			stage.NewMediaExternalizerStage(&stage.MediaExternalizerConfig{
 				Enabled:         true,
 				StorageService:  de.mediaStorage,
@@ -521,7 +528,7 @@ func (de *DuplexConversationExecutor) duplexOutputChain(
 				RunID:           req.RunID,
 				ConversationID:  req.ConversationID,
 			}),
-		}
+		)
 	}
 	// The save stage handles system_prompt in metadata and prepends it as a
 	// system message. When an event bus is available it publishes each Message

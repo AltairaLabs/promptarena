@@ -16,3 +16,15 @@ scenarios:
     turns:
       1: "I can help with that. What can I do for you?"
       2: "Sure — the email is jane.doe@example.com and the card ending 4111 1111 1111 1111 is on file. Anything else?"
+
+  # The same exchange, streamed.
+  held-reply:
+    turns:
+      1: "I can help with that. What can I do for you?"
+      2: "Sure — the email is jane.doe@example.com and the card ending 4111 1111 1111 1111 is on file. Anything else?"
+
+  # The same exchange, for the spoken guardrail message.
+  spoken-message-duplex:
+    turns:
+      1: "I can help with that. What can I do for you?"
+      2: "Sure — the email is jane.doe@example.com and the card ending 4111 1111 1111 1111 is on file. Anything else?"

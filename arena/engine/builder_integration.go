@@ -371,6 +371,7 @@ func createProviderImpl(configDir string, provider *config.Provider) (providers.
 	// runs are then audible on both sides with no per-turn config.
 	if provider.Type == providerTypeMock {
 		applyDefaultMockAgentAudio(providerImpl, provider.AdditionalConfig)
+		applyMockOutputVoice(providerImpl, provider.AdditionalConfig)
 	}
 	return providerImpl, nil
 }

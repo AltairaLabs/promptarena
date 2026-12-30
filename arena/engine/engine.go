@@ -823,6 +823,7 @@ func (e *Engine) EnableMockProviderMode(mockConfigPath string) error {
 			repository,
 		)
 		applyDeclaredDuplexBehavior(mockProvider, provider.AdditionalConfig, repository, baseDir)
+		applyMockOutputVoice(mockProvider, provider.AdditionalConfig)
 		mockRegistry.Register(mockProvider)
 	}
 

@@ -165,6 +165,33 @@ func applyDeclaredDuplexBehavior(
 	}
 }
 
+// mockSpeaker is satisfied by the runtime mock streaming provider.
+type mockSpeaker interface {
+	WithOutputAudio(audio providers.OutputAudio) *mock.StreamingProvider
+}
+
+// mockOutputVoiceKey is the additional_config key of a mock provider that
+// names the voice its realtime sessions speak in.
+const mockOutputVoiceKey = "output_voice"
+
+// applyMockOutputVoice has a mock provider's realtime sessions report spoken
+// replies in the voice its config names, as a provider that speaks does. The
+// runtime then plays a guardrail's message; for a session with text replies it
+// plays nothing.
+func applyMockOutputVoice(prov providers.Provider, additional map[string]any) {
+	voice, _ := additional[mockOutputVoiceKey].(string)
+	speaker, ok := prov.(mockSpeaker)
+	if voice == "" || !ok {
+		return
+	}
+	speaker.WithOutputAudio(providers.OutputAudio{
+		Family: providerTypeMock, Voice: voice, SampleRate: mockOutputSampleRate,
+	})
+}
+
+// mockOutputSampleRate is the rate of the mock's built-in reply audio.
+const mockOutputSampleRate = 24000
+
 // configBool reads a bool that YAML may have left as the string "true".
 func configBool(m map[string]any, key string) bool {
 	switch v := m[key].(type) {

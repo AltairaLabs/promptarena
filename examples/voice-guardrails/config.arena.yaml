@@ -39,6 +39,9 @@ spec:
   voices:
     - id: caller
       provider: mock-tts
+    # Says the guardrail's message in spoken-message-duplex.
+    - id: guard
+      provider: mock-tts
 
   # The judge the pii_leakage guardrail names. Pointing it at the mock
   # provider keeps the demo keyless; swap the provider here to grade with a
@@ -50,6 +53,8 @@ spec:
   scenarios:
     - file: scenarios/pii-redaction.scenario.yaml
     - file: scenarios/pii-redaction-duplex.scenario.yaml
+    - file: scenarios/held-reply.scenario.yaml
+    - file: scenarios/spoken-message-duplex.scenario.yaml
 
   # Duplex scenarios speak their scripted text turns through TTS, and Arena
   # builds that TTS from the self-play setup, so the duplex scenario needs this

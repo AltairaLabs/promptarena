@@ -14,3 +14,5 @@ spec:
   additional_config:
     mock_config: mock-responses.yaml
     auto_respond: true
+    # Its replies are spoken, so a guardrail's message is played as well.
+    output_voice: mock-voice

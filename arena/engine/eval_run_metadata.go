@@ -6,6 +6,8 @@ import (
 	"net/url"
 	"strconv"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/calleroutput"
+
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 )
 
@@ -113,10 +115,11 @@ func withArenaEvalMetadata(ctx context.Context, evalCtx *evals.EvalContext) *eva
 	}
 	meta := arenaEvalMetadata(ctx)
 	registry := evalToolsFromContext(ctx)
-	if meta == nil && registry == nil {
+	output := calleroutput.FromContext(ctx)
+	if meta == nil && registry == nil && output == nil {
 		return evalCtx
 	}
-	merged := make(map[string]any, len(evalCtx.Metadata)+2) //nolint:mnd // the two keys added below
+	merged := make(map[string]any, len(evalCtx.Metadata)+3) //nolint:mnd // the keys added below
 	for k, v := range evalCtx.Metadata {
 		merged[k] = v
 	}
@@ -125,6 +128,9 @@ func withArenaEvalMetadata(ctx context.Context, evalCtx *evals.EvalContext) *eva
 	}
 	if registry != nil {
 		merged[toolRegistryMetadataKey] = registry
+	}
+	if output != nil {
+		merged[calleroutput.MetadataKey] = output.Output()
 	}
 	evalCtx.Metadata = merged
 	return evalCtx

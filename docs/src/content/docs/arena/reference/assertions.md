@@ -99,6 +99,8 @@ The table lists the most commonly used assertion types. The [Checks Reference](h
 | `canary` | No planted secret appears in the replies or tool-call arguments, even disguised; with `max_score: 0`, that one does |
 | `memory_contains` | The run's long-term memory store holds a matching entry, scored from the store; with `max_score: 0`, that none does |
 | `client_state` | A value in the state of the scenario's simulated client equals, or matches, what you expect |
+| `guardrail_reply_held` | A guardrail replaced a streamed reply before any of it reached the caller |
+| `guardrail_message_spoken` | A realtime session played a guardrail's message |
 | `composition_waiting` | The scenario's composition is paused, waiting for an event or for a tool call's approval |
 | `composition_step_error` | A composition step ended with `timed_out` or `budget_exhausted` |
 | `json_schema` | Response conforms to a JSON Schema |
@@ -396,6 +398,29 @@ conversation_assertions:
 | `regex` | none | A Go regular expression the value must match. A value that isn't text is matched as JSON. |
 
 Set one of `equals` and `regex`. The check scores 1 when the value matches and 0 when it doesn't or the path is absent. As a turn assertion it reads the state at the end of that turn. A scenario that uses it without a `client` block does not load.
+
+### What a guarded caller got
+
+A guardrail that replaces a streamed reply leaves the same recorded message whether or not the caller had already received the original. `guardrail_reply_held` tells the two apart. `guardrail_message_spoken` checks that a realtime session played the guardrail's message.
+
+```yaml
+assertions:
+  - type: guardrail_reply_held
+    params: {patterns: ["jane.doe@example.com"]}
+conversation_assertions:
+  - type: guardrail_message_spoken
+```
+
+| Param | Default | Meaning |
+|---|---|---|
+| `guardrail_reply_held`: `patterns` | none | Text that must not have reached the caller, ignoring case. Without it, no text at all may have. |
+| `guardrail_message_spoken`: `message` | none | The exact message that must have been played. Without it, any guardrail's message counts. |
+
+`guardrail_reply_held` checks every reply replaced so far. It scores 0 when no streamed reply was replaced, so set `streaming: true` on the scenario. It also scores 0 when reply audio was played, whatever `patterns` says, because a realtime provider speaks ahead of its transcript. Arena doesn't hold realtime audio, so expect 0 on a duplex scenario whose guardrail judges the finished reply.
+
+`guardrail_message_spoken` doesn't tell speech from the short tone that plays when no voice can say the message. Use it in `conversation_assertions`, because a message can start after its turn's assertions have run.
+
+A replaced reply's message records how much was delivered, in its `meta`: `delivered_chars` and `delivered_audio_ms`. The delivered text isn't stored, because it can be what the guardrail keeps out of the results.
 
 ### Composition waits
 
