@@ -318,3 +318,43 @@ func TestClientErr(t *testing.T) {
 	assert.ErrorIs(t, misuse.clientErr(true), clientsim.ErrMisuse, "a mistake in the test still fails it")
 	assert.NoError(t, (&runTools{}).clientErr(false))
 }
+
+// Each dataset row and each variation has a client of its own, holding its
+// values from the first call on.
+func TestClient_PlaceholdersAreFilledIn(t *testing.T) {
+	const client = `  client:
+    state: {location: {city: "{city}"}}
+    tools: {get_location: {returns: state.location}}
+`
+	const agent = "      1:\n" + callLocation + "      2: ok\n      3: ok\n"
+	for name, tc := range map[string]struct {
+		spec  string
+		extra map[string]string
+	}{
+		"dataset": {client + `  data: {file: rows.csv}
+  turns: [{role: user, content: "where am I?", client_state: {page: "/{city}"}}]
+`, map[string]string{"rows.csv": "city\nLeeds\nYork\n"}},
+		"perturbations": {client + `  turns:
+    - {role: user, content: "where am I?", client_state: {page: "/{city}"}, perturbations: {city: [Leeds, York]}}
+`, nil},
+	} {
+		t.Run(name, func(t *testing.T) {
+			eng := clientKit(t, tc.spec, agent, tc.extra)
+			plan, err := eng.GenerateRunPlan(nil, []string{"agent"}, nil, nil)
+			require.NoError(t, err)
+			require.Len(t, plan.Combinations, 2)
+			store := eng.GetStateStore().(*statestore.ArenaStateStore)
+			for i, city := range []string{"Leeds", "York"} {
+				ids, err := eng.ExecuteRuns(context.Background(),
+					&RunPlan{Combinations: plan.Combinations[i : i+1]}, 1)
+				require.NoError(t, err)
+				r, err := store.GetResult(context.Background(), ids[0])
+				require.NoError(t, err)
+				require.Empty(t, r.Error)
+				require.Len(t, toolResults(r), 1)
+				assert.JSONEq(t, `{"city":"`+city+`"}`, toolResults(r)[0])
+				assert.Equal(t, "/"+city, r.Client.State["page"])
+			}
+		})
+	}
+}

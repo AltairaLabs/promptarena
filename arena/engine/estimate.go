@@ -18,7 +18,8 @@ const (
 
 // PlanEstimate is what a run plan is expected to use. Every reply is counted at
 // its max_tokens and every self-play turn at its max_turns, so it is on the
-// high side for the calls it covers. Judges, embeddings, speech and the extra
+// high side for the calls it covers. A client tool the persona answers is
+// counted once per exchange. Judges, embeddings, speech and the extra
 // calls of a tool loop are not covered.
 type PlanEstimate struct {
 	// Runs counts the plan's runs, each trial on its own.
@@ -104,8 +105,21 @@ func (p *planEstimator) addRun(combo *RunCombination) {
 			history = p.exchange(combo.ProviderID, system, history, tokensIn(turn.Content), reply)
 			continue
 		}
-		history = p.selfPlay(combo.ProviderID, turn, system, history, reply)
+		history = p.selfPlay(combo.ProviderID, turn, system, history, reply, personaTools(scenario))
 	}
+}
+
+// personaTools counts the client tools the scenario has its persona answer.
+func personaTools(s *arenaconfig.Scenario) int {
+	n := 0
+	if s.Client != nil {
+		for _, tool := range s.Client.Tools {
+			if tool.AnsweredBy == arenaconfig.ClientAnsweredByPersona {
+				n++
+			}
+		}
+	}
+	return n
 }
 
 // exchange adds one message to the agent and its reply, and returns the
@@ -118,8 +132,10 @@ func (p *planEstimator) exchange(providerID string, system, history, message, re
 
 // selfPlay adds a self-play turn's exchanges. In a tree search each depth
 // sends every kept branch's candidates, and the next one goes on from there.
+// The persona answers each of its answers tools once per exchange, reading the
+// conversation up to its own message.
 func (p *planEstimator) selfPlay(
-	providerID string, turn *arenaconfig.TurnDefinition, system, history, reply int,
+	providerID string, turn *arenaconfig.TurnDefinition, system, history, reply, answers int,
 ) int {
 	_, depth, natural := selfPlayTurnBounds(turn)
 	perDepth := func(int) int { return 1 }
@@ -141,6 +157,9 @@ func (p *planEstimator) selfPlay(
 		for range perDepth(d) {
 			if persona != "" {
 				p.call(persona, history, limit)
+				for range answers {
+					p.call(persona, history+message, limit)
+				}
 			}
 			next = p.exchange(providerID, system, history, message, reply)
 		}

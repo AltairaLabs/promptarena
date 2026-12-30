@@ -236,7 +236,24 @@ export interface RunResult {
   ConversationAssertions?: AssertionsSummary;
   eval_results?: EvalResult[];
   A2AAgents: A2AAgentInfo[];
+  Client?: ClientReport;
   TrialResults?: TrialResults;
+}
+
+// ClientReport is what happened on a run's simulated client.
+export interface ClientReport {
+  state?: Record<string, unknown>;
+  events?: ClientEvent[];
+}
+
+export interface ClientEvent {
+  // Empty when a turn's client_state made the change.
+  tool?: string;
+  answered_by: string;
+  args?: unknown;
+  result?: unknown;
+  error?: string;
+  changed?: Record<string, unknown>;
 }
 
 export interface EvalResult {

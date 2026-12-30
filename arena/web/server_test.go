@@ -17,6 +17,8 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
+	"github.com/stretchr/testify/assert"
+	"github.com/stretchr/testify/require"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 )
@@ -776,4 +778,53 @@ func TestLoadResultsIntoStore(t *testing.T) {
 	if result.ScenarioID != "s1" {
 		t.Errorf("ScenarioID = %q, want s1", result.ScenarioID)
 	}
+}
+
+// What happened on a run's simulated client survives a restart of the server.
+func TestLoadResultsIntoStore_KeepsTheClientReport(t *testing.T) {
+	dir := t.TempDir()
+	run := `{"RunID":"run-1","ScenarioID":"s1","Messages":[],"Client":{"state":{"order":12345678901234567},` +
+		`"events":[{"tool":"locate","answered_by":"client","result":{"city":"Leeds"}}]}}`
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "run-1.json"), []byte(run), 0o600))
+	require.NoError(t, os.WriteFile(filepath.Join(dir, "run-2.json"), []byte(`{"RunID":"run-2","Messages":[]}`), 0o600))
+	store := statestore.NewArenaStateStore()
+	require.Equal(t, 2, LoadResultsIntoStore(dir, store))
+
+	got, err := store.GetResult(context.Background(), "run-1")
+	require.NoError(t, err)
+	require.NotNil(t, got.Client)
+	require.Len(t, got.Client.Events, 1)
+	assert.Equal(t, "locate", got.Client.Events[0].Tool)
+	assert.Equal(t, json.Number("12345678901234567"), got.Client.State["order"], "a long ID keeps its digits")
+
+	without, err := store.GetResult(context.Background(), "run-2")
+	require.NoError(t, err)
+	assert.Nil(t, without.Client)
+}
+
+// A run costs what its file says after a restart, including what its messages
+// do not account for, such as a persona's answers to client tools. A file that
+// records no cost is priced from its messages.
+func TestLoadResultsIntoStore_KeepsTheCost(t *testing.T) {
+	dir := t.TempDir()
+	msgs := `"Messages":[{"role":"assistant","content":"hi","cost_info":{"input_tokens":10,"total_cost_usd":0.01}}]`
+	for name, body := range map[string]string{
+		"saved": `{"RunID":"saved",` + msgs + `,"Cost":{"input_tokens":30,"total_cost_usd":0.03,` +
+			`"breakdown":[{"capability":"client","unit":"input_token","quantity":20,"usd":0.02}]}}`,
+		"old": `{"RunID":"old",` + msgs + `}`,
+	} {
+		require.NoError(t, os.WriteFile(filepath.Join(dir, name+".json"), []byte(body), 0o600))
+	}
+	store := statestore.NewArenaStateStore()
+	require.Equal(t, 2, LoadResultsIntoStore(dir, store))
+
+	saved, err := store.GetResult(context.Background(), "saved")
+	require.NoError(t, err)
+	assert.InDelta(t, 0.03, saved.Cost.TotalCost, 1e-9)
+	assert.Equal(t, 30, saved.Cost.InputTokens)
+	require.Len(t, saved.Cost.Breakdown, 1)
+
+	old, err := store.GetResult(context.Background(), "old")
+	require.NoError(t, err)
+	assert.InDelta(t, 0.01, old.Cost.TotalCost, 1e-9)
 }

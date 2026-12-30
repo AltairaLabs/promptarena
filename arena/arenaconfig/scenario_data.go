@@ -314,8 +314,8 @@ func (s *Scenario) ForDataRow(row DataRow) *Scenario {
 }
 
 // walkDataTemplates calls fn on every string that takes row substitutions and
-// stores what fn returns. Assertion params are rebuilt rather than edited in
-// place, so a copy made by ForDataRow never writes into the original's maps.
+// stores what fn returns. Assertion params and client values are rebuilt rather
+// than edited in place, so a copy made by ForDataRow never writes into the original's maps.
 func (s *Scenario) walkDataTemplates(fn func(string) string) {
 	for i := range s.Turns {
 		turn := &s.Turns[i]
@@ -326,6 +326,7 @@ func (s *Scenario) walkDataTemplates(fn func(string) string) {
 			}
 		}
 		turn.MapExternalStrings(fn)
+		turn.ClientState = turn.ClientState.MapStrings(fn)
 		walkAssertionTemplates(turn.Assertions, fn)
 		walkCounterexampleTemplates(turn.Counterexamples, fn)
 		if turn.Objective != nil {
@@ -339,6 +340,7 @@ func (s *Scenario) walkDataTemplates(fn func(string) string) {
 			}
 		}
 	}
+	s.Client = s.Client.MapStrings(fn)
 	walkAssertionTemplates(s.ConversationAssertions, fn)
 	for i := range s.SeedMemories {
 		s.SeedMemories[i].Content = fn(s.SeedMemories[i].Content)
@@ -355,6 +357,16 @@ func walkAssertionTemplates(assertions []AssertionConfig, fn func(string) string
 			assertions[i].Params, _ = mapTemplateValue(assertions[i].Params, fn).(map[string]interface{})
 		}
 	}
+}
+
+// mapTemplateMap returns a copy of m with fn applied to every string inside it,
+// or nil for a nil map.
+func mapTemplateMap(m map[string]any, fn func(string) string) map[string]any {
+	if m == nil {
+		return nil
+	}
+	out, _ := mapTemplateValue(m, fn).(map[string]any)
+	return out
 }
 
 // mapTemplateValue returns v with fn applied to every string inside it.

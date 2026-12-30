@@ -1,11 +1,13 @@
 package web
 
 import (
+	"bytes"
 	"context"
 	"encoding/json"
 	"os"
 	"path/filepath"
 
+	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 	"github.com/AltairaLabs/promptarena/v2/arena/engine"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 
@@ -74,6 +76,9 @@ func loadOneResult(ctx context.Context, store *statestore.ArenaStateStore, path 
 	if store.Save(ctx, convState) != nil {
 		return false
 	}
+	if client := savedClientReport(raw); client != nil && store.SaveClientReport(ctx, r.RunID, client, nil) != nil {
+		return false
+	}
 	meta := &statestore.RunMetadata{
 		RunID:                        r.RunID,
 		PromptPack:                   r.PromptPack,
@@ -91,5 +96,20 @@ func loadOneResult(ctx context.Context, store *statestore.ArenaStateStore, path 
 		PersonaID:                    r.PersonaID,
 		ConversationAssertionResults: r.ConversationAssertions.Results,
 	}
+	if r.Cost.TotalCost > 0 || r.Cost.InputTokens > 0 || r.Cost.OutputTokens > 0 {
+		meta.SavedCost = &r.Cost
+	}
 	return store.SaveMetadata(ctx, r.RunID, meta) == nil
+}
+
+// savedClientReport reads what happened on a saved run's simulated client, nil
+// when it had none. Long numbers, such as IDs, keep their digits.
+func savedClientReport(raw []byte) *clientsim.Report {
+	var saved struct{ Client *clientsim.Report }
+	dec := json.NewDecoder(bytes.NewReader(raw))
+	dec.UseNumber()
+	if dec.Decode(&saved) != nil {
+		return nil
+	}
+	return saved.Client
 }

@@ -10,7 +10,7 @@ import { InteractiveChat } from "@/components/InteractiveChat";
 import { TrialMatrix } from "@/components/arena/TrialMatrix";
 import { InstrumentBand } from "@/components/arena/InstrumentBand";
 
-import { SessionReview, ConstellationGraph, Tabs, Card, Button } from "@altairalabs/atlas";
+import { SessionReview, ConstellationGraph, Tabs, Card, Button, type SessionReviewTabContext } from "@altairalabs/atlas";
 import { useArenaEvents } from "@/hooks/useArenaEvents";
 import { useArenaAPI } from "@/hooks/useArenaAPI";
 import { useTheme } from "@/hooks/useTheme";
@@ -19,6 +19,7 @@ import { buildMatrix, currentWorkflowStateAt, estimateFieldRun, orderLedgerRows,
 import { MAX_SLICE_PROVIDERS, MAX_SLICE_SCENARIOS, refsInSlice, seedSlice } from "@/lib/fieldSlice";
 import { adaptAnyRun, adaptWorkflow, isRunResult, resolveStorage, stageTraceEvents } from "@/lib/atlasAdapter";
 import { arenaInspectorTabs } from "@/lib/arenaInspectorTabs";
+import { clientTab } from "@/components/ClientActivity";
 import type { RunResult, ActiveRun, ProviderInfo, ScenarioInfo, WorkflowGraph } from "@/types";
 
 // RELOAD_DEBOUNCE_MS coalesces the burst of run-completion events from a big
@@ -532,17 +533,18 @@ export default function App() {
                           <SessionReview
                             title={a.title}
                             messages={a.messages}
+                            metrics={a.metrics}
                             events={stageEvents}
                             checks={a.checks}
                             recording={a.recording}
                             resolveStorage={resolveStorage}
                             inspectorTabs={arenaInspectorTabs}
-                            tabs={
-                              hasWorkflow
+                            tabs={[
+                              ...(hasWorkflow
                                 ? [{
                                     id: "workflow",
                                     label: "Workflow",
-                                    render: (ctx) => {
+                                    render: (ctx: SessionReviewTabContext) => {
                                       const { current, previous } = currentWorkflowStateAt(selectedCellRun, ctx.activeIndex);
                                       const overlaid = wfLive
                                         ? overlayWorkflowCurrentState(workflowGraph!, current, previous)
@@ -584,8 +586,9 @@ export default function App() {
                                       );
                                     },
                                   }]
-                                : undefined
-                            }
+                                : []),
+                              ...(isRunResult(selectedCellRun) ? clientTab(selectedCellRun) : []),
+                            ]}
                           />
                         </div>
                       );

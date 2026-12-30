@@ -86,6 +86,10 @@ type RunMetadata struct {
 	// CostCapUSD is the cost cap the run was given, in USD
 	// (tool_policy.max_cost_usd, or Arena's default). 0 when none applies.
 	CostCapUSD float64 `json:"cost_cap_usd,omitempty"`
+	// SavedCost is what a run loaded from a result file cost. When set, it is
+	// the run's cost as it stands: a file does not hold every part of the cost
+	// apart from the total. Nil for a run that happened in this process.
+	SavedCost *types.CostInfo `json:"saved_cost,omitempty"`
 
 	// Self-play metadata
 	SelfPlay      bool              `json:"self_play,omitempty"`
@@ -942,6 +946,10 @@ func (s *ArenaStateStore) deepCloneRunMetadata(m *RunMetadata) *RunMetadata {
 	cloned.Params = s.deepCloneMap(m.Params)
 	cloned.Commit = s.deepCloneMap(m.Commit)
 	cloned.TrialResults = m.TrialResults
+	if m.SavedCost != nil {
+		cloned.SavedCost = &types.CostInfo{}
+		addCostInfo(cloned.SavedCost, m.SavedCost)
+	}
 	cloned.Labels = maps.Clone(m.Labels)
 	s.cloneRunMetadataRoles(cloned, m)
 	s.cloneRunMetadataFeedback(cloned, m)

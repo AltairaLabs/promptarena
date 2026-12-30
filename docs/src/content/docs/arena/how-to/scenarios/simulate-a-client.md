@@ -93,7 +93,8 @@ A tool with `mode: client` runs in the app, browser or device your agent talks t
 - **Scripted turns have no persona.** If the agent calls an `answered_by: persona` tool during one, the run fails. In a scenario with only scripted turns, the config does not load.
 - **The persona stays consistent.** It sees its earlier answers when it writes its next message or fills in another card. Its answers count towards the run's cost.
 - **Failures are told apart.** If the persona's model is unavailable, the run is inconclusive. If the `client` block can't answer a call, for example because the call has no argument that `args.path` names, the run fails.
-- **Placeholders** from a dataset or `perturbations` are not filled in inside `client` and `client_state`.
+- **Placeholders** from a [dataset](/arena/reference/config-schema/#data) or [`perturbations`](/arena/reference/config-schema/#perturbations) are filled in inside `client` and `client_state`, in every value but not in names. A filled-in value in `returns` or `sets` that starts with `state.` or `args.` is read as a path.
+- **What happened is recorded.** The [web UI](/arena/how-to/interfaces/use-the-web-ui/) shows the client's tool calls, state changes and final state on the run's **Client** tab. The JSON result holds the same under `Client`.
 - **Voice scenarios** (`duplex`) and objectives with `search` or `rewind` can't have a `client` block.
 
 ## Use a real app as the client
