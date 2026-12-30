@@ -141,3 +141,45 @@ func TestCompareCmd_IsRegistered(t *testing.T) {
 	assert.False(t, errors.Is(err, errInconclusive))
 	assert.IsType(t, &cobra.Command{}, found)
 }
+
+func TestCompareCmd_SeveralCandidates(t *testing.T) {
+	base := resultsDir(t, map[string]int{"easy": 5, "held": 9})
+	better := resultsDir(t, map[string]int{"easy": 10, "held": 10})
+	worse := resultsDir(t, map[string]int{"easy": 2, "held": 4})
+
+	out, err := compareWith(t, base, better, worse)
+	require.NoError(t, err)
+	assert.Contains(t, out, "## "+better+"\n")
+	assert.Contains(t, out, "## "+worse+"\n")
+	assert.Contains(t, out, "| easy | 50% (10) | 20% (10) | -30 pts |")
+
+	out, err = compareWith(t, base, better, worse, "--json")
+	require.NoError(t, err)
+	var got struct {
+		Comparisons []struct {
+			CandidateDir string `json:"candidate_dir"`
+			compare.Report
+		} `json:"comparisons"`
+	}
+	require.NoError(t, json.Unmarshal([]byte(out), &got))
+	require.Len(t, got.Comparisons, 2)
+	assert.Equal(t, worse, got.Comparisons[1].CandidateDir)
+	assert.InDelta(t, 0.3, *got.Comparisons[1].Candidate.PassRate, 1e-9)
+}
+
+// The gate holds for every candidate, and a regression outranks a candidate
+// that could not be compared.
+func TestCompareCmd_MaxRegressionJudgesEveryCandidate(t *testing.T) {
+	base := resultsDir(t, map[string]int{"held": 9})
+	unsure := resultsDir(t, map[string]int{"held": -1})
+	worse := resultsDir(t, map[string]int{"held": 4})
+	gate := []string{"--holdout-label", "split", "--max-regression", "0"}
+
+	_, err := compareWith(t, append([]string{base, base, unsure, worse}, gate...)...)
+	require.ErrorContains(t, err, worse+": the held-out pass rate fell 50 points")
+	assert.Equal(t, 1, exitCodeFor(err))
+
+	_, err = compareWith(t, append([]string{base, base, unsure}, gate...)...)
+	require.ErrorContains(t, err, unsure)
+	assert.Equal(t, 3, exitCodeFor(err))
+}

@@ -138,3 +138,88 @@ func TestMarkdown(t *testing.T) {
 	assert.Contains(t, md, "| Held-out | 1 of 1 | 90% | 100% | +10 pts |")
 	assert.Contains(t, md, "| Other | 1 of 2 | 100% | 56% | -44 pts |")
 }
+
+// budgeted is a group of trials that ran under a cost cap.
+func budgeted(scenario string, n, passed, stopped, inconclusive int, cost, budget float64) engine.RunResult {
+	r := trials(scenario, "p", n, passed, inconclusive, nil)
+	r.CostCapUSD = budget
+	r.TrialResults.TotalCost = cost
+	r.TrialResults.BudgetStoppedTrials = stopped
+	return r
+}
+
+// Failed trials cost money too, so they count toward the price of a success. An
+// outage is left out of the pass rate, and a stop at the budget is not.
+func TestCompare_UsageForAnEqualBudget(t *testing.T) {
+	base := []engine.RunResult{budgeted("a", 5, 2, 2, 1, 1.0, 0.5)}
+	r := Compare(base, []engine.RunResult{budgeted("a", 5, 0, 5, 0, 2.5, 0.5)}, Label{})
+
+	b, c := r.Baseline, r.Candidate
+	assert.Equal(t, 2, b.Passed)
+	assert.Equal(t, 1, b.Inconclusive)
+	assert.Equal(t, 2, b.BudgetStopped)
+	assert.InDelta(t, 0.5, *b.PassRate, 1e-9)
+	assert.InDelta(t, 0.5, *b.CostPerSuccess, 1e-9)
+	assert.InDelta(t, 0.1500, *b.PassRateLow, 1e-4)
+	assert.InDelta(t, 0.8500, *b.PassRateHigh, 1e-4)
+	assert.InDelta(t, 0.0, *c.PassRate, 1e-9)
+	assert.InDelta(t, 0.4345, *c.PassRateHigh, 1e-4)
+	assert.Nil(t, c.CostPerSuccess, "nothing succeeded")
+	assert.Empty(t, r.BudgetsDiffer)
+}
+
+func TestCompare_UsageWithoutAVerdict(t *testing.T) {
+	u := Compare([]engine.RunResult{trials("a", "p", 3, 0, 3, nil)}, nil, Label{}).Baseline
+	assert.Equal(t, 3, u.Inconclusive)
+	assert.Nil(t, u.PassRate)
+	assert.Nil(t, u.PassRateLow)
+}
+
+// A single run stopped at the cost cap counts; one stopped at another limit
+// does not.
+func TestCompare_SingleRunsStoppedAtTheBudget(t *testing.T) {
+	cost, rounds := one("a", "over", 1), one("b", "over", 1)
+	cost.StopLimit, rounds.StopLimit = "max_cost_usd", "max_rounds"
+	u := Compare([]engine.RunResult{cost, rounds, one("c", "", 1)}, nil, Label{}).Baseline
+	assert.Equal(t, 1, u.BudgetStopped)
+	assert.Equal(t, 1, u.Passed)
+	assert.InDelta(t, 3.0, *u.CostPerSuccess, 1e-9)
+}
+
+// The average is over every trial, not the one trial that stands for the group.
+func TestCompare_AverageSecondsCoversEveryTrial(t *testing.T) {
+	a, b := trials("a", "p", 3, 3, 0, nil), one("b", "", 0)
+	a.TrialResults.AverageSeconds = 5
+	u := Compare([]engine.RunResult{a, b}, nil, Label{}).Baseline
+	assert.InDelta(t, 4.0, u.AverageSeconds, 1e-9)
+}
+
+// Only a cap known on both sides can differ: older results do not record one.
+func TestCompare_BudgetsDiffer(t *testing.T) {
+	base := []engine.RunResult{
+		budgeted("a", 1, 1, 0, 0, 1, 0.5), budgeted("b", 1, 1, 0, 0, 1, 0.5), budgeted("c", 1, 1, 0, 0, 1, 0),
+	}
+	cand := []engine.RunResult{
+		budgeted("a", 1, 1, 0, 0, 1, 0.5), budgeted("b", 1, 1, 0, 0, 1, 0.25), budgeted("c", 1, 1, 0, 0, 1, 0.5),
+	}
+	r := Compare(base, cand, Label{})
+	assert.Equal(t, []string{"b"}, r.BudgetsDiffer)
+	assert.InDelta(t, 0.25, r.Candidate.MinCostCapUSD, 1e-9)
+	assert.InDelta(t, 0.5, r.Candidate.MaxCostCapUSD, 1e-9)
+
+	md := Markdown(r)
+	assert.Contains(t, md, "| Budget per run | $0.5000 | $0.2500 to $0.5000 |")
+	assert.Contains(t, md, "Warning: the budget per run differs for: b")
+}
+
+func TestMarkdown_Usage(t *testing.T) {
+	md := Markdown(Compare(
+		[]engine.RunResult{budgeted("a", 5, 2, 2, 1, 1.0, 0.5)},
+		[]engine.RunResult{budgeted("a", 5, 0, 5, 0, 2.5, 0.5)}, Label{}))
+	assert.Contains(t, md, "| Pass rate (95% range) | 50% (15% to 85%) | 0% (0% to 43%) |")
+	assert.Contains(t, md, "| Cost per success | $0.5000 | – |")
+	assert.Contains(t, md, "| Stopped at budget | 2 | 5 |")
+	assert.Contains(t, md, "| Inconclusive | 1 | 0 |")
+	assert.Contains(t, md, "| Budget per run | $0.5000 | $0.5000 |")
+	assert.NotContains(t, md, "Warning")
+}

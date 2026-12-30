@@ -18,6 +18,7 @@ import (
 	arenaaudio "github.com/AltairaLabs/promptarena/v2/arena/audio"
 	"github.com/AltairaLabs/promptarena/v2/arena/statestore"
 	"github.com/AltairaLabs/promptarena/v2/arena/toolresult"
+	"github.com/AltairaLabs/promptarena/v2/arena/turnexecutors"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/hooks"
@@ -1017,6 +1018,7 @@ func (e *Engine) saveRunErrorWithStop(
 		Error:      errMsg,
 		StopReason: stopReason,
 		StopLimit:  stopLimit,
+		CostCapUSD: e.costCap(combo),
 		A2AAgents:  e.getA2AAgentsFromConfig(),
 	}
 	if err := store.SaveMetadata(ctx, runID, metadata); err != nil {
@@ -1062,6 +1064,16 @@ func (e *Engine) runLabels(combo RunCombination) map[string]string {
 	return labels
 }
 
+// costCap returns the cost cap a scenario's run is given, or 0 for a run that
+// has no scenario (a recorded eval).
+func (e *Engine) costCap(combo RunCombination) float64 {
+	scenario, ok := e.scenarios[combo.ScenarioID]
+	if !ok {
+		return 0
+	}
+	return turnexecutors.ToolPolicyFor(scenario).MaxCostUSD
+}
+
 // runParams records the dataset row's values on a dataset run, or nil.
 func (e *Engine) runParams(combo RunCombination) map[string]interface{} {
 	scenario, ok := e.scenarios[combo.ScenarioID]
@@ -1103,6 +1115,7 @@ func (e *Engine) saveRunMetadata(
 		SkipReason:                   result.SkipReason,
 		StopReason:                   result.StopReason,
 		StopLimit:                    result.StopLimit,
+		CostCapUSD:                   e.costCap(combo),
 		SelfPlay:                     result.SelfPlay,
 		PersonaID:                    result.PersonaID,
 		RecordingPath:                e.GetRecordingPath(runID),

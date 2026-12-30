@@ -264,6 +264,7 @@ With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), 
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
 | `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit; empty otherwise. |
 | `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec`, `max_execution_time` or `max_cost_usd`. |
+| `CostCapUSD` | number | The cost cap the run was given, in USD: the scenario's `tool_policy.max_cost_usd`, or the default of 2. Omitted for recorded evals. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
 | `conversation_assertions` | object | `total`, `passed` (boolean), `failed`, `results[]`. Each result has `type`, `passed`, `message`, `details`. |
 

@@ -350,7 +350,7 @@ func CallOriginFor(runID, conversationID string) tools.CallOrigin {
 	return tools.CallOrigin{RunID: runID, SessionID: runID, ConversationID: conversationID}
 }
 
-// defaultArenaMaxCostUSD is the cost cap applied to every Arena turn when no
+// defaultArenaMaxCostUSD is the cost cap applied to every Arena run when no
 // explicit max_cost_usd is configured. 0/unset in the scenario always maps to
 // this value — Arena never allows unlimited cost runs.
 const defaultArenaMaxCostUSD = 2.00

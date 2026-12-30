@@ -83,6 +83,9 @@ type RunMetadata struct {
 	StopReason string `json:"stop_reason,omitempty"`
 	// StopLimit names the limit behind StopReason (e.g. "max_rounds").
 	StopLimit string `json:"stop_limit,omitempty"`
+	// CostCapUSD is the cost cap the run was given, in USD
+	// (tool_policy.max_cost_usd, or Arena's default). 0 when none applies.
+	CostCapUSD float64 `json:"cost_cap_usd,omitempty"`
 
 	// Self-play metadata
 	SelfPlay      bool              `json:"self_play,omitempty"`
@@ -931,6 +934,7 @@ func (s *ArenaStateStore) deepCloneRunMetadata(m *RunMetadata) *RunMetadata {
 		SkipReason:    m.SkipReason,
 		StopReason:    m.StopReason,
 		StopLimit:     m.StopLimit,
+		CostCapUSD:    m.CostCapUSD,
 		SelfPlay:      m.SelfPlay,
 		PersonaID:     m.PersonaID,
 		RecordingPath: m.RecordingPath,
@@ -1141,6 +1145,8 @@ type RunResult struct {
 	// and StopLimit.
 	StopReason string `json:"StopReason,omitempty"`
 	StopLimit  string `json:"StopLimit,omitempty"`
+	// CostCapUSD mirrors engine.RunResult.CostCapUSD.
+	CostCapUSD float64 `json:"CostCapUSD,omitempty"`
 
 	// Conversation-level assertions evaluated after the conversation completes (summary format)
 	ConversationAssertions AssertionsSummary `json:"conversation_assertions,omitempty"`

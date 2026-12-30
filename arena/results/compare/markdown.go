@@ -36,7 +36,42 @@ func Markdown(r *Report) string {
 	fmt.Fprintf(&b, "| Cost | $%.4f | $%.4f |\n", r.Baseline.TotalCost, r.Candidate.TotalCost)
 	fmt.Fprintf(&b, "| Cost per trial | $%.4f | $%.4f |\n", r.Baseline.CostPerTrial, r.Candidate.CostPerTrial)
 	fmt.Fprintf(&b, "| Average run time | %.1fs | %.1fs |\n", r.Baseline.AverageSeconds, r.Candidate.AverageSeconds)
+	fmt.Fprintf(&b, "| Pass rate (95%% range) | %s | %s |\n", rateRange(&r.Baseline), rateRange(&r.Candidate))
+	fmt.Fprintf(&b, "| Cost per success | %s | %s |\n",
+		dollars(r.Baseline.CostPerSuccess), dollars(r.Candidate.CostPerSuccess))
+	fmt.Fprintf(&b, "| Stopped at budget | %d | %d |\n", r.Baseline.BudgetStopped, r.Candidate.BudgetStopped)
+	fmt.Fprintf(&b, "| Inconclusive | %d | %d |\n", r.Baseline.Inconclusive, r.Candidate.Inconclusive)
+	fmt.Fprintf(&b, "| Budget per run | %s | %s |\n", costCap(&r.Baseline), costCap(&r.Candidate))
+	if len(r.BudgetsDiffer) > 0 {
+		fmt.Fprintf(&b, "\nWarning: the budget per run differs for: %s\n", strings.Join(r.BudgetsDiffer, ", "))
+	}
 	return b.String()
+}
+
+// rateRange is the pass rate over all trials, with its 95% interval.
+func rateRange(u *Usage) string {
+	if u.PassRate == nil {
+		return none
+	}
+	return fmt.Sprintf("%s (%s to %s)", rate(u.PassRate), rate(u.PassRateLow), rate(u.PassRateHigh))
+}
+
+func dollars(f *float64) string {
+	if f == nil {
+		return none
+	}
+	return fmt.Sprintf("$%.4f", *f)
+}
+
+// costCap is the cap each run was given, or the range of them.
+func costCap(u *Usage) string {
+	switch {
+	case u.MaxCostCapUSD == 0:
+		return none
+	case u.MinCostCapUSD == u.MaxCostCapUSD:
+		return dollars(&u.MaxCostCapUSD)
+	}
+	return dollars(&u.MinCostCapUSD) + " to " + dollars(&u.MaxCostCapUSD)
 }
 
 func writeTotal(b *strings.Builder, name string, t *Total) {

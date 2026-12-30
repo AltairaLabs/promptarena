@@ -80,8 +80,11 @@ type RunResult struct {
 	StopReason string `json:"StopReason,omitempty"`
 	// StopLimit names the limit behind StopReason (e.g. "max_rounds").
 	StopLimit string `json:"StopLimit,omitempty"`
-	SelfPlay  bool   `json:"SelfPlay"`
-	PersonaID string `json:"PersonaID"`
+	// CostCapUSD is the cost cap the run was given, in USD
+	// (tool_policy.max_cost_usd, or Arena's default). 0 when none applies.
+	CostCapUSD float64 `json:"CostCapUSD,omitempty"`
+	SelfPlay   bool    `json:"SelfPlay"`
+	PersonaID  string  `json:"PersonaID"`
 
 	UserFeedback  *statestore.Feedback `json:"UserFeedback"`
 	SessionTags   []string             `json:"SessionTags"`
@@ -156,6 +159,11 @@ type TrialResults struct {
 	TrialsNotRun int `json:"trials_not_run,omitempty"`
 	// TotalCost is the summed cost of every trial, in USD.
 	TotalCost float64 `json:"total_cost,omitempty"`
+	// BudgetStoppedTrials is the number of trials stopped at the cost cap
+	// (StopLimit "max_cost_usd").
+	BudgetStoppedTrials int `json:"budget_stopped_trials,omitempty"`
+	// AverageSeconds is the mean duration of every trial.
+	AverageSeconds float64 `json:"average_seconds,omitempty"`
 	// Objectives summarizes each self-play turn objective across trials.
 	Objectives []ObjectiveTrialStats `json:"objectives,omitempty"`
 	// Budget reports how the scenario's trial_budget ended the trials, when

@@ -763,10 +763,10 @@ Compare the results of two runs, scenario by scenario, to see what a change to a
 ### Usage
 
 ```bash
-promptarena compare <baseline-dir> <candidate-dir> [flags]
+promptarena compare <baseline-dir> <candidate-dir>... [flags]
 ```
 
-Both arguments are results directories written by `promptarena run` with the `json` format.
+The arguments are results directories written by `promptarena run` with the `json` format. Give several candidates to compare each of them with the baseline.
 
 ### Flags
 
@@ -782,9 +782,31 @@ Both arguments are results directories written by `promptarena run` with the `js
 - Each scenario's pass rate on both sides, over every provider and region it ran on, with the number of trials behind it and the change in percentage points.
 - `now fails` or `now passes` where the scenario's verdict changed, and `flaky` where the candidate's trials disagreed.
 - The held-out scenarios' mean pass rate, then the others'. Each scenario counts once, whatever its number of trials. One without a pass rate on both sides is left out.
-- Trials, cost and average run time on each side. A scenario run with several trials adds the duration of one of them to the average.
+- Trials, cost and average run time per trial on each side.
+- The pass rate over all trials, with its 95% range (a Wilson score interval). A scenario with more trials weighs more here. The range covers the chance variation of these scenarios' trials, not how the agent would do on other scenarios.
+- Cost per success: what all trials cost, failed ones included, divided by the number that passed.
+- How many trials stopped at the budget, which count as failures, and how many reached no verdict.
+- The budget per run, which is the scenario's `tool_policy.max_cost_usd` or the default of $2.00. A warning names the scenarios that ran under a different budget on each side.
+
+With one candidate, `comparison.json` and `--json` hold one report. With several, they hold `{"comparisons": [...]}`, where each report also has its `candidate_dir`, and `--max-regression` applies to every candidate.
 
 A trial that reached no verdict, such as one a provider outage stopped, is left out of the pass rate and counted as `inconclusive`.
+
+### Compare agent setups on an equal budget
+
+Several agents usually spend more than one, so a better pass rate alone does not show that they helped. Write one arena config for each setup and point them all at the same scenario files, so every setup gets the same budget:
+
+```yaml
+spec:
+  task_type: ""         # each config's own prompt or composition answers
+  trials: 20
+  tool_policy:
+    max_cost_usd: 0.50  # per run
+```
+
+Leave `task_type` empty: a config with a workflow rejects a scenario whose `task_type` none of its states use. Then run each config into its own directory and compare them.
+
+In a composition the budget applies to each step on its own, not to the steps together, so a setup with more agents can spend more than the budget. Compare the cost per trial with the budget before you rely on such a comparison.
 
 ### Exit codes
 
@@ -799,6 +821,9 @@ A trial that reached no verdict, such as one a provider outage stopped, is left 
 ```bash
 # What did the change do?
 promptarena compare out/baseline out/candidate
+
+# Compare two other setups with a single agent
+promptarena compare out/single out/independent out/planner
 
 # Fail CI when the held-out scenarios drop by more than 5 points
 promptarena compare out/baseline out/candidate --holdout-label split=holdout --max-regression 0.05
