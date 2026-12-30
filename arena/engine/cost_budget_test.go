@@ -11,18 +11,24 @@ import (
 
 func TestCostBudget_SeesWhatTheRunCost(t *testing.T) {
 	for name, tc := range map[string]struct {
+		body   string
 		limit  string
 		passed bool
 	}{
-		"over":  {"0.0000001", false},
-		"under": {"1", true},
+		"over":              {"turns:\n" + releaseTurn + approvedTurn, "0.0000001", false},
+		"under":             {"turns:\n" + releaseTurn + approvedTurn, "1", true},
+		"over, turn failed": {tinyBudget + "turns:\n" + failingTurn("cost budget exceeded"), "0", false},
+		"nothing spent": {"approvals: {tools: [open_pr]}\nturns:\n" + releaseTurn +
+			"  - role: external\n    reject: {tool: open_pr, reason: no, expect_failure: \"no\"}\n", "0", true},
 	} {
 		t.Run(name, func(t *testing.T) {
-			runs, spent := runWaiting(t, "turns:\n"+releaseTurn+approvedTurn+
+			runs, spent := runWaiting(t, tc.body+
 				"conversation_assertions: [{type: cost_budget, params: {max_cost_usd: "+tc.limit+"}}]\n")
 			require.Len(t, runs[0].ConversationAssertions.Results, 1)
 			got := runs[0].ConversationAssertions.Results[0]
-			assert.Positive(t, spent)
+			if name != "nothing spent" {
+				assert.Positive(t, spent)
+			}
 			assert.Equal(t, tc.passed, got.Passed, got.Message)
 			value, ok := got.Details["value"].(map[string]any)
 			require.True(t, ok)

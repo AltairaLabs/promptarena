@@ -456,8 +456,8 @@ func setSpent(metadata map[string]any, spent *types.CostInfo) {
 }
 
 // withRunCost returns a copy of the orchestrator whose checks see cost as what
-// the run cost. The messages alone can say less: an exchange that was taken back
-// has a cost too.
+// the run cost. The messages alone can say less: a failed turn and an exchange
+// that was taken back have a cost too.
 func (h *EvalOrchestrator) withRunCost(cost *types.CostInfo) *EvalOrchestrator {
 	whole := *h
 	whole.metadata = make(map[string]any, len(h.metadata)+3) //nolint:mnd // the three cost keys

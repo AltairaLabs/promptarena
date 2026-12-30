@@ -158,7 +158,7 @@ func (ce *DefaultConversationExecutor) runNonStreamingTurn(
 		preAssistantCount = ce.countAssistantMessages(ctx, req)
 	}
 
-	err := ce.executeNonStreamingTurn(turnCtx, req, turnIdx, scenarioTurn)
+	err := settleTurn(ctx, req, &scenarioTurn, ce.executeNonStreamingTurn(turnCtx, req, turnIdx, scenarioTurn))
 
 	if err != nil {
 		logger.Error("Turn execution failed",
@@ -318,6 +318,7 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		default:
 			err = ce.executeStreamingTurn(turnCtx, *req, turnIdx, scenarioTurn)
 		}
+		err = settleTurn(ctx, req, &scenarioTurn, err)
 
 		if err != nil {
 			ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
@@ -1081,6 +1082,7 @@ func (ce *DefaultConversationExecutor) buildResultFromStateStore(
 	convMeta := ce.conversationMetadata(ctx, req)
 	addCostFromMetaKey(&totalCost, convMeta, rewoundCostMetaKey)
 	addCostFromMetaKey(&totalCost, convMeta, searchCostMetaKey)
+	addCostFromMetaKey(&totalCost, convMeta, failedTurnCostMetaKey)
 	isSelfPlay, personaID := ce.extractSelfPlayInfo(req.Scenario)
 
 	// Collect media outputs from assistant messages

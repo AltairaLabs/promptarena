@@ -861,6 +861,9 @@ func (s *Scenario) Validate() error {
 	if err := s.validateExternalTurns(); err != nil {
 		return fmt.Errorf("scenario %s: %w", s.ID, err)
 	}
+	if err := s.validateExpectFailure(); err != nil {
+		return fmt.Errorf("scenario %s: %w", s.ID, err)
+	}
 
 	// Validate duplex config if present
 	if s.Duplex != nil {
@@ -1312,6 +1315,12 @@ type TurnDefinition struct {
 	// order, after it is synthesized and before the agent hears it. Duplex
 	// scenarios only.
 	AudioTransforms []AudioTransform `json:"audio_transforms,omitempty" yaml:"audio_transforms,omitempty"`
+
+	// ExpectFailure says that the turn must fail, with an error that contains
+	// this text: a composition's step that reaches a limit, or an input it must
+	// refuse. The run then passes on its conversation assertions. Only on the
+	// scenario's last turn, without assertions of its own.
+	ExpectFailure string `json:"expect_failure,omitempty" yaml:"expect_failure,omitempty"`
 
 	// Turn-level assertions (for testing only)
 	Assertions []AssertionConfig `json:"assertions,omitempty" yaml:"assertions,omitempty"`

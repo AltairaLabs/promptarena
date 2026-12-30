@@ -51,6 +51,10 @@ const rewoundCostMetaKey = "rewound_cost"
 // engine's key.
 const searchCostMetaKey = "search_cost"
 
+// failedTurnCostMetaKey is the conversation metadata key holding what the turn
+// that failed cost. Mirrors the engine's key.
+const failedTurnCostMetaKey = "failed_turn_cost"
+
 // cueCostMetaKey is the conversation metadata key holding what rendering a
 // voice run's spoken cues cost. Mirrors the engine's key.
 const cueCostMetaKey = "cue_cost"
@@ -138,6 +142,10 @@ func (s *ArenaStateStore) computeTotalCost(state *ArenaConversationState) types.
 	// keep.
 	if search, ok := state.Metadata[searchCostMetaKey].(map[string]any); ok {
 		foldMetaCost(&totalCost, search)
+	}
+	// And the model calls of a turn that failed, whose replies were not saved.
+	if failed, ok := state.Metadata[failedTurnCostMetaKey].(map[string]any); ok {
+		foldMetaCost(&totalCost, failed)
 	}
 	// And the persona's answers to client tools, which are tool results
 	// rather than messages of their own.

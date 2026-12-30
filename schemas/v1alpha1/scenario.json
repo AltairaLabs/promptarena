@@ -1245,6 +1245,10 @@
           "type": "array",
           "description": "AudioTransforms rewrite the audio of the turn's spoken user message, in\norder, after it is synthesized and before the agent hears it. Duplex\nscenarios only."
         },
+        "expect_failure": {
+          "type": "string",
+          "description": "ExpectFailure says that the turn must fail, with an error that contains\nthis text: a composition's step that reaches a limit, or an input it must\nrefuse. The run then passes on its conversation assertions. Only on the\nscenario's last turn, without assertions of its own."
+        },
         "assertions": {
           "items": {
             "$ref": "#/$defs/AssertionConfig"

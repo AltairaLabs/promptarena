@@ -23,7 +23,8 @@ const StopReasonMaxRounds = limits.LimitMaxRounds
 // stopFor classifies a turn error into a machine-readable stop reason and the
 // limit it stopped at, so results can separate a run cut off by a limit from
 // one that broke. An external
-// turn that did not go as its scenario says has a reason and no limit. Both are
+// turn that did not go as its scenario says has a reason and no limit, and so has
+// one that did not fail as expected. Both are
 // empty for any other error.
 func stopFor(err error) (reason, limit string) {
 	if errors.Is(err, limits.ErrBudgetExhausted) {
@@ -32,6 +33,10 @@ func stopFor(err error) (reason, limit string) {
 	var unmet *turnexecutors.UnmetExpectationError
 	if errors.As(err, &unmet) {
 		return StopReasonExternalTurn, ""
+	}
+	var unexpected *unexpectedOutcomeError
+	if errors.As(err, &unexpected) {
+		return StopReasonExpectedFailure, ""
 	}
 	return "", ""
 }
