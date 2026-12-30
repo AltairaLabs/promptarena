@@ -83,6 +83,8 @@ spec:
 | `tool_result_transforms` | list | Rewrites named tools' results before the agent sees them. |
 | `seed_memories` | list | Memories written to the memory store before the first turn. Each has `content`, and optionally `type`, `confidence` and `metadata`. |
 | `client` | object | Simulates the app, browser or device that serves client-mode tools: its `state`, in `tools` how each one is answered, and in `use` the MCP server that plays it, if one does. See [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/). |
+| `approvals` | object | `tools` lists the tools whose calls a composition holds until an [external turn](#external-turns) approves or rejects them. |
+| `ends_waiting` | bool | The scenario ends with its composition still waiting. Without it, a run that ends that way fails; with it, a run that does not fails. |
 | `duplex` | object | Bidirectional streaming for voice and audio scenarios. |
 | `voice`, `voices` | string, list | Arena voice ids that synthesize scripted user turns. `voices` cycles one voice per trial and cannot be set with `voice`. |
 
@@ -92,7 +94,7 @@ Every field, including nested objects, is documented in the [Scenario reference]
 
 | Field | Type | Description |
 |---|---|---|
-| `role` | string | `user`, or the ID of a self-play role from `spec.self_play.roles` (such as `gemini-user`). The assistant's reply is never scripted: `promptarena validate` rejects any other role, `assistant` included. Required. |
+| `role` | string | `user`, the ID of a self-play role from `spec.self_play.roles` (such as `gemini-user`), or `external` for an [external turn](#external-turns). The assistant's reply is never scripted: `promptarena validate` rejects any other role, `assistant` included. Required. |
 | `content` | string | Turn text. |
 | `parts` | list | Multimodal content parts. Takes precedence over `content` when non-empty. |
 | `assertions` | list | Assertions evaluated on this turn. |
@@ -120,6 +122,36 @@ Every field, including nested objects, is documented in the [Scenario reference]
 | `media` | object | Media for the other types. |
 
 `media` takes one source (`file_path`, `url`, `data` or `storage_reference`) and a required `mime_type`. `detail` (`low`, `high` or `auto`) and `caption` are optional.
+
+### External turns
+
+A turn with `role: external` is something that happens outside the conversation while a composition waits. It sends no message. It moves the clock, does at most one of `event`, `approve` and `reject`, and resumes the composition. It needs at least one of these fields:
+
+| Field | Type | Description |
+|---|---|---|
+| `after` | string | Moves the scenario's clock forward first, as a Go duration such as `48h`. |
+| `event` | object | Delivers an event: `name` (required), `payload`, `step`, `id` and `expect`. |
+| `approve` | object | Runs the held calls of `tool`. |
+| `reject` | object | Refuses the held calls of `tool`. |
+
+It can also have `assertions`, `chaos` and `client_state`. It cannot be the first turn.
+
+| `event` field | Type | Default | Description |
+|---|---|---|---|
+| `name` | string | | The event's name, as the `await_event` step gives it. |
+| `payload` | any | none | The payload, which the step's `payload_schema` checks. |
+| `step` | string | | The waiting step the event is for, such as `approvals[web]`. Required when several wait for the same event. |
+| `id` | string | a new one | Names the delivery. The same `id` twice tests a repeated delivery. |
+| `expect` | string | `accepted` | `accepted` or `rejected`. Any other result fails the turn. |
+
+| `approve` and `reject` field | Type | Description |
+|---|---|---|
+| `tool` | string | The tool, which `approvals.tools` must list. Required. |
+| `args` | map | Answers only the calls whose arguments have these values. |
+| `reason` | string | `reject` only. Why the call is refused. Defaults to `rejected`. |
+| `expect_failure` | string | `reject` only. The composition must fail with an error that contains this text. Last turn only, and without `assertions`. |
+
+See [Test a composition that waits](/arena/how-to/scenarios/test-a-composition-that-waits/).
 
 ## Examples
 

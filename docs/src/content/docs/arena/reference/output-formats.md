@@ -419,7 +419,7 @@ Every row starts with the same fixed columns:
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run never ran, because `--max-cost` or `--max-errored` stopped the run first |
 | `inconclusive` | Run reached no verdict. See [Inconclusive runs](#inconclusive-runs) |
-| `stop_reason` | `budget_exhausted` when a failed run stopped at a runtime limit; empty otherwise |
+| `stop_reason` | Why a failed run stopped: `budget_exhausted` at a runtime limit, `client_error` when the simulated client could not answer, `external_turn` when an external turn did not go as expected, `composition_waiting` when the composition was left waiting, or the reverse under `ends_waiting`. Empty otherwise |
 | `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |

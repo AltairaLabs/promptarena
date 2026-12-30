@@ -704,7 +704,7 @@ func newConversationExecutor(
 		selfPlayRegistry,
 		promptRegistry,
 		evalOrchestrator,
-	)
+	).WithExternalExecutor(turnexecutors.NewExternalExecutor(pipelineExecutor))
 
 	// Build duplex conversation executor
 	duplexExecutor := NewDuplexConversationExecutor(

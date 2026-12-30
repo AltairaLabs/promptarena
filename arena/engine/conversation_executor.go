@@ -6,6 +6,7 @@ import (
 	"context"
 	"errors"
 	"fmt"
+	"time"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 	asrt "github.com/AltairaLabs/promptarena/v2/arena/assertions"
@@ -34,6 +35,7 @@ const (
 type DefaultConversationExecutor struct {
 	scriptedExecutor turnexecutors.TurnExecutor
 	selfPlayExecutor turnexecutors.TurnExecutor
+	externalExecutor turnexecutors.TurnExecutor
 	selfPlayRegistry *selfplay.Registry
 	promptRegistry   *prompt.Registry
 	evalOrchestrator *EvalOrchestrator
@@ -92,6 +94,8 @@ func (ce *DefaultConversationExecutor) ExecuteConversation(ctx context.Context, 
 	if req.contextBuilder == nil {
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
+	req.clock = newRunClock(req.Config, req.Scenario)
+	req.heldCalls = turnexecutors.NewHeldCalls()
 	if err := ce.objectiveRoleError(req.Scenario); err != nil {
 		return &ConversationResult{Error: err.Error(), Failed: true}
 	}
@@ -120,7 +124,7 @@ func (ce *DefaultConversationExecutor) executeWithoutStreaming(
 	}
 
 	// Load final conversation state from StateStore
-	return ce.buildResultFromStateStore(ctx, req)
+	return ce.finish(ctx, req)
 }
 
 // runNonStreamingTurn executes a single non-streaming turn and its surrounding
@@ -247,6 +251,9 @@ func (ce *DefaultConversationExecutor) executeNonStreamingTurn(
 	if err := applyClientState(ctx, req, &scenarioTurn); err != nil {
 		return err
 	}
+	if scenarioTurn.Role == arenaconfig.RoleExternal {
+		return ce.executeExternalTurn(ctx, req, turnIdx, &scenarioTurn)
+	}
 	turnReq := ce.buildTurnRequest(*req, scenarioTurn)
 
 	if ce.isSelfPlayRole(scenarioTurn.Role) {
@@ -304,6 +311,8 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		err := applyClientState(turnCtx, req, &scenarioTurn)
 		switch {
 		case err != nil:
+		case scenarioTurn.Role == arenaconfig.RoleExternal:
+			err = ce.executeExternalTurn(turnCtx, req, turnIdx, &scenarioTurn)
 		case ce.isSelfPlayRole(scenarioTurn.Role):
 			err = ce.executeStreamingSelfPlayTurns(turnCtx, req, turnIdx, scenarioTurn)
 		default:
@@ -332,7 +341,7 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		ce.fireSessionUpdate(turnCtx, req, turnIdx)
 	}
 
-	return ce.buildResultFromStateStore(ctx, req)
+	return ce.finish(ctx, req)
 }
 
 // executeStreamingTurn executes a single turn with streaming support
@@ -415,9 +424,15 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 	temperature := resolveTurnTemperature(req, &scenarioTurn)
 	maxTokens := resolveTurnMaxTokens(req)
 	promptVars := buildTurnPromptVars(req)
-	activeComposition := resolveActiveComposition(req)
+	activeComposition := resolveActiveComposition(req, scenarioTurn.Role)
+
+	var now func() time.Time
+	if req.clock != nil {
+		now = req.clock.Now
+	}
 
 	return turnexecutors.TurnRequest{
+		Now:                   now,
 		Provider:              turnProvider(&req),
 		RunProvider:           req.Provider,
 		PromptCallProviders:   req.PromptCallProviders,
@@ -448,6 +463,7 @@ func (ce *DefaultConversationExecutor) buildTurnRequest(
 		Metadata:              metadata,
 		ActiveComposition:     activeComposition,
 		CompositionRecorder:   req.CompositionRecorder,
+		HeldCalls:             req.heldCalls,
 		ContextBuilder:        req.contextBuilder,
 		PromptProviders:       req.PromptProviders,
 		Toolset:               req.Toolset,
@@ -529,6 +545,9 @@ func buildTurnPromptVars(req ConversationRequest) map[string]string {
 	if req.workflowPromptVars != nil {
 		promptVars = req.workflowPromptVars(promptVars)
 	}
+	if req.clock != nil {
+		return withClockAt(req.clock.Now(), promptVars)
+	}
 	return withClockVariables(req.Config, req.Scenario, promptVars)
 }
 
@@ -563,13 +582,15 @@ func promptConfigVars(cfg *arenaconfig.Config, taskType string) map[string]strin
 // resolveActiveComposition resolves the active composition for the current
 // workflow state (RFC 0010) and resets the per-run composition recorder so
 // stale outputs from the previous turn do not bleed into this turn's assertion
-// context. Non-workflow / non-composition runs leave both nil-safe no-ops.
-func resolveActiveComposition(req ConversationRequest) *composition.Composition {
+// context. An external turn's executor resets it itself, when the composition
+// goes on: one that has finished keeps what its steps came to.
+// Non-workflow / non-composition runs leave both nil-safe no-ops.
+func resolveActiveComposition(req ConversationRequest, role string) *composition.Composition {
 	var activeComposition *composition.Composition
 	if req.ActiveCompositionResolver != nil {
 		activeComposition = req.ActiveCompositionResolver()
 	}
-	if req.CompositionRecorder != nil {
+	if req.CompositionRecorder != nil && role != arenaconfig.RoleExternal {
 		req.CompositionRecorder.Reset()
 	}
 	return activeComposition
@@ -847,6 +868,8 @@ func (ce *DefaultConversationExecutor) executeStreamingConversation(ctx context.
 	if req.contextBuilder == nil {
 		req.contextBuilder = turnexecutors.NewConversationContextBuilder()
 	}
+	req.clock = newRunClock(req.Config, req.Scenario)
+	req.heldCalls = turnexecutors.NewHeldCalls()
 
 	// This path runs one exchange per self-play turn and has no objective
 	// check, so an objective here would be silently skipped.
@@ -887,6 +910,13 @@ func (ce *DefaultConversationExecutor) executeStreamingTurnAndSendChunks(
 	if err := applyClientState(ctx, &req, &scenarioTurn); err != nil {
 		ce.sendErrorChunk(outChan, result, err)
 		return false
+	}
+	if scenarioTurn.Role == arenaconfig.RoleExternal {
+		if err := ce.executeExternalTurn(ctx, &req, turnIdx, &scenarioTurn); err != nil {
+			ce.sendTurnErrorChunk(outChan, turnIdx, result, err)
+			return false
+		}
+		return true
 	}
 	turnReq := ce.buildTurnRequest(req, scenarioTurn)
 
@@ -973,7 +1003,7 @@ func (ce *DefaultConversationExecutor) sendTurnChunk(outChan chan<- Conversation
 func (ce *DefaultConversationExecutor) sendFinalStreamResult(
 	ctx context.Context, req *ConversationRequest, outChan chan<- ConversationStreamChunk,
 ) {
-	finalResult := ce.buildResultFromStateStore(ctx, req)
+	finalResult := ce.finish(ctx, req)
 	outChan <- ConversationStreamChunk{
 		Result: finalResult,
 	}

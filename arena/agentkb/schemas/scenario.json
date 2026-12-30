@@ -2,6 +2,23 @@
   "$schema": "https://json-schema.org/draft-07/schema",
   "$id": "https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json",
   "$defs": {
+    "ApprovalPolicy": {
+      "properties": {
+        "tools": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Tools are the tools whose calls are held until an external turn approves\nor rejects them."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tools"
+      ],
+      "description": "ApprovalPolicy says which tool calls a composition must have approved."
+    },
     "AssertionConfig": {
       "properties": {
         "type": {
@@ -25,7 +42,9 @@
                 "composition_branch_taken",
                 "composition_output",
                 "composition_parallel_complete",
+                "composition_step_error",
                 "composition_step_output",
+                "composition_waiting",
                 "contains",
                 "contains_any",
                 "content_excludes",
@@ -422,6 +441,39 @@
       "additionalProperties": false,
       "type": "object",
       "description": "DuplexResilienceConfig configures error handling and retry behavior for duplex streaming."
+    },
+    "ExternalEvent": {
+      "properties": {
+        "name": {
+          "type": "string",
+          "description": "Name is the event's name, as the await_event step gives it."
+        },
+        "payload": {
+          "description": "Payload is the event's payload, which the step's payload_schema checks."
+        },
+        "step": {
+          "type": "string",
+          "description": "Step is the path of the waiting step the event is for, such as\napprovals[web]. Needed only when several wait for the same event."
+        },
+        "id": {
+          "type": "string",
+          "description": "ID names the delivery. Give two deliveries the same ID to test a\nrepeated one. Without it each delivery gets its own."
+        },
+        "expect": {
+          "type": "string",
+          "enum": [
+            "accepted",
+            "rejected"
+          ],
+          "description": "Expect is what must become of the event: \"accepted\" (the default) or\n\"rejected\". Anything else fails the turn."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "name"
+      ],
+      "description": "ExternalEvent is an event delivered to a composition that awaits it."
     },
     "MessageTransform": {
       "properties": {
@@ -833,6 +885,14 @@
           },
           "type": "array",
           "description": "SeedMemories pre-populates the memory store before the first turn.\nUses the same fields as memory__remember: content (required), type, confidence, metadata."
+        },
+        "approvals": {
+          "$ref": "#/$defs/ApprovalPolicy",
+          "description": "Approvals names the tools whose calls a composition must have approved.\nSuch a call is held until an external turn approves or rejects it."
+        },
+        "ends_waiting": {
+          "type": "boolean",
+          "description": "EndsWaiting says that the scenario is meant to end with its composition\nstill waiting. Without it, a run that ends that way fails; with it, a run\nthat does not fails."
         }
       },
       "additionalProperties": false,
@@ -882,6 +942,24 @@
       ],
       "description": "SeedMemoryEntry defines a memory to pre-populate before scenario execution."
     },
+    "ToolApproval": {
+      "properties": {
+        "tool": {
+          "type": "string",
+          "description": "Tool is the tool whose held calls are approved. The calls then run."
+        },
+        "args": {
+          "type": "object",
+          "description": "Args narrows the calls to those whose arguments have these values."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tool"
+      ],
+      "description": "ToolApproval approves the calls of a tool that a composition holds."
+    },
     "ToolPolicy": {
       "properties": {
         "tool_choice": {
@@ -914,6 +992,32 @@
       "additionalProperties": false,
       "type": "object",
       "description": "ToolPolicy defines constraints for tool usage in scenarios."
+    },
+    "ToolRejection": {
+      "properties": {
+        "tool": {
+          "type": "string",
+          "description": "Tool is the tool whose held calls are refused. The calls do not run."
+        },
+        "args": {
+          "type": "object",
+          "description": "Args narrows the calls to those whose arguments have these values."
+        },
+        "reason": {
+          "type": "string",
+          "description": "Reason is why, as the model of an agent step is told."
+        },
+        "expect_failure": {
+          "type": "string",
+          "description": "ExpectFailure says that the refusal must fail the composition, with an\nerror that contains this text. Only on the scenario's last turn."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "tool"
+      ],
+      "description": "ToolRejection refuses the calls of a tool that a composition holds."
     },
     "ToolResultTransform": {
       "properties": {
@@ -1012,7 +1116,7 @@
       "properties": {
         "role": {
           "type": "string",
-          "description": "\"user\", or the ID of a self-play role from spec.self_play.roles (e.g. \"claude-user\"). The assistant's reply is never scripted."
+          "description": "\"user\", the ID of a self-play role from spec.self_play.roles (e.g. \"claude-user\"), or \"external\" for something that happens while a composition waits. The assistant's reply is never scripted."
         },
         "content": {
           "type": "string"
@@ -1047,6 +1151,22 @@
         "seed": {
           "type": "integer",
           "description": "Override the self-play persona's seed"
+        },
+        "after": {
+          "type": "string",
+          "description": "After moves the scenario's clock forward before anything else in the turn\nhappens, as a Go duration such as 48h. It is what makes a step's timeout\nrun out. External turns only."
+        },
+        "event": {
+          "$ref": "#/$defs/ExternalEvent",
+          "description": "Event delivers an event to the composition. External turns only."
+        },
+        "approve": {
+          "$ref": "#/$defs/ToolApproval",
+          "description": "Approve runs tool calls the composition holds for approval. External\nturns only."
+        },
+        "reject": {
+          "$ref": "#/$defs/ToolRejection",
+          "description": "Reject refuses tool calls the composition holds for approval. External\nturns only."
         },
         "streaming": {
           "type": "boolean",

@@ -1091,3 +1091,53 @@ spec:
 	}
 	assert.Equal(t, []string{`compositions["flow"].steps["a"].modifiers.retry.max_attempts`}, paths)
 }
+
+// waitingConfig writes a config whose composition waits for an event until a
+// deadline, with extra set on the composition.
+func waitingConfig(t *testing.T, extra string) string {
+	t.Helper()
+	dir := t.TempDir()
+	writeFixture(t, dir, "prompts/greeting.yaml", minimalPromptYAML)
+	writeFixture(t, dir, "ok.json", `{"type":"object"}`)
+	return writeFixture(t, dir, "config.arena.yaml", `apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata: {name: test}
+spec:
+  prompt_configs: [{id: prompt0, file: prompts/greeting.yaml}]
+  providers: []
+  workflow:
+    version: 1
+    entry: s
+    states: {s: {orchestration: composition, composition: flow, terminal: true}}
+  compositions:
+    flow:
+      version: 1
+`+extra+`      steps:
+        - id: wait
+          kind: await_event
+          event: approved
+          payload_schema: ok.json
+          modifiers: {timeout: {seconds: 60, on_timeout: late}}
+        - {id: late, kind: prompt, prompt_task: greeting, input: x}
+  defaults: {temperature: 0.7, max_tokens: 100}
+`)
+}
+
+func TestCheck_WaitingCompositions(t *testing.T) {
+	r := Check(waitingConfig(t, ""), WithPackID("waits"), WithSkipSchemaValidation())
+	assert.Empty(t, r.Errors)
+}
+
+// packc compiles packs for other runtimes, so what `promptarena run` cannot do
+// is no reason to refuse one.
+func TestCheck_AcceptsDurable(t *testing.T) {
+	path := waitingConfig(t, "      durable: true\n")
+	r := Check(path, WithPackID("waits"), WithSkipSchemaValidation())
+	assert.Empty(t, r.Errors)
+
+	compiled, err := Compile(path, WithPackID("waits"), WithSkipSchemaValidation())
+	require.NoError(t, err)
+	durable := compiled.Pack.Compositions["flow"].Durable
+	require.NotNil(t, durable)
+	assert.True(t, *durable)
+}

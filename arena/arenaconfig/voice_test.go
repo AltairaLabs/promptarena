@@ -92,7 +92,7 @@ func TestScenario_TrialVoice(t *testing.T) {
 func TestValidateScenarioVoices_Voices(t *testing.T) {
 	cfg := func(s *Scenario) *Config {
 		return &Config{
-			Voices: []config.VoiceBinding{{ID: "low", Provider: "p"}, {ID: "high", Provider: "p"}},
+			Voices:             []config.VoiceBinding{{ID: "low", Provider: "p"}, {ID: "high", Provider: "p"}},
 			LoadedTTSProviders: map[string]*config.Provider{"p": {ID: "p", Role: "tts"}},
 			LoadedScenarios:    map[string]*Scenario{"s": s},
 		}

@@ -16,11 +16,16 @@ import (
 // config's defaults.now, else the wall clock. A fixed clock keeps its own
 // offset, so a run renders the same values on any machine.
 func clockVariables(cfg *arenaconfig.Config, scenario *arenaconfig.Scenario) map[string]string {
-	provider := variables.NewTimeProvider()
 	if now := fixedNow(cfg, scenario); now != nil {
-		fixed := *now
-		provider.WithNowFunc(func() time.Time { return fixed })
+		return clockVariablesAt(*now)
 	}
+	return clockVariablesAt(time.Now())
+}
+
+// clockVariablesAt returns the time variables as they are at now.
+func clockVariablesAt(now time.Time) map[string]string {
+	provider := variables.NewTimeProvider()
+	provider.WithNowFunc(func() time.Time { return now })
 	// TimeProvider.Provide never fails; it formats the clock's reading.
 	vars, _ := provider.Provide(context.Background())
 	return vars
@@ -45,6 +50,13 @@ func withClockVariables(
 	cfg *arenaconfig.Config, scenario *arenaconfig.Scenario, vars map[string]string,
 ) map[string]string {
 	out := clockVariables(cfg, scenario)
+	maps.Copy(out, vars)
+	return out
+}
+
+// withClockAt is withClockVariables for a clock that reads now.
+func withClockAt(now time.Time, vars map[string]string) map[string]string {
+	out := clockVariablesAt(now)
 	maps.Copy(out, vars)
 	return out
 }

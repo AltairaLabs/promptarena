@@ -104,6 +104,10 @@ type TurnRequest struct {
 	// it: the runtime disables their execution timeout.
 	RunDeadline time.Time
 
+	// Now reads the conversation's clock, which the timeouts of a
+	// composition's steps run out by. Nil means time.Now.
+	Now func() time.Time
+
 	// WorkflowStateResolver keeps the turn aligned with the workflow's current
 	// state between provider rounds. Nil for non-workflow turns.
 	WorkflowStateResolver stage.WorkflowStateResolver
@@ -144,6 +148,9 @@ type TurnRequest struct {
 	// as it is instead of generating one.
 	SelfPlayMessage *types.Message
 
+	// External is what an external turn says happens, for ExternalExecutor.
+	External *arenaconfig.TurnDefinition
+
 	// ConsentOverrides controls consent simulation for client-side tools.
 	// Keys are tool names, values are "grant", "deny", or "timeout".
 	ConsentOverrides map[string]string
@@ -176,6 +183,11 @@ type TurnRequest struct {
 	// assertion handlers. Reset() is called per turn before pipeline execution.
 	// Only set on workflow composition turns; nil on non-composition turns.
 	CompositionRecorder *stage.CompositionRecorder
+
+	// HeldCalls, when non-nil, remembers the keys of the calls the
+	// conversation's composition holds for approval, so that an approved call
+	// runs with the key it was held with. One per conversation, never shared.
+	HeldCalls *HeldCalls
 
 	// ContextBuilder, when non-nil, is the conversation's context-builder
 	// stage, reused on every turn so its relevance embedding cache carries
@@ -224,6 +236,14 @@ type TurnRequest struct {
 	//
 	// Deprecated: set Toolset.
 	SkillToolGrants func() []string
+}
+
+// now reads the conversation's clock.
+func (req *TurnRequest) now() time.Time {
+	if req.Now == nil {
+		return time.Now()
+	}
+	return req.Now()
 }
 
 // StateStoreConfig wraps the state store configuration for turn executors

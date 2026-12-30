@@ -3,6 +3,8 @@ package engine
 import (
 	"testing"
 
+	"github.com/stretchr/testify/assert"
+
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 )
 
@@ -208,4 +210,18 @@ func TestCartesianProduct(t *testing.T) {
 			t.Fatalf("expected 6 variants, got %d", len(result))
 		}
 	})
+}
+
+func TestApplyPerturbation_ExternalTurn(t *testing.T) {
+	turns := []arenaconfig.TurnDefinition{{
+		Role: arenaconfig.RoleExternal,
+		Event: &arenaconfig.ExternalEvent{
+			Name: "ok", Payload: map[string]any{"by": map[string]any{"name": "{who}"}},
+		},
+	}}
+
+	got := ApplyPerturbation(turns, PerturbationVariant{Substitutions: map[string]string{"who": "sam"}})
+
+	assert.Equal(t, map[string]any{"by": map[string]any{"name": "sam"}}, got[0].Event.Payload)
+	assert.Equal(t, map[string]any{"by": map[string]any{"name": "{who}"}}, turns[0].Event.Payload)
 }
