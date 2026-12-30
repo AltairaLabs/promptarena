@@ -8,6 +8,7 @@ import (
 
 	"gopkg.in/yaml.v3"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/skills"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 )
@@ -27,6 +28,9 @@ var toolCallAssertionTypes = map[string]bool{
 // scripted mock call does not run, so a tools_called assertion fails with
 // "got 0" — which reads like a mock problem rather than the missing
 // allowed_tools entry it is.
+//
+// A composition needs no prompt to list its tools: a tool step calls its tool
+// itself, and an agent step's model is offered the step's own tools.
 func (v *ConfigValidator) validateToolUsage() {
 	if len(v.config.LoadedPromptConfigs) == 0 {
 		return // prompts come from a pack built elsewhere; nothing to compare
@@ -48,14 +52,19 @@ func (v *ConfigValidator) validateToolUsage() {
 		return
 	}
 	allowed := v.getAllowedToolNames()
+	inSteps := compositionToolNames(v.config.RunCompositions())
 
+	orStep := ""
+	if hasCompositions(v.config) {
+		orStep = " and no composition step uses it"
+	}
 	check := ValidationCheck{Name: "Tools are offered by prompts", Passed: true}
 	for _, name := range slices.Sorted(maps.Keys(defined)) {
-		if allowed[name] || granted[name] {
+		if allowed[name] || granted[name] || inSteps[name] {
 			continue
 		}
 		issue := fmt.Sprintf(
-			"tool %q is defined but no prompt lists it in allowed_tools, so the model is never offered it", name)
+			"tool %q is defined but no prompt lists it in allowed_tools%s, so the model is never offered it", name, orStep)
 		check.Passed = false
 		check.Warning = true
 		check.Issues = append(check.Issues, issue)
@@ -64,6 +73,33 @@ func (v *ConfigValidator) validateToolUsage() {
 	v.checks = append(v.checks, check)
 
 	v.validateAssertedToolsOffered(defined, granted)
+}
+
+// compositionToolNames returns the tools that compositions' steps call or offer
+// to their agents.
+func compositionToolNames(compositions map[string]*composition.Composition) map[string]bool {
+	names := map[string]bool{}
+	var add func(steps []*composition.Step)
+	add = func(steps []*composition.Step) {
+		for _, step := range steps {
+			if step == nil {
+				continue
+			}
+			if step.Tool != "" {
+				names[step.Tool] = true
+			}
+			for _, name := range step.Tools {
+				names[name] = true
+			}
+			add(composition.NestedSteps(step))
+		}
+	}
+	for _, comp := range compositions {
+		if comp != nil {
+			add(comp.Steps)
+		}
+	}
+	return names
 }
 
 // sdkOnlyToolMode is the tool mode PromptKit's registry accepts as built in

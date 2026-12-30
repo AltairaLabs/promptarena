@@ -49,7 +49,7 @@ func appendStepSites(
 		if step == nil {
 			continue
 		}
-		sites = appendStepSites(sites, compName, step.Branches, promptProviders)
+		sites = appendStepSites(sites, compName, composition.NestedSteps(step), promptProviders)
 		isAgent := step.Kind == composition.KindAgent
 		if !isAgent && step.Kind != composition.KindPrompt {
 			continue
