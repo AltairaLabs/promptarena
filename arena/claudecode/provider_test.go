@@ -316,7 +316,7 @@ func TestCall_NotSignedInIsNotRetried(t *testing.T) {
 	}}}
 	_, err := newTestProvider(f, "").Predict(context.Background(),
 		providers.PredictionRequest{Messages: []types.Message{userMsg("Hi")}})
-	assert.ErrorIs(t, err, errNotSignedIn)
+	assert.ErrorIs(t, err, ErrNotSignedIn)
 	assert.ErrorContains(t, err, "Not logged in")
 	assert.Len(t, f.calls, 1)
 }
@@ -429,7 +429,7 @@ func TestExecRunner_RunsTheCLIWithoutAPICredentials(t *testing.T) {
 	require.NoError(t, os.WriteFile(bin, []byte(script), 0o755))
 	t.Setenv("ANTHROPIC_API_KEY", "sk-should-not-leak")
 
-	resp, err := New("cc", "m", "", bin, execRunner).Predict(context.Background(),
+	resp, err := New("cc", "m", "", bin, ExecRunner).Predict(context.Background(),
 		providers.PredictionRequest{Messages: []types.Message{userMsg("hello")}})
 	require.NoError(t, err)
 	tmp, _ := filepath.EvalSymlinks(os.TempDir())
@@ -496,4 +496,13 @@ func TestPredictWithTools_RecoversToolNamedElements(t *testing.T) {
 	assert.JSONEq(t, `{"path":"config.arena.yaml"}`, string(calls[0].Args))
 	assert.Equal(t, "list_files", calls[1].Name)
 	assert.JSONEq(t, `{}`, string(calls[1].Args))
+}
+
+func TestWithAttempts_RunsThatManyTimes(t *testing.T) {
+	f := &fakeCLI{replies: []fakeReply{{stderr: "boom", err: errors.New("exit 1")}}}
+	p := newTestProvider(f, "")
+	WithAttempts(4)(p)
+	_, err := p.Predict(context.Background(), providers.PredictionRequest{Messages: []types.Message{userMsg("Hi")}})
+	require.ErrorContains(t, err, "boom")
+	assert.Len(t, f.calls, 4)
 }

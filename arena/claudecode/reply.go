@@ -84,8 +84,8 @@ func writeToolResult(b *strings.Builder, r *types.MessageToolResult) {
 
 // toolReply is the envelope the model writes when tools are offered.
 type toolReply struct {
-	Text      string `json:"text"`
-	ToolCalls []struct {
+	Text      *string `json:"text"`
+	ToolCalls *[]struct {
 		Name      string          `json:"name"`
 		Arguments json.RawMessage `json:"arguments"`
 	} `json:"tool_calls"`
@@ -97,8 +97,8 @@ const jsonNull = "null"
 var callSeq atomic.Int64
 
 // parseToolReply reads the tool envelope out of the model's reply. A reply
-// that is not the envelope is the model talking: it comes back as text with no
-// calls, as the API returns a text turn.
+// that is not the envelope, a JSON object with neither of its keys included,
+// is the model talking: it comes back as text with no calls, as the API returns a text turn.
 //
 // The model sometimes slips into its native tool-call markup instead
 // (<invoke name="x"><parameter name="y">...</parameter></invoke>), most often
@@ -109,11 +109,18 @@ func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, [
 		return text, calls
 	}
 	var r toolReply
-	if !decodeJSONObject(result, &r) {
+	if !decodeJSONObject(result, &r) || (r.Text == nil && r.ToolCalls == nil) {
 		return strings.TrimSpace(result), nil
 	}
-	calls := make([]types.MessageToolCall, 0, len(r.ToolCalls))
-	for _, c := range r.ToolCalls {
+	var text string
+	if r.Text != nil {
+		text = *r.Text
+	}
+	if r.ToolCalls == nil {
+		return text, nil
+	}
+	calls := make([]types.MessageToolCall, 0, len(*r.ToolCalls))
+	for _, c := range *r.ToolCalls {
 		if c.Name == "" {
 			continue
 		}
@@ -125,7 +132,7 @@ func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, [
 			ID: fmt.Sprintf("cli_%d", callSeq.Add(1)), Name: c.Name, Args: args,
 		})
 	}
-	return r.Text, calls
+	return text, calls
 }
 
 // decodeJSONObject decodes the JSON object in s into v. It accepts the object
@@ -139,8 +146,8 @@ func decodeJSONObject(s string, v any) bool {
 	return json.Unmarshal([]byte(s[start:end+1]), v) == nil
 }
 
-// output is the part of `claude -p --output-format json` the provider reads.
-type output struct {
+// Output is the part of `claude -p --output-format json` the provider reads.
+type Output struct {
 	Result     string          `json:"result"`
 	Structured json.RawMessage `json:"structured_output"`
 	IsError    bool            `json:"is_error"`
@@ -153,16 +160,17 @@ type output struct {
 		CacheRead    int `json:"cache_read_input_tokens"`
 		CacheWrite   int `json:"cache_creation_input_tokens"`
 	} `json:"usage"`
-	raw []byte
+	// Raw is the CLI's whole JSON result.
+	Raw []byte `json:"-"`
 }
 
 var reInvokeParam = regexp.MustCompile(`(?s)<parameter name="([^"]+)">(.*?)</parameter>`)
 
-// text is the reply's content: the structured output when there is one, else
+// Text is the reply's content: the structured output when there is one, else
 // the result text. The model sometimes writes its structured answer as a
 // StructuredOutput call in text instead of making it; those parameters are
 // recovered into a JSON object.
-func (o *output) text() string {
+func (o *Output) Text() string {
 	if len(o.Structured) > 0 && string(o.Structured) != jsonNull {
 		return string(o.Structured)
 	}
@@ -189,9 +197,9 @@ func (o *output) text() string {
 	return string(b)
 }
 
-// cost is the call's usage and the dollar figure Claude Code reports for it.
+// Cost is the call's usage and the dollar figure Claude Code reports for it.
 // That figure is at list price; on a subscription it is notional.
-func (o *output) cost(model string) types.CostInfo {
+func (o *Output) Cost(model string) types.CostInfo {
 	return types.CostInfo{
 		InputTokens:  o.Usage.InputTokens + o.Usage.CacheWrite,
 		OutputTokens: o.Usage.OutputTokens,
