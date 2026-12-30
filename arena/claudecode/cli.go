@@ -12,6 +12,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 )
 
 // DumpDirEnv names a directory that, when set, receives one file per call with
@@ -19,13 +21,13 @@ import (
 // was shown.
 const DumpDirEnv = "PROMPTARENA_CLAUDE_CODE_DUMP"
 
-// runner runs bin with args and stdin, returning its stdout and stderr.
-type runner func(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error)
+// Runner runs bin with args and stdin, returning its stdout and stderr.
+type Runner func(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error)
 
-// execRunner runs the CLI as a child process, in the temp directory so no
+// ExecRunner runs the CLI as a child process, in the temp directory so no
 // project's CLAUDE.md is picked up, and with no Anthropic API credential in
 // its environment, so it always signs in on the subscription.
-func execRunner(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error) {
+func ExecRunner(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error) {
 	// bin is the claude executable exec.LookPath found; args are built by this package.
 	cmd := exec.CommandContext(ctx, bin, args...) //nolint:gosec // G204: see above
 	cmd.Stdin = strings.NewReader(stdin)
@@ -75,12 +77,30 @@ func (p *Provider) args(systemFile, schema, resume string) []string {
 	return args
 }
 
-// errNotSignedIn marks a failure that a retry will not fix.
-var errNotSignedIn = errors.New("the Claude Code CLI is not signed in: run `claude` and sign in, then retry")
+// ErrNotSignedIn is the error of a call that failed because the CLI is not
+// signed in, which a retry will not fix.
+var ErrNotSignedIn = errors.New("the Claude Code CLI is not signed in: run `claude` and sign in, then retry")
+
+// Call runs one `claude -p` call in a session of its own and returns the CLI's
+// result, for a caller that reads replies itself: it applies no tool or JSON
+// instructions and keeps the reply as the model wrote it. schema is a JSON
+// schema for the answer, empty for none. A failed process is retried, and the
+// pipeline's idle timer is kept from running out while the CLI works, as for a
+// prediction.
+func (p *Provider) Call(ctx context.Context, system, prompt, schema string) (*Output, error) {
+	stop := heartbeat(p.beat, func() { stage.ResetIdleFromContext(ctx) })
+	defer stop()
+	out, err := p.call(ctx, system, prompt, schema, "")
+	if err != nil {
+		return nil, err
+	}
+	p.sessions.track(out.SessionID)
+	return out, nil
+}
 
 // call runs one prediction through the CLI, retrying a failed process with
 // backoff.
-func (p *Provider) call(ctx context.Context, system, prompt, schema, resume string) (*output, error) {
+func (p *Provider) call(ctx context.Context, system, prompt, schema, resume string) (*Output, error) {
 	sys, err := os.CreateTemp("", "promptarena-claude-code-*.txt")
 	if err != nil {
 		return nil, fmt.Errorf("claude-code: system prompt file: %w", err)
@@ -111,7 +131,7 @@ func (p *Provider) call(ctx context.Context, system, prompt, schema, resume stri
 			return out, nil
 		}
 		lastErr = err
-		if errors.Is(err, errNotSignedIn) {
+		if errors.Is(err, ErrNotSignedIn) {
 			return nil, err
 		}
 		if ctx.Err() != nil {
@@ -127,17 +147,17 @@ const errSnippet = 300
 const dumpFileMode = 0o600
 
 // parseOutput reads one CLI run's JSON result, or says why it failed.
-func parseOutput(stdout, stderr []byte, runErr error) (*output, error) {
-	out := &output{raw: stdout}
+func parseOutput(stdout, stderr []byte, runErr error) (*Output, error) {
+	out := &Output{Raw: stdout}
 	if err := json.Unmarshal(stdout, out); err != nil {
 		if isSignInFailure(string(stdout) + string(stderr)) {
-			return nil, errNotSignedIn
+			return nil, ErrNotSignedIn
 		}
 		return nil, fmt.Errorf("claude -p: %v: %s %s", runErr, clip(string(stdout)), clip(string(stderr)))
 	}
 	if out.IsError || runErr != nil {
 		if isSignInFailure(out.Result) {
-			return nil, fmt.Errorf("%w (%s)", errNotSignedIn, clip(out.Result))
+			return nil, fmt.Errorf("%w (%s)", ErrNotSignedIn, clip(out.Result))
 		}
 		return nil, fmt.Errorf("claude -p %s: %s", out.Subtype, clip(out.Result))
 	}

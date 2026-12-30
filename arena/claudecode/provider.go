@@ -59,7 +59,7 @@ func NewFromSpec(spec providers.ProviderSpec) (providers.Provider, error) {
 	if err != nil {
 		return nil, fmt.Errorf("provider %q (type %s): %w", spec.ID, ProviderType, err)
 	}
-	p := New(spec.ID, spec.Model, effort, bin, execRunner)
+	p := New(spec.ID, spec.Model, effort, bin, ExecRunner)
 	p.BaseProvider = providers.NewBaseProvider(spec.ID, spec.IncludeRawOutput, nil)
 	return p, nil
 }
@@ -82,17 +82,30 @@ type Provider struct {
 	model    string
 	effort   string
 	bin      string
-	run      runner
+	run      Runner
 	attempts int
 	backoff  func(attempt int) time.Duration
 	beat     time.Duration
 	sessions *sessionStore
 }
 
-// New builds a Provider that runs bin through run. effort may be empty, in
-// which case Claude Code's own default applies.
-func New(id, model, effort, bin string, run runner) *Provider {
-	return &Provider{
+// Option changes how a Provider built with New runs the CLI.
+type Option func(*Provider)
+
+// WithAttempts sets how many times a call runs the CLI before it gives up: 3
+// by default, and at least 1.
+func WithAttempts(n int) Option {
+	return func(p *Provider) { p.attempts = max(n, 1) }
+}
+
+// New builds a Provider that runs bin through run, or through ExecRunner when
+// run is nil. It does not check that bin exists; a call that cannot start it
+// fails. effort may be empty, in which case Claude Code's own default applies.
+func New(id, model, effort, bin string, run Runner, opts ...Option) *Provider {
+	if run == nil {
+		run = ExecRunner
+	}
+	p := &Provider{
 		BaseProvider: providers.NewBaseProvider(id, false, nil),
 		model:        model,
 		effort:       effort,
@@ -103,6 +116,10 @@ func New(id, model, effort, bin string, run runner) *Provider {
 		beat:         defaultHeartbeat,
 		sessions:     newSessionStore(),
 	}
+	for _, opt := range opts {
+		opt(p)
+	}
+	return p
 }
 
 // Close removes the Claude Code sessions this provider kept.
@@ -161,7 +178,8 @@ func (p *Provider) PredictStreamWithTools(ctx context.Context, req providers.Pre
 	return ch, nil
 }
 
-// PredictWithTools runs one `claude -p` call. With tools offered, the reply
+// PredictWithTools runs one `claude -p` call. A nil req.ActiveTools offers
+// every tool; one that is empty but not nil offers none. With tools, the reply
 // is parsed as the tool envelope; with a JSON schema and no tools, the schema
 // is passed to the CLI as --json-schema.
 func (p *Provider) PredictWithTools(ctx context.Context, req providers.PredictionRequest,
@@ -186,14 +204,14 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 	}
 	sessionCost := out.CostUSD
 	out.CostUSD -= prior // a resumed session reports its running total
-	cost := out.cost(p.model)
+	cost := out.Cost(p.model)
 	resp := providers.PredictionResponse{Latency: time.Since(start), CostInfo: &cost,
 		FinishReason: types.FinishReasonStop}
 	if p.ShouldIncludeRawOutput() {
-		resp.Raw = out.raw
+		resp.Raw = out.Raw
 	}
 	if len(descs) == 0 {
-		resp.Content = out.text()
+		resp.Content = out.Text()
 	} else {
 		text, calls := parseToolReply(out.Result, descs)
 		resp.Content = text
@@ -216,7 +234,7 @@ func (p *Provider) PredictWithTools(ctx context.Context, req providers.Predictio
 // one.
 func (p *Provider) converse(
 	ctx context.Context, system, schema string, msgs []types.Message,
-) (out *output, prior float64, err error) {
+) (out *Output, prior float64, err error) {
 	for k := len(msgs) - 1; k >= 0; k-- {
 		if msgs[k].Role != roleAssistant {
 			continue
@@ -229,7 +247,7 @@ func (p *Provider) converse(
 			break
 		}
 		out, err = p.call(ctx, system, continuation(msgs[k+1:]), schema, held.id)
-		if err == nil || errors.Is(err, errNotSignedIn) || ctx.Err() != nil {
+		if err == nil || errors.Is(err, ErrNotSignedIn) || ctx.Err() != nil {
 			return out, held.costUSD, err
 		}
 		break

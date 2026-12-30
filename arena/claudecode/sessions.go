@@ -64,6 +64,17 @@ func (s *sessionStore) put(key string, h heldSession) {
 	s.ids[h.id] = true
 }
 
+// track records a session that no conversation continues, so remove deletes its
+// transcript too.
+func (s *sessionStore) track(id string) {
+	if id == "" {
+		return
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.ids[id] = true
+}
+
 // remove deletes the transcript file of every session this store saw. Claude
 // Code keeps one file per session under ~/.claude/projects/<dir>/<id>.jsonl,
 // and moves it to the new id when a session is resumed, so one file is left
