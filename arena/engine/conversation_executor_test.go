@@ -29,7 +29,7 @@ func TestEvaluateConversationAssertions_NoAssertions(t *testing.T) {
 	req := ConversationRequest{Scenario: &arenaconfig.Scenario{ID: "sc"}}
 	msgs := []types.Message{{Role: "assistant", Content: "hello"}}
 
-	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs)
+	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs, &types.CostInfo{})
 	if res != nil {
 		t.Fatalf("expected nil results when no conversation assertions present, got %v", res)
 	}
@@ -140,7 +140,7 @@ func TestEvaluateConversationAssertions_WithContentNotIncludes(t *testing.T) {
 		{Role: "assistant", Content: "this has forbidden phrase"},
 	}
 
-	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs)
+	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs, &types.CostInfo{})
 	if len(res) != 1 {
 		t.Fatalf("expected 1 failed result without evalOrchestrator, got %d", len(res))
 	}
@@ -907,7 +907,7 @@ func TestEvaluateConversationAssertions_PackAssertionsEvaluated(t *testing.T) {
 		{Role: "assistant", Content: "this has forbidden phrase"},
 	}
 
-	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs)
+	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs, &types.CostInfo{})
 	if len(res) != 1 {
 		t.Fatalf("expected 1 failed result without evalOrchestrator, got %d", len(res))
 	}
@@ -939,7 +939,7 @@ func TestEvaluateConversationAssertions_PackAndScenarioBothProduceResults(t *tes
 		{Role: "assistant", Content: "this has pack-bad and scenario-bad words"},
 	}
 
-	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs)
+	res := ce.evaluateConversationAssertions(context.Background(), &req, msgs, &types.CostInfo{})
 	if len(res) != 2 {
 		t.Fatalf("expected 2 failed results without evalOrchestrator, got %d", len(res))
 	}

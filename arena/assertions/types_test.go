@@ -95,3 +95,17 @@ func TestAssertionConfig_ToEvalDef_IndexInID(t *testing.T) {
 	assert.Equal(t, "assertion_5_content_matches", def5.ID)
 	assert.Equal(t, "assertion_10_content_matches", def10.ID)
 }
+
+func TestToEvalDef_CostBudgetPassesOnAnyScoreAboveZero(t *testing.T) {
+	budget := map[string]any{"max_cost_usd": 1.0}
+	assert.Equal(t, withinBudgetScore,
+		ToEvalDef(AssertionConfig{Type: "cost_budget", Params: budget}, 0).Params["min_score"])
+
+	halfLeft := map[string]any{"max_cost_usd": 1.0, "min_score": 0.5}
+	assert.Equal(t, 0.5, ToEvalDef(AssertionConfig{Type: "cost_budget", Params: halfLeft}, 0).Params["min_score"])
+
+	overBudget := map[string]any{"max_cost_usd": 1.0, "max_score": 0.0}
+	assert.NotContains(t, ToEvalDef(AssertionConfig{Type: "cost_budget", Params: overBudget}, 0).Params, "min_score")
+
+	assert.NotContains(t, ToEvalDef(AssertionConfig{Type: "contains"}, 0).Params, "min_score")
+}

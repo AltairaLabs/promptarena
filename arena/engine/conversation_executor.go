@@ -1099,7 +1099,7 @@ func (ce *DefaultConversationExecutor) buildResultFromStateStore(
 
 	// Evaluate conversation-level assertions, if any, then add each
 	// self-play objective's outcome alongside them.
-	convAssertionResults := ce.evaluateConversationAssertions(ctx, req, messages)
+	convAssertionResults := ce.evaluateConversationAssertions(ctx, req, messages, &totalCost)
 	convAssertionResults = append(convAssertionResults, req.objectives.results()...)
 	convAssertionResults = append(convAssertionResults, req.fidelity.all()...)
 	convAssertionResults = append(convAssertionResults, req.personaState.all()...)
@@ -1179,6 +1179,7 @@ func (ce *DefaultConversationExecutor) evaluateConversationAssertions(
 	ctx context.Context,
 	req *ConversationRequest,
 	messages []types.Message,
+	cost *types.CostInfo,
 ) []asrt.ConversationValidationResult {
 	// Collect conversation assertions from pack + scenario (evaluated after conversation completes)
 	var scenarioAssertions []asrt.AssertionConfig
@@ -1217,7 +1218,7 @@ func (ce *DefaultConversationExecutor) evaluateConversationAssertions(
 	}
 
 	// Run assertions through the eval pipeline and convert to ConversationValidationResult
-	results := orch.RunAssertionsAsConversationResults(
+	results := orch.withRunCost(cost).RunAssertionsAsConversationResults(
 		ctx, assertionConfigs, messages,
 		len(messages)-1, req.ConversationID,
 		evals.TriggerOnConversationComplete,
