@@ -390,6 +390,17 @@ func scenarioLimits(scenario *arenaconfig.Scenario) limits.Limits {
 	return scenario.Limits.RuntimeLimits()
 }
 
+// compositionLimits returns the scenario's limits for a composition. Scripted
+// members of a team run one at a time, so that a script plays out the same way
+// every time.
+func compositionLimits(req *TurnRequest) limits.Limits {
+	l := scenarioLimits(req.Scenario)
+	if isMockProvider(req.Provider) {
+		l.TeamConcurrency = 1
+	}
+	return l
+}
+
 // rawToolPolicy is the scenario's host tool policy before its limits are
 // applied. Composition agent steps take this one, with the limits alongside:
 // the executor works out each step's rounds itself, and a policy already capped
@@ -675,7 +686,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		// Limits to each step itself, and an agent step's rounds are the lower of
 		// this policy's MaxRounds and agent_step_max_rounds.
 		ToolPolicy: rawToolPolicy(req.Scenario),
-		Limits:     scenarioLimits(req.Scenario),
+		Limits:     compositionLimits(req),
 		CallOrigin: CallOriginFor(req.RunID, req.ConversationID),
 		Now:        req.now,
 		// Held until an external turn answers.

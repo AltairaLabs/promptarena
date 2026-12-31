@@ -14,6 +14,7 @@ import (
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/calleroutput"    // register the guardrail_reply_held and guardrail_message_spoken evals
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/canary"          // register the canary eval
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/clientstate"     // register the client_state eval
+	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/compositionteam" // register the composition_team_* and composition_tool_calls evals
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/compositionwait" // register the composition_waiting and composition_step_error evals
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/memorystate"     // register the memory_contains eval
 	_ "github.com/AltairaLabs/promptarena/v2/arena/assertions/refusal"         // register the refusal eval

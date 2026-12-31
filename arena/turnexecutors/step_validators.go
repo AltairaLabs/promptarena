@@ -39,26 +39,39 @@ func addStepHooks(
 		if err := addStepHooks(req, store, composition.NestedSteps(step), registries); err != nil {
 			return err
 		}
-		if _, done := registries[step.PromptTask]; done || step.PromptTask == "" {
-			continue
+		for _, task := range composition.PromptTasks(step) {
+			if err := addTaskHooks(req, store, step.ID, task, registries); err != nil {
+				return err
+			}
 		}
-		// The config, not a rendered template: rendering fails when a required
-		// variable comes from the step's input, and the validators would be lost.
-		cfg, err := req.PromptRegistry.LoadConfig(step.PromptTask)
-		if err != nil {
-			logger.Warn("Skipping step guardrails: prompt load failed",
-				"step", step.ID, "prompt_task", step.PromptTask, "error", err)
-			continue
-		}
-		validators, err := compileGuardrails(cfg.Spec.Validators, store)
-		if err != nil {
-			return fmt.Errorf("composition step %q: prompt %q: %w", step.ID, step.PromptTask, err)
-		}
-		if len(validators) == 0 {
-			registries[step.PromptTask] = nil
-			continue
-		}
-		registries[step.PromptTask] = buildHookRegistry(req, validators)
 	}
+	return nil
+}
+
+// addTaskHooks adds to registries the hooks of a prompt that a step runs,
+// unless it holds them already.
+func addTaskHooks(
+	req *TurnRequest, store storage.MediaStorageService,
+	stepID, task string, registries map[string]*hooks.Registry,
+) error {
+	if _, done := registries[task]; done {
+		return nil
+	}
+	// The config, not a rendered template: rendering fails when a required
+	// variable comes from the step's input, and the validators would be lost.
+	cfg, err := req.PromptRegistry.LoadConfig(task)
+	if err != nil {
+		logger.Warn("Skipping step guardrails: prompt load failed", "step", stepID, "prompt_task", task, "error", err)
+		return nil
+	}
+	validators, err := compileGuardrails(cfg.Spec.Validators, store)
+	if err != nil {
+		return fmt.Errorf("composition step %q: prompt %q: %w", stepID, task, err)
+	}
+	if len(validators) == 0 {
+		registries[task] = nil
+		return nil
+	}
+	registries[task] = buildHookRegistry(req, validators)
 	return nil
 }

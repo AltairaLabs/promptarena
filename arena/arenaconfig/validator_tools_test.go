@@ -418,7 +418,7 @@ func TestValidateToolUsage_CompositionStepsUseTools(t *testing.T) {
 	cfg := &Config{
 		LoadedTools: []config.ToolData{
 			toolData("list_changes"), toolData("deploy"), toolData("read_file"), toolData("search"), toolData("unused"),
-			toolData("run_tests"),
+			toolData("run_tests"), toolData("check_cause"),
 		},
 		LoadedPromptConfigs: map[string]*PromptConfigData{
 			"roll_out": {Config: stubPrompt{taskType: "roll_out"}},
@@ -436,6 +436,7 @@ func TestValidateToolUsage_CompositionStepsUseTools(t *testing.T) {
 				{ID: "fix", Kind: composition.KindAgent, Termination: &packspec.TerminationPredicate{
 					Gate: &composition.ExitGate{Tool: "run_tests"},
 				}},
+				{ID: "solve", Kind: composition.KindTeam, Gate: &composition.ExitGate{Tool: "check_cause"}},
 			}},
 		},
 	}

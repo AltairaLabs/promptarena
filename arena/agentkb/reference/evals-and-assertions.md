@@ -38,6 +38,10 @@ Two envelopes carry that entry, and they are **not** the same schema:
 | `composition_parallel_complete` | session | boolean gate | Parallel composition steps all completed. |
 | `composition_step_error` | turn | 0/1 | Whether a composition step (step) ended with an error of a kind (kind), timed_out for a timeout modifier that ran out or budget_exhausted for a resource limit. 1 = ended with that kind; a step that ended without such an error scores 0. |
 | `composition_step_output` | session | boolean gate | A composition step produced the expected output. |
+| `composition_team_members` | turn | 0/1 | Whether a team step (step) had as many members as min and max allow, at least one by default. role, added_by and ended (retired or lost) narrow which members count. |
+| `composition_team_posts` | turn | 0/1 | Whether a team step (step) has as many posts on its board as min and max allow, at least one by default. author, type, status, cites_tool (a tool whose call the post cites) and contains narrow which posts count. Withdrawn posts do not. |
+| `composition_team_proposals` | turn | 0/1 | Whether the members of a team step (step) proposed an output as often as min and max allow, at least once by default. member, gate (such as passed or failed) and contains narrow which proposals count. |
+| `composition_tool_calls` | turn | 0/1 | Whether a composition step (step) made as many tool calls as min and max allow, at least one by default. tool, and member and role in a team step, narrow which calls count. |
 | `composition_waiting` | turn | 0/1 | Whether the scenario's composition is paused, waiting for an event or for a tool call's approval. step, event and tool narrow what it must wait for; one wait must match every one given. 1 = waiting for that; the result says what it does wait for. |
 | `contains` | turn | boolean gate | Output text contains the given substring. |
 | `contains_any` | session | boolean gate | Output contains at least one of the given substrings, checked across the session. |
