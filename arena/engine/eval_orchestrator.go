@@ -2,6 +2,7 @@ package engine
 
 import (
 	"context"
+	"maps"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/assertions"
 
@@ -421,13 +422,48 @@ func (h *EvalOrchestrator) buildEvalContext(
 	sessionID string,
 ) *evals.EvalContext {
 	latencyMs, haveLatency := latestAssistantLatencyMs(messages)
-	metadata := h.metadata
-	if h.eventBus != nil || h.workflowMetaProvider != nil || h.compositionMetaProvider != nil || haveLatency {
-		metadata = h.mergeEvalMetadata(sessionID, latencyMs, haveLatency)
-	}
+	metadata := h.mergeEvalMetadata(sessionID, latencyMs, haveLatency)
+	addSpentTo(metadata, messages)
 	evalCtx := evals.BuildEvalContext(messages, turnIndex, sessionID, h.taskType, metadata)
 	evalCtx.MediaStorage = h.mediaStorage
 	return evalCtx
+}
+
+// Keys of the eval metadata the cost_budget check reads.
+const (
+	evalMetaTotalCost    = "total_cost"
+	evalMetaInputTokens  = "input_tokens"
+	evalMetaOutputTokens = "output_tokens"
+)
+
+// addSpentTo adds what messages cost to metadata, unless it has a cost: the
+// run's own, from withRunCost.
+func addSpentTo(metadata map[string]any, messages []types.Message) {
+	if _, given := metadata[evalMetaTotalCost]; given {
+		return
+	}
+	var spent types.CostInfo
+	for i := range messages {
+		msgCost(&spent, &messages[i])
+	}
+	setSpent(metadata, &spent)
+}
+
+func setSpent(metadata map[string]any, spent *types.CostInfo) {
+	metadata[evalMetaTotalCost] = spent.TotalCost
+	metadata[evalMetaInputTokens] = spent.InputTokens
+	metadata[evalMetaOutputTokens] = spent.OutputTokens
+}
+
+// withRunCost returns a copy of the orchestrator whose checks see cost as what
+// the run cost. The messages alone can say less: an exchange that was taken back
+// has a cost too.
+func (h *EvalOrchestrator) withRunCost(cost *types.CostInfo) *EvalOrchestrator {
+	whole := *h
+	whole.metadata = make(map[string]any, len(h.metadata)+3) //nolint:mnd // the three cost keys
+	maps.Copy(whole.metadata, h.metadata)
+	setSpent(whole.metadata, cost)
+	return &whole
 }
 
 // mergeEvalMetadata builds a per-invocation copy of the orchestrator metadata,

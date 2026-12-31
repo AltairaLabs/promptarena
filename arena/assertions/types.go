@@ -57,6 +57,13 @@ var assertionWrapperKeys = map[string]bool{
 	"max_score": true,
 }
 
+// The cost_budget eval scores the part of the budget that is left, and 0 for a
+// run over it, so within budget is any score above 0 rather than a full one.
+const (
+	costBudgetType    = "cost_budget"
+	withinBudgetScore = 1e-9
+)
+
 // buildAssertionParams constructs nested params for the assertion wrapper.
 // Wrapper-level properties (min_score, max_score) stay at the top level.
 // The inner eval type and its params are nested under eval_type/eval_params.
@@ -79,6 +86,9 @@ func buildAssertionParams(evalType string, originalParams map[string]any) map[st
 	}
 	if evalParams != nil {
 		params["eval_params"] = evalParams
+	}
+	if evalType == costBudgetType && params["min_score"] == nil && params["max_score"] == nil {
+		params["min_score"] = withinBudgetScore
 	}
 
 	return params
