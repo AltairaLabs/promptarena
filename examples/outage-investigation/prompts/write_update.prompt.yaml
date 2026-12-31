@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/promptconfig.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: write-update
+spec:
+  task_type: write_update
+  version: "1.0.0"
+  description: Write the update for the status page.
+  variables:
+    - name: outage
+      type: string
+      required: true
+      description: What was reported
+    - name: cause
+      type: string
+      required: true
+      description: The cause that was found
+  system_template: |
+    Write an update for the status page of a shop, in at most 60 words.
+
+    Reported: {{outage}}
+    Cause: {{cause}}
+
+    Say what does not work and which change is being rolled back. Customers read
+    it, so leave out internal details.

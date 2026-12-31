@@ -1,0 +1,11 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "service": { "type": "string", "description": "The service whose deploy caused the outage" },
+    "version": { "type": "string", "description": "The version that was deployed, such as v12" },
+    "explanation": { "type": "string", "description": "How the change led to the outage, in one or two sentences" }
+  },
+  "required": ["service", "version", "explanation"],
+  "additionalProperties": false
+}

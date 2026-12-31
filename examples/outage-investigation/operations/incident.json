@@ -1,0 +1,22 @@
+{
+  "first_error": "14:02",
+  "deploys": [
+    { "at": "11:10", "service": "search", "version": "v31", "change": "new ranking" },
+    { "at": "13:57", "service": "inventory", "version": "v88", "change": "raise the database pool from 20 to 280 connections" },
+    { "at": "14:09", "service": "checkout", "version": "v212", "change": "retry failed payments" }
+  ],
+  "logs": {
+    "checkout": [
+      "14:02 ERROR database: too many clients already",
+      "14:03 ERROR POST /orders 500 after 30s",
+      "14:09 INFO started v212",
+      "14:10 ERROR database: too many clients already"
+    ],
+    "inventory": [
+      "13:57 INFO started v88, pool_size=280",
+      "14:02 INFO 280 connections open"
+    ],
+    "search": ["11:10 INFO started v31"]
+  },
+  "connections": { "limit": 300, "open": 300, "by_service": { "inventory": 280, "checkout": 14, "search": 6 } }
+}

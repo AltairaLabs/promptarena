@@ -1,0 +1,109 @@
+# Outage Investigation
+
+A lead and two investigators look for the cause of an outage. They work as a
+team: they share a board, give each other tasks, and post what they find. A check
+decides when they are done. The example shows how to build and test a `team` step.
+
+## The composition
+
+```
+find_cause   team     a lead and two investigators name the deploy that caused the outage
+update       prompt   writes the update for the status page
+```
+
+The team in `config.arena.yaml`:
+
+```yaml
+- id: find_cause
+  kind: team
+  goal: "${input.outage}"
+  roles: [lead, investigator]
+  start: [lead, investigator, investigator]
+  output_schema: schemas/cause.json
+  gate:
+    tool: mcp__operations__check_cause
+    args:
+      service: "${candidate.service}"
+      version: "${candidate.version}"
+    pass:
+      path: "${gate.output.fits}"
+      op: equals
+      value: true
+```
+
+- Each role is a prompt. Its members have the tools that the prompt lists, so the
+  lead can read no system itself.
+- The first member in `start` leads. It gives out tasks and proposes the cause.
+- Every member also gets the tools of the board, such as `team__post` and
+  `team__wait`. You don't list them.
+- A fact on the board has to cite the tool call, file or source that shows it.
+- The gate checks each proposed cause against the timeline. If it does not fit,
+  the lead is told why, and the team goes on.
+
+`operations/server.py` is a small MCP server with the deploys, the logs and the
+database connections, and with the check. It reads `operations/incident.json`.
+
+## Run it
+
+You need Python 3.9 or later as `python3`, and no API key:
+
+```bash
+cd examples/outage-investigation
+promptarena run --ci --formats json,markdown
+```
+
+The example has only a mock provider. The replies of the model are scripted in
+`mock-responses.yaml`; the board, the tools and the check are real.
+
+## Scenarios
+
+| Scenario | What happens |
+|---|---|
+| `cause-found` | The investigators post facts, and the lead names a deploy that fits. |
+| `wrong-cause-refused` | The lead blames the service that shows the errors. That deploy came too late, so the gate refuses it. |
+| `query-approved` | A query on the production database waits for a person. The other investigator works on. |
+| `query-refused` | The person refuses. The team finds the cause without the query. |
+| `nobody-finishes` | The lead never proposes a cause. When everybody waits, the run fails. |
+
+## How the scenarios work
+
+### Check what the team did
+
+The final answer does not show how the team got there. These assertions do:
+
+```yaml
+- type: composition_team_posts
+  params: { step: find_cause, type: fact, cites_tool: mcp__operations__read_deploys }
+- type: composition_team_proposals
+  params: { step: find_cause, gate: passed, contains: "v88" }
+- type: composition_team_members
+  params: { step: find_cause, ended: lost, max: 0 }
+```
+
+Each counts what its params describe, and wants at least one unless you set `min`
+or `max`.
+
+### Script a member
+
+Mock replies are keyed by step and member. Members are numbered by role:
+
+```yaml
+steps:
+  find_cause/lead-1: [...]
+  find_cause/investigator-1: [...]
+```
+
+Posts and calls have IDs of the same kind, such as `lead-1/post-1` and
+`investigator-1/call-2`. With the mock provider, members run one at a time, so
+the IDs are the same in every run.
+
+### Hold a call for a person
+
+`approvals.tools` holds the query of one member. The turn ends when nobody else
+can go on, and an `external` turn answers the call.
+
+## Check that the tests can fail
+
+- In `operations/server.py`, change every `"fits": False` to `"fits": True`.
+  `wrong-cause-refused` fails.
+- Remove `gate` from the step. `wrong-cause-refused` fails.

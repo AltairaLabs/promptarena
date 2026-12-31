@@ -1,0 +1,28 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: missed-caller
+spec:
+  id: missed-caller
+  task_type: ""
+  description: The first change forgets a file. The check names it, and the team adds a member for it.
+  # The mock provider's engineer forgets it every time.
+  providers: [mock]
+  turns:
+    - role: user
+      content: |
+        { "request": "Replace get_price, which is deprecated, with quote everywhere. Invoices and emails have to use the currency of the order." }
+      assertions:
+        - type: composition_team_proposals
+          params: { step: change, gate: failed, contains: "shop/emails.py:5: cart_total is called without currency", min: 1, max: 1 }
+          message: "The check finds the call that the change broke"
+        - type: composition_team_members
+          params: { step: change, added_by: engineer-1 }
+          message: "The engineer who proposed it adds another one"
+        - type: composition_team_posts
+          params: { step: change, author: engineer-3, contains: "shop/emails.py" }
+          message: "The new one does the file"
+        - type: composition_output
+          params: { contains: "shop/emails.py" }
+          message: "The change has it in the end"

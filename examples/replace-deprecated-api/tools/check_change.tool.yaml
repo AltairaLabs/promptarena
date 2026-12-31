@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: check-change
+spec:
+  # mcp__<server>__<tool>: the server is in config.arena.yaml.
+  name: mcp__codebase__check_change
+  description: Check that a change removes every use of the deprecated function and breaks no call.
+  mode: mcp
+  input_schema:
+    type: object
+    properties:
+      edits:
+        type: array
+        items: { type: object }
+    required: [edits]
+  output_schema:
+    type: object
+    properties:
+      failed: { type: integer }
+      problems:
+        type: array
+        items: { type: string }
+    required: [failed, problems]

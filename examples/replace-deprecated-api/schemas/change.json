@@ -1,0 +1,22 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "edits": {
+      "type": "array",
+      "description": "Every edit of the change",
+      "items": {
+        "type": "object",
+        "properties": {
+          "file": { "type": "string", "description": "Such as shop/cart.py" },
+          "old": { "type": "string", "description": "Text that is in the file exactly once" },
+          "new": { "type": "string", "description": "What replaces it" }
+        },
+        "required": ["file", "old", "new"],
+        "additionalProperties": false
+      }
+    }
+  },
+  "required": ["edits"],
+  "additionalProperties": false
+}

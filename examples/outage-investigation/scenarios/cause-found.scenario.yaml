@@ -1,0 +1,27 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: cause-found
+spec:
+  id: cause-found
+  task_type: ""
+  description: The investigators post facts, and the lead names a deploy that fits the timeline.
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: |
+        { "outage": "Checkout has failed since about 14:00. Customers cannot place orders." }
+      assertions:
+        - type: composition_step_output
+          params: { step: find_cause, contains: "v88" }
+          message: "Checkout shows the errors, but a deploy of inventory causes them"
+        - type: composition_team_posts
+          params: { step: find_cause, type: fact, cites_tool: mcp__operations__read_deploys }
+          message: "Somebody read the deploys, and posted what they show"
+        - type: composition_team_posts
+          params: { step: find_cause, type: fact, cites_tool: mcp__operations__count_connections }
+          message: "Somebody counted the connections, and posted the result"
+        - type: composition_team_members
+          params: { step: find_cause, ended: lost, max: 0 }
+          message: "No member was lost"

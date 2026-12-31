@@ -1,0 +1,25 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: budget-spent
+spec:
+  id: budget-spent
+  task_type: ""
+  description: The whole team shares one budget, and stops when it is spent.
+  # The replies of the mock provider have a fixed length, so their cost is known.
+  providers: [mock]
+  tool_policy:
+    max_cost_usd: 0.01
+  turns:
+    - role: user
+      content: |
+        { "request": "Replace get_price, which is deprecated, with quote everywhere. Invoices and emails have to use the currency of the order." }
+      expect_failure: cost budget exceeded
+  conversation_assertions:
+    - type: composition_step_error
+      params: { step: change, kind: budget_exhausted }
+      message: "The budget ends the team"
+    - type: composition_team_proposals
+      params: { step: change, max: 0 }
+      message: "It had not proposed a change"

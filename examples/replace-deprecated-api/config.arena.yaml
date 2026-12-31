@@ -1,0 +1,65 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: replace-deprecated-api
+spec:
+  prompt_configs:
+    - id: engineer
+      file: prompts/engineer.prompt.yaml
+
+  tools:
+    - file: tools/check_change.tool.yaml
+
+  # Searches, reads and checks the code in codebase/shop.
+  mcp_servers:
+    - name: codebase
+      command: python3
+      args: [codebase/server.py]
+
+  providers:
+    - file: providers/mock.provider.yaml
+
+  scenarios:
+    - file: scenarios/work-grows.scenario.yaml
+    - file: scenarios/missed-caller.scenario.yaml
+    - file: scenarios/budget-spent.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: changing
+    states:
+      changing:
+        orchestration: composition
+        composition: replace_api
+        terminal: true
+
+  compositions:
+    replace_api:
+      version: 1
+      output: change
+      steps:
+        - id: change
+          kind: team
+          goal: "${input.request}"
+          roles: [engineer]
+          start: [engineer, engineer]
+          # Nobody leads. Every member can add work and people, and propose the
+          # change.
+          organize: self
+          output_schema: schemas/change.json
+          # The team is done when no caller is left and no call is broken.
+          gate:
+            tool: mcp__codebase__check_change
+            args:
+              edits: "${candidate.edits}"
+            pass:
+              path: "${gate.output.failed}"
+              op: equals
+              value: 0
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "markdown"]

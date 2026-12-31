@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: work-grows
+spec:
+  id: work-grows
+  task_type: ""
+  description: Two files use the old function. Changing one of them breaks two more.
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: |
+        { "request": "Replace get_price, which is deprecated, with quote everywhere. Invoices and emails have to use the currency of the order." }
+      assertions:
+        - type: composition_output
+          params: { contains: "shop/invoices.py" }
+          message: "A search for get_price does not find this file"
+        - type: composition_output
+          params: { contains: "shop/emails.py" }
+          message: "Nor this one"
+        - type: composition_team_posts
+          params: { step: change, type: task, status: done, min: 4 }
+          message: "The team did a task for each of the four files"
+        - type: composition_team_posts
+          params: { step: change, type: task, status: open, max: 0 }
+          message: "It left no task open"
+        - type: composition_team_posts
+          params: { step: change, type: task, status: claimed, max: 0 }
+          message: "And none unfinished"
