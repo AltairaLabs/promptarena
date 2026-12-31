@@ -23,6 +23,11 @@ const StopReasonExpectedFailure = "expected_failure"
 // shape as self_play_cost.
 const failedTurnCostMetaKey = "failed_turn_cost"
 
+// failedTurnCallsMetaKey is the conversation metadata key holding the tool calls
+// the steps of a failed turn's composition made, in the form
+// types.MetaNestedToolCalls has on a message.
+const failedTurnCallsMetaKey = "failed_turn_calls"
+
 // failedTurnCapability labels a failed turn's cost in the report's cost breakdown.
 const failedTurnCapability = "failed_turn"
 
@@ -35,16 +40,11 @@ func (e *unexpectedOutcomeError) Error() string { return e.err.Error() }
 func (e *unexpectedOutcomeError) Unwrap() error { return e.err }
 
 // settleTurn is what a turn that ended with err means for the run: nil when
-// the turn failed as it is expected to. It keeps what a failed turn cost, which
-// no message carries.
+// the turn failed as it is expected to.
 func settleTurn(
 	ctx context.Context, req *ConversationRequest, turn *arenaconfig.TurnDefinition, err error,
 ) error {
-	if cost := stage.FailedTurnCost(err); cost != nil {
-		if saveErr := saveFailedTurnCost(ctx, req, cost); saveErr != nil {
-			logger.Warn("The run's cost leaves out its failed turn", "error", saveErr)
-		}
-	}
+	keepFailedTurn(ctx, req, err)
 	want := turn.ExpectFailure
 	switch {
 	case want == "":
@@ -57,9 +57,23 @@ func settleTurn(
 	return nil
 }
 
-// saveFailedTurnCost adds cost to the conversation's metadata, so that the run's
-// total has it.
-func saveFailedTurnCost(ctx context.Context, req *ConversationRequest, cost *types.CostInfo) error {
+// keepFailedTurn keeps what a turn that failed with err cost and the tool calls
+// it made, which no message carries.
+func keepFailedTurn(ctx context.Context, req *ConversationRequest, err error) {
+	cost, calls := stage.FailedTurnCost(err), stage.FailedTurnCalls(err)
+	if cost == nil && len(calls) == 0 {
+		return
+	}
+	if saveErr := saveFailedTurn(ctx, req, cost, calls); saveErr != nil {
+		logger.Warn("The run's cost and tool calls leave out its failed turn", "error", saveErr)
+	}
+}
+
+// saveFailedTurn adds cost and calls to the conversation's metadata, so that the
+// run's total and its checks have them.
+func saveFailedTurn(
+	ctx context.Context, req *ConversationRequest, cost *types.CostInfo, calls []types.NestedToolCall,
+) error {
 	store, err := stateStoreFor(req)
 	if err != nil {
 		return err
@@ -82,7 +96,23 @@ func saveFailedTurnCost(ctx context.Context, req *ConversationRequest, cost *typ
 	if state.Metadata == nil {
 		state.Metadata = map[string]interface{}{}
 	}
-	total := addCostToMeta(state.Metadata[failedTurnCostMetaKey], cost, failedTurnCapability)
-	state.Metadata[failedTurnCostMetaKey] = total
+	if cost != nil {
+		total := addCostToMeta(state.Metadata[failedTurnCostMetaKey], cost, failedTurnCapability)
+		state.Metadata[failedTurnCostMetaKey] = total
+	}
+	if len(calls) > 0 {
+		carrier := failedTurnCalls(state.Metadata)
+		carrier.SetNestedToolCalls(append(carrier.NestedToolCalls(), calls...))
+		state.Metadata[failedTurnCallsMetaKey] = carrier.Meta[types.MetaNestedToolCalls]
+	}
 	return writer.Save(ctx, state)
+}
+
+// failedTurnCalls returns a reply that carries the tool calls saveFailedTurn kept
+// in a conversation's metadata. It is in no conversation: checks read its calls.
+func failedTurnCalls(metadata map[string]interface{}) *types.Message {
+	return &types.Message{
+		Role: roleAssistant,
+		Meta: map[string]any{types.MetaNestedToolCalls: metadata[failedTurnCallsMetaKey]},
+	}
 }

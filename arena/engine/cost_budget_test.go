@@ -48,11 +48,11 @@ func TestCostBudget_OnATurn(t *testing.T) {
 	}
 }
 
-func TestWithRunCost_CountsWhatTheMessagesLeaveOut(t *testing.T) {
+func TestWithRunTotals_CountsWhatTheMessagesLeaveOut(t *testing.T) {
 	hook := &EvalOrchestrator{metadata: map[string]any{"kept": "yes"}}
 	msgs := []types.Message{{Role: roleAssistant, CostInfo: &types.CostInfo{TotalCost: 1, InputTokens: 10, OutputTokens: 5}}}
 
-	whole := hook.withRunCost(&types.CostInfo{TotalCost: 3, InputTokens: 30, OutputTokens: 15}).
+	whole := hook.withRunTotals(&types.CostInfo{TotalCost: 3, InputTokens: 30, OutputTokens: 15}, nil).
 		buildEvalContext(msgs, 0, "s").Metadata
 	assert.Equal(t, []any{3.0, 30, 15, "yes"},
 		[]any{whole["total_cost"], whole["input_tokens"], whole["output_tokens"], whole["kept"]})

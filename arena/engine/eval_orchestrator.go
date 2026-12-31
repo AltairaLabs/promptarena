@@ -55,6 +55,8 @@ type EvalOrchestrator struct {
 	// EvalContext so a check that reads stored media (audio_emotion,
 	// image_moderation) can resolve a part's storage reference.
 	mediaStorage storage.MediaStorageService
+	// failedTurn carries the tool calls of a turn that failed; see withRunTotals.
+	failedTurn *types.Message
 }
 
 // NewEvalOrchestrator creates a hook for executing pack evals during Arena runs.
@@ -425,6 +427,9 @@ func (h *EvalOrchestrator) buildEvalContext(
 	metadata := h.mergeEvalMetadata(sessionID, latencyMs, haveLatency)
 	addSpentTo(metadata, messages)
 	evalCtx := evals.BuildEvalContext(messages, turnIndex, sessionID, h.taskType, metadata)
+	if h.failedTurn != nil {
+		evalCtx.ToolCalls = append(evalCtx.ToolCalls, evals.ExtractToolCalls([]types.Message{*h.failedTurn})...)
+	}
 	evalCtx.MediaStorage = h.mediaStorage
 	return evalCtx
 }
@@ -437,7 +442,7 @@ const (
 )
 
 // addSpentTo adds what messages cost to metadata, unless it has a cost: the
-// run's own, from withRunCost.
+// run's own, from withRunTotals.
 func addSpentTo(metadata map[string]any, messages []types.Message) {
 	if _, given := metadata[evalMetaTotalCost]; given {
 		return
@@ -455,14 +460,16 @@ func setSpent(metadata map[string]any, spent *types.CostInfo) {
 	metadata[evalMetaOutputTokens] = spent.OutputTokens
 }
 
-// withRunCost returns a copy of the orchestrator whose checks see cost as what
-// the run cost. The messages alone can say less: a failed turn and an exchange
-// that was taken back have a cost too.
-func (h *EvalOrchestrator) withRunCost(cost *types.CostInfo) *EvalOrchestrator {
+// withRunTotals returns a copy of the orchestrator whose checks see cost as what
+// the run cost, and the tool calls failed carries after those of the messages.
+// The messages alone say less: a failed turn has a cost and calls too, and an
+// exchange that was taken back a cost.
+func (h *EvalOrchestrator) withRunTotals(cost *types.CostInfo, failed *types.Message) *EvalOrchestrator {
 	whole := *h
 	whole.metadata = make(map[string]any, len(h.metadata)+3) //nolint:mnd // the three cost keys
 	maps.Copy(whole.metadata, h.metadata)
 	setSpent(whole.metadata, cost)
+	whole.failedTurn = failed
 	return &whole
 }
 

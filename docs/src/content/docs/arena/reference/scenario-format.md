@@ -128,7 +128,7 @@ conversation_assertions:
     params: { max_cost_usd: 0 }
 ```
 
-The run fails if the turn succeeds, or if its error does not contain the text; its `StopReason` is then `expected_failure`. Otherwise the conversation assertions decide. The cost of the failed turn counts towards the run's cost.
+The run fails if the turn succeeds, or if its error does not contain the text; its `StopReason` is then `expected_failure`. Otherwise the conversation assertions decide. The failed turn's cost counts towards the run's cost, and conversation assertions such as `tools_not_called` see the tool calls its composition made.
 
 It can be set only on the last turn, which has to be a `user` or `external` turn without assertions of its own. It cannot be combined with `duplex`, `ends_waiting` or an external turn's `reject.expect_failure`.
 

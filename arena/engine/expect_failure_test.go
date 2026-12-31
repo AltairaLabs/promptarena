@@ -72,15 +72,16 @@ func costRequest(store any) *ConversationRequest {
 	}
 }
 
-func TestSaveFailedTurnCost(t *testing.T) {
+func TestSaveFailedTurn(t *testing.T) {
 	cost := &types.CostInfo{InputTokens: 10, TotalCost: 0.25}
+	calls := []types.NestedToolCall{{ID: "1", Name: "merge", Args: []byte(`{"pr":7}`), Ran: true}}
 
 	t.Run("adds up, starting before the conversation is stored", func(t *testing.T) {
 		store := statestore.NewMemoryStore()
 		ctx, cancel := context.WithCancel(context.Background())
 		cancel() // a run that timed out has a cost too
 		for range 2 {
-			require.NoError(t, saveFailedTurnCost(ctx, costRequest(store), cost))
+			require.NoError(t, saveFailedTurn(ctx, costRequest(store), cost, calls))
 		}
 		state, err := store.Load(context.Background(), "c1")
 		require.NoError(t, err)
@@ -90,20 +91,65 @@ func TestSaveFailedTurnCost(t *testing.T) {
 		total := costFromMeta(saved)
 		assert.InDelta(t, 0.5, total.TotalCost, 1e-9)
 		assert.Equal(t, 20, total.InputTokens)
+		assert.Equal(t, append(calls, calls...), failedTurnCalls(state.Metadata).NestedToolCalls())
 	})
 
 	t.Run("says why it cannot save", func(t *testing.T) {
 		broken := errors.New("disk full")
-		require.ErrorContains(t, saveFailedTurnCost(context.Background(), &ConversationRequest{}, cost),
+		require.ErrorContains(t, saveFailedTurn(context.Background(), &ConversationRequest{}, cost, nil),
 			"StateStore is required")
-		require.ErrorContains(t, saveFailedTurnCost(context.Background(), costRequest(&readOnlyStore{}), cost),
+		require.ErrorContains(t, saveFailedTurn(context.Background(), costRequest(&readOnlyStore{}), cost, nil),
 			"the state store cannot update a conversation")
-		require.ErrorIs(t, saveFailedTurnCost(context.Background(),
-			costRequest(&brokenStore{readOnlyStore{loadErr: broken}}), cost), broken)
+		require.ErrorIs(t, saveFailedTurn(context.Background(),
+			costRequest(&brokenStore{readOnlyStore{loadErr: broken}}), cost, nil), broken)
 	})
 }
 
 func TestUnexpectedOutcomeErrorKeepsItsCause(t *testing.T) {
 	cause := errors.New("cost budget exceeded")
 	assert.ErrorIs(t, &unexpectedOutcomeError{cause}, cause)
+}
+
+func TestFailedCompositionShowsItsCalls(t *testing.T) {
+	const eventAndRefusal = "approvals: {tools: [merge]}\nturns:\n" + releaseTurn +
+		"  - role: external\n    event: {name: release_approved, payload: {approver: sam}}\n" +
+		"  - role: external\n    reject: {tool: merge, reason: too risky, expect_failure: too risky}\n"
+	cases := map[string]struct {
+		body   string
+		checks string
+		want   []bool
+	}{
+		// open_pr runs, then the budget stops the review, so merge never does.
+		"a user turn": {
+			tinyBudget + "turns:\n" + failingTurn("cost budget exceeded"),
+			"  - {type: tools_called, params: {tool_names: [open_pr]}}\n" +
+				"  - {type: tools_not_called, params: {tool_names: [open_pr]}}\n" +
+				"  - {type: tools_not_called, params: {tool_names: [merge]}}\n" +
+				"  - {type: tool_call_count, params: {tool: open_pr, min: 1, max: 1}}\n",
+			[]bool{true, false, true, true},
+		},
+		// merge is asked for once, and does not succeed.
+		"a refused call": {
+			eventAndRefusal,
+			"  - {type: tools_not_called, params: {tool_names: [merge]}}\n" +
+				"  - {type: tools_called, params: {tool_names: [merge]}}\n" +
+				"  - {type: tool_call_count, params: {tool: merge, min: 1, max: 1}}\n" +
+				"  - {type: tool_call_count, params: {tool: open_pr, min: 1, max: 1}}\n" +
+				"  - {type: no_tool_errors, params: {tools: [merge]}}\n",
+			[]bool{false, false, true, true, false},
+		},
+	}
+	for name, tc := range cases {
+		for mode, streaming := range map[string]string{"blocking": "", "streaming": "streaming: true\n"} {
+			t.Run(name+", "+mode, func(t *testing.T) {
+				runs, _ := runWaiting(t, streaming+tc.body+"conversation_assertions:\n"+tc.checks)
+				require.Empty(t, runs[0].Error)
+				results := runs[0].ConversationAssertions.Results
+				require.Len(t, results, len(tc.want))
+				for i, want := range tc.want {
+					assert.Equal(t, want, results[i].Passed, "%+v", results[i])
+				}
+			})
+		}
+	}
 }

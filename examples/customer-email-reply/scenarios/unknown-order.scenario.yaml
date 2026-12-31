@@ -20,6 +20,9 @@ spec:
     - type: composition_step_output
       params: { step: order, contains: '"customer":null' }
       message: "The lookup finds no customer"
+    - type: tools_not_called
+      params: { tool_names: [read_policy, save_draft] }
+      message: "Nothing runs after the lookup"
     - type: cost_budget
       params: { max_cost_usd: 0 }
       message: "No model was called"
