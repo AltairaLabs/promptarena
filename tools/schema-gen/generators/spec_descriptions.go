@@ -21,7 +21,7 @@ import (
 // specDescriptionSources maps a generated $defs name to the spec nodes that
 // document it. The first pointer documents the definition itself; every pointer
 // is searched, in order, for a description of each property. A spec union (a
-// Step's seven kinds, a Predicate's five shapes) is flattened into one generated
+// Step's eight kinds, a Predicate's five shapes) is flattened into one generated
 // type, so its property descriptions live on the variants.
 //
 // Each pointer is re-read on every run; one that stops resolving fails
@@ -36,16 +36,17 @@ var specDescriptionSources = map[string][]string{
 	"Step": {
 		"/$defs/Step", "/$defs/PromptStep", "/$defs/AgentStep",
 		"/$defs/ToolStep", "/$defs/BranchStep", "/$defs/ParallelStep",
-		"/$defs/ForeachStep", "/$defs/AwaitEventStep",
+		"/$defs/ForeachStep", "/$defs/AwaitEventStep", "/$defs/TeamStep",
 	},
 	"ForeachInnerStep": {
 		"/$defs/ForeachInnerStep", "/$defs/PromptStep", "/$defs/AgentStep",
-		"/$defs/ToolStep", "/$defs/ParallelStep", "/$defs/AwaitEventStep",
+		"/$defs/ToolStep", "/$defs/ParallelStep", "/$defs/AwaitEventStep", "/$defs/TeamStep",
 	},
 	"StepInput":            {"/$defs/StepInput"},
 	"StepModifiers":        {"/$defs/StepModifiers"},
 	"StepModifiersRetry":   {"/$defs/StepModifiers/properties/retry"},
 	"TerminationPredicate": {"/$defs/TerminationPredicate"},
+	"ExitGate":             {"/$defs/ExitGate"},
 	"Reducer":              {"/$defs/Reducer"},
 	"Predicate": {
 		"/$defs/Predicate", "/$defs/ComparePredicate", "/$defs/ExistsPredicate",
