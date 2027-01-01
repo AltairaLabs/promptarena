@@ -1,0 +1,38 @@
+# Scripted model replies, keyed by scenario name, then by step id. A list holds
+# one entry per model call: a tool call, or rules that are then checked.
+scenarios:
+  fixed-after-check:
+    steps:
+      rules: &fixed
+        - tool_calls:
+            - name: find_address
+              arguments: { name: office VPN }
+            - name: find_address
+              arguments: { name: reporting database }
+        # The obvious rule. The check fails, because the guest Wi-Fi is in 10.8.0.0/16.
+        - '{"rules":[{"action":"allow","from":"10.8.0.0/16","to":"10.20.0.5/32","port":5432}],"summary":"The office VPN reaches the reporting database."}'
+        - &passes '{"rules":[{"action":"deny","from":"10.8.200.0/24","to":"10.20.0.5/32","port":0},{"action":"allow","from":"10.8.0.0/16","to":"10.20.0.5/32","port":5432}],"summary":"The office VPN reaches the reporting database, and the guest Wi-Fi does not."}'
+      ticket: &ticket "The office VPN (10.8.0.0/16) can reach the reporting database (10.20.0.5) on port 5432. The guest Wi-Fi (10.8.200.0/24) is kept out."
+
+  never-passes:
+    steps:
+      rules:
+        - tool_calls:
+            - name: find_address
+              arguments: { name: guest Wi-Fi }
+        # After the last entry, the agent sends the same reply again.
+        - '{"rules":[{"action":"allow","from":"10.8.200.0/24","to":"10.20.0.5/32","port":5432}],"summary":"The guest Wi-Fi reaches the reporting database."}'
+
+  check-approved:
+    steps:
+      rules: [*passes]
+      ticket: *ticket
+
+  check-refused:
+    steps:
+      rules: [*passes]
+
+  shared-budget:
+    steps:
+      rules: *fixed
+      ticket: *ticket

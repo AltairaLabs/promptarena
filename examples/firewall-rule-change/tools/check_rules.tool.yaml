@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: check-rules
+spec:
+  # mcp__<server>__<tool>: the server is in config.arena.yaml.
+  name: mcp__firewall__check_rules
+  description: Replay traffic against firewall rules and report what goes wrong.
+  mode: mcp
+  input_schema:
+    type: object
+    properties:
+      change: { type: string }
+      rules:
+        type: array
+        items: { type: object }
+    required: [change, rules]
+  output_schema:
+    type: object
+    properties:
+      failed: { type: integer }
+      problems:
+        type: array
+        items: { type: string }
+    required: [failed, problems]

@@ -23,7 +23,7 @@ const (
 // AuthoringSupport is what a composition may use to pass `promptarena validate`
 // and packc: everything the spec has, since another runtime may run the pack.
 // What `promptarena run` itself cannot do, the engine refuses.
-var AuthoringSupport = composition.RuntimeSupport{Events: true, Timeouts: true, Durable: true}
+var AuthoringSupport = composition.RuntimeSupport{Events: true, Timeouts: true, Durable: true, Gates: true}
 
 // ExternalEvent is an event delivered to a composition that awaits it.
 type ExternalEvent struct {
@@ -86,7 +86,7 @@ func (t *TurnDefinition) AfterDuration() (time.Duration, error) {
 }
 
 // MapExternalStrings applies fn to every string of what the turn says happens,
-// on copies of its own.
+// and of the failure it expects, on copies of its own.
 func (t *TurnDefinition) MapExternalStrings(fn func(string) string) {
 	args := func(in map[string]interface{}) map[string]interface{} {
 		if in == nil {
@@ -95,6 +95,7 @@ func (t *TurnDefinition) MapExternalStrings(fn func(string) string) {
 		out, _ := mapTemplateValue(in, fn).(map[string]interface{})
 		return out
 	}
+	t.ExpectFailure = fn(t.ExpectFailure)
 	if t.Event != nil {
 		e := *t.Event
 		e.Name, e.Step, e.ID = fn(e.Name), fn(e.Step), fn(e.ID)
@@ -266,4 +267,33 @@ func (v *ConfigValidator) validateExternalUse(id string, scenario *Scenario) {
 			report("approvals.tools: unknown tool %q", tool)
 		}
 	}
+}
+
+// validateExpectFailure checks the turn that says it must fail.
+func (s *Scenario) validateExpectFailure() error {
+	for i := range s.Turns {
+		turn := &s.Turns[i]
+		if turn.ExpectFailure == "" {
+			continue
+		}
+		var problem string
+		switch {
+		case turn.Role != "user" && turn.Role != RoleExternal:
+			problem = "only on a user or external turn"
+		case s.Duplex != nil:
+			problem = "not supported in duplex scenarios"
+		case turn.Reject != nil && turn.Reject.ExpectFailure != "":
+			problem = "reject.expect_failure says it already"
+		case s.EndsWaiting:
+			problem = "not with ends_waiting, because a turn that failed does not wait"
+		case i != len(s.Turns)-1:
+			problem = "only on the last turn, because the turn has failed"
+		case len(turn.Assertions) > 0:
+			problem = "the turn's assertions would not run, because a failed turn is not judged; use conversation_assertions"
+		default:
+			continue
+		}
+		return fmt.Errorf("turns[%d].expect_failure: %s", i, problem)
+	}
+	return nil
 }

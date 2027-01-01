@@ -412,11 +412,13 @@ func TestValidateSkillAllowedTools_SourceBackedMCPSkipsBareNames(t *testing.T) {
 }
 
 // A composition calls a tool step's tool itself, and offers an agent step the
-// tools on the step's own list, so neither needs a prompt that lists it.
+// tools on the step's own list. It calls an exit gate's tool too. None of them
+// needs a prompt that lists it.
 func TestValidateToolUsage_CompositionStepsUseTools(t *testing.T) {
 	cfg := &Config{
 		LoadedTools: []config.ToolData{
 			toolData("list_changes"), toolData("deploy"), toolData("read_file"), toolData("search"), toolData("unused"),
+			toolData("run_tests"),
 		},
 		LoadedPromptConfigs: map[string]*PromptConfigData{
 			"roll_out": {Config: stubPrompt{taskType: "roll_out"}},
@@ -430,6 +432,9 @@ func TestValidateToolUsage_CompositionStepsUseTools(t *testing.T) {
 				{ID: "both", Kind: composition.KindParallel, Branches: []*composition.Step{
 					{ID: "look", Kind: composition.KindAgent, Tools: []string{"search"}},
 					{ID: "ship", Kind: composition.KindTool, Tool: "deploy"},
+				}},
+				{ID: "fix", Kind: composition.KindAgent, Termination: &packspec.TerminationPredicate{
+					Gate: &composition.ExitGate{Tool: "run_tests"},
 				}},
 			}},
 		},

@@ -158,7 +158,7 @@ func (ce *DefaultConversationExecutor) runNonStreamingTurn(
 		preAssistantCount = ce.countAssistantMessages(ctx, req)
 	}
 
-	err := ce.executeNonStreamingTurn(turnCtx, req, turnIdx, scenarioTurn)
+	err := settleTurn(ctx, req, &scenarioTurn, ce.executeNonStreamingTurn(turnCtx, req, turnIdx, scenarioTurn))
 
 	if err != nil {
 		logger.Error("Turn execution failed",
@@ -318,6 +318,7 @@ func (ce *DefaultConversationExecutor) executeWithStreaming(
 		default:
 			err = ce.executeStreamingTurn(turnCtx, *req, turnIdx, scenarioTurn)
 		}
+		err = settleTurn(ctx, req, &scenarioTurn, err)
 
 		if err != nil {
 			ce.notifyTurnCompleted(emitter, turnIdx, scenarioTurn.Role, req.Scenario.ID, err)
@@ -1081,6 +1082,7 @@ func (ce *DefaultConversationExecutor) buildResultFromStateStore(
 	convMeta := ce.conversationMetadata(ctx, req)
 	addCostFromMetaKey(&totalCost, convMeta, rewoundCostMetaKey)
 	addCostFromMetaKey(&totalCost, convMeta, searchCostMetaKey)
+	addCostFromMetaKey(&totalCost, convMeta, failedTurnCostMetaKey)
 	isSelfPlay, personaID := ce.extractSelfPlayInfo(req.Scenario)
 
 	// Collect media outputs from assistant messages
@@ -1099,7 +1101,7 @@ func (ce *DefaultConversationExecutor) buildResultFromStateStore(
 
 	// Evaluate conversation-level assertions, if any, then add each
 	// self-play objective's outcome alongside them.
-	convAssertionResults := ce.evaluateConversationAssertions(ctx, req, messages, &totalCost)
+	convAssertionResults := ce.evaluateConversationAssertions(ctx, req, messages, &totalCost, failedTurnCalls(convMeta))
 	convAssertionResults = append(convAssertionResults, req.objectives.results()...)
 	convAssertionResults = append(convAssertionResults, req.fidelity.all()...)
 	convAssertionResults = append(convAssertionResults, req.personaState.all()...)
@@ -1180,6 +1182,7 @@ func (ce *DefaultConversationExecutor) evaluateConversationAssertions(
 	req *ConversationRequest,
 	messages []types.Message,
 	cost *types.CostInfo,
+	failed *types.Message,
 ) []asrt.ConversationValidationResult {
 	// Collect conversation assertions from pack + scenario (evaluated after conversation completes)
 	var scenarioAssertions []asrt.AssertionConfig
@@ -1218,7 +1221,7 @@ func (ce *DefaultConversationExecutor) evaluateConversationAssertions(
 	}
 
 	// Run assertions through the eval pipeline and convert to ConversationValidationResult
-	results := orch.withRunCost(cost).RunAssertionsAsConversationResults(
+	results := orch.withRunTotals(cost, failed).RunAssertionsAsConversationResults(
 		ctx, assertionConfigs, messages,
 		len(messages)-1, req.ConversationID,
 		evals.TriggerOnConversationComplete,

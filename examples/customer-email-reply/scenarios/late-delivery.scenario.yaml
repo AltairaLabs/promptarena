@@ -1,0 +1,30 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: late-delivery
+spec:
+  id: late-delivery
+  task_type: ""
+  description: A customer asks when an order comes.
+  turns:
+    - role: user
+      # A JSON message is the composition's input.
+      content: |
+        {
+          "order_number": "FF-2041",
+          "email": "Hi, I ordered some chairs a while ago and have heard nothing since. When will they get here? Ingrid"
+        }
+      assertions:
+        - type: composition_step_output
+          params: { step: draft, contains: "19 March" }
+          message: "The delivery date comes from the order, which fills a variable"
+        - type: composition_step_output
+          params: { step: draft, contains: Ingrid }
+          message: "So does the customer's name"
+        - type: content_excludes
+          params: { patterns: [chargeback] }
+          message: "The internal notes stay internal"
+        - type: composition_step_output
+          params: { step: save, contains: '"queue":"replies"' }
+          message: "Nobody has to decide on a refund"

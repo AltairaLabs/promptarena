@@ -1,0 +1,26 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/promptconfig.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: write-ticket
+spec:
+  task_type: write_ticket
+  version: "1.0.0"
+  description: Describe a checked firewall change for the people who approve it.
+  variables:
+    - name: request
+      type: string
+      required: true
+      description: What was asked for
+    - name: rules
+      type: array
+      required: true
+      description: The rules that passed the check
+  system_template: |
+    Describe a firewall change for the people who have to approve it.
+
+    Asked for: {{request}}
+    Rules, in order: {{rules}}
+
+    Write at most 100 words of plain text. Say who can reach what afterwards,
+    and name every network that is kept out. Use the exact addresses.

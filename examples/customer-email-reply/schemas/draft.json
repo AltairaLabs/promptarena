@@ -1,0 +1,10 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "reply": { "type": "string", "description": "The text of the email" },
+    "next_step": { "type": "string", "enum": ["none", "refund_review"] }
+  },
+  "required": ["reply", "next_step"],
+  "additionalProperties": false
+}

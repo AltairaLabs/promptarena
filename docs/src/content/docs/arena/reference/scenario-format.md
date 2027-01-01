@@ -98,6 +98,7 @@ Every field, including nested objects, is documented in the [Scenario reference]
 | `content` | string | Turn text. |
 | `parts` | list | Multimodal content parts. Takes precedence over `content` when non-empty. |
 | `assertions` | list | Assertions evaluated on this turn. |
+| `expect_failure` | string | The turn must fail, with an error that contains this text. See [Expected failures](#expected-failures). |
 | `counterexamples` | list | Wrong replies this turn's assertions must catch, each with `reply`, `why` and optional `tool_calls`. A run ignores them. See [Counterexamples](/arena/reference/assertions/#counterexamples). |
 | `persona` | string | Persona id for a self-play turn. |
 | `turns` | int | Self-play exchange count. The exact count when `max_turns` is absent. |
@@ -112,6 +113,24 @@ Every field, including nested objects, is documented in the [Scenario reference]
 | `objective` | object | Goal for a self-play turn, checked after every exchange. |
 | `transforms` | list | Rewrites each persona message before the agent receives it. |
 | `audio_transforms` | list | Rewrites the audio of a spoken user message. Duplex scenarios only. |
+
+### Expected failures
+
+`expect_failure` is for a turn that has to fail, such as a composition whose step reaches a limit or refuses its input:
+
+```yaml
+turns:
+  - role: user
+    content: '{"order_number": "FF-9999"}'
+    expect_failure: "has to be of type string"
+conversation_assertions:
+  - type: cost_budget
+    params: { max_cost_usd: 0 }
+```
+
+The run fails if the turn succeeds, or if its error does not contain the text; its `StopReason` is then `expected_failure`. Otherwise the conversation assertions decide. The failed turn's cost counts towards the run's cost, and conversation assertions such as `tools_not_called` see the tool calls its composition made.
+
+It can be set only on the last turn, which has to be a `user` or `external` turn without assertions of its own. It cannot be combined with `duplex`, `ends_waiting` or an external turn's `reject.expect_failure`.
 
 ### Content parts
 

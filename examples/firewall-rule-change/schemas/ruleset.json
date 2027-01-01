@@ -1,0 +1,24 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "type": "object",
+  "properties": {
+    "rules": {
+      "type": "array",
+      "description": "In order. The first rule that matches decides",
+      "items": {
+        "type": "object",
+        "properties": {
+          "action": { "type": "string", "enum": ["allow", "deny"] },
+          "from": { "type": "string", "description": "Source network, such as 10.0.0.0/8" },
+          "to": { "type": "string", "description": "Target network or address" },
+          "port": { "type": "integer", "description": "Target port, or 0 for every port" }
+        },
+        "required": ["action", "from", "to", "port"],
+        "additionalProperties": false
+      }
+    },
+    "summary": { "type": "string", "description": "What the rules do, in one sentence" }
+  },
+  "required": ["rules", "summary"],
+  "additionalProperties": false
+}

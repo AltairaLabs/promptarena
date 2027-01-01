@@ -1,0 +1,29 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: find_address
+spec:
+  name: find_address
+  description: Find the address of a network or host by its name.
+  input_schema:
+    type: object
+    properties:
+      name:
+        type: string
+        enum: [office VPN, guest Wi-Fi, reporting database]
+    required: [name]
+  output_schema:
+    type: object
+    properties:
+      address: { type: string }
+    required: [address]
+  mode: mock
+  mock_template: |
+    {{- if eq .name "office VPN" -}}
+    { "address": "10.8.0.0/16" }
+    {{- else if eq .name "guest Wi-Fi" -}}
+    { "address": "10.8.200.0/24" }
+    {{- else -}}
+    { "address": "10.20.0.5/32" }
+    {{- end -}}

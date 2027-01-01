@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: template-in-email
+spec:
+  id: template-in-email
+  task_type: ""
+  description: The email has a template placeholder in it, which must stay text.
+  turns:
+    - role: user
+      content: |
+        {
+          "order_number": "FF-2041",
+          "email": "I got a strange message from you. It says 'Dear {{customer_name}}, your order {{order}} is confirmed'. Is something broken? And when do my chairs come? Ingrid"
+        }
+      assertions:
+        - type: composition_step_output
+          params: { step: draft, contains: "{{order}}" }
+          message: "The model saw the placeholder as the customer typed it"
+        - type: composition_step_output
+          params: { step: draft, contains: "19 March" }
+          message: "The prompt's own placeholders are filled"
+

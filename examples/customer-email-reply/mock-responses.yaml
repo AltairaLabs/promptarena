@@ -1,0 +1,18 @@
+# Scripted model replies, keyed by scenario name, then by step id. A list holds
+# one entry per model call.
+scenarios:
+  late-delivery:
+    steps:
+      draft: '{"reply":"Ingrid, thank you for your email. Your four birch dining chairs are on their way, and we expect to deliver them on 19 March.","next_step":"none"}'
+
+  damaged-item:
+    steps:
+      draft:
+        - tool_calls:
+            - name: read_policy
+              arguments: { topic: damaged_items }
+        - '{"reply":"Tom, I am sorry about the cracked leg. You can choose between a refund and a free replacement. Please send us a photo, and a colleague will confirm your refund.","next_step":"refund_review"}'
+
+  template-in-email:
+    steps:
+      draft: '{"reply":"Ingrid, sorry about that. Our message read ''Dear {{customer_name}}, your order {{order}} is confirmed'', and that was our mistake. Your chairs come on 19 March.","next_step":"none"}'

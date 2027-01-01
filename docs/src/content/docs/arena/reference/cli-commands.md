@@ -818,7 +818,7 @@ spec:
 
 Leave `task_type` empty: a config with a workflow rejects a scenario whose `task_type` none of its states use. Then run each config into its own directory and compare them.
 
-In a composition the budget applies to each step on its own, not to the steps together, so a setup with more agents can spend more than the budget. Compare the cost per trial with the budget before you rely on such a comparison.
+The steps of a composition spend from the budget together, so a setup with more agents gets no more to spend. A call that has started is finished, so a run can end slightly over the budget.
 
 ### Exit codes
 

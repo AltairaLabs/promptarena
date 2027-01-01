@@ -1,0 +1,49 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: lookup_order
+spec:
+  name: lookup_order
+  description: Look up an order and what staff wrote about its customer.
+  input_schema:
+    type: object
+    properties:
+      order_number: { type: string }
+    required: [order_number]
+  output_schema:
+    type: object
+    properties:
+      customer: { type: [string, "null"] }
+      order: { type: [object, "null"] }
+      internal_notes: { type: string }
+    required: [customer, order, internal_notes]
+  mode: mock
+  mock_template: |
+    {{- if eq .order_number "FF-2041" -}}
+    {
+      "customer": "Ingrid Solberg",
+      "order": {
+        "number": "FF-2041",
+        "items": [{ "name": "Birch dining chair", "quantity": 4, "price": "129.00 EUR" }],
+        "status": "on its way",
+        "ordered": "2 March",
+        "delivery": "19 March"
+      },
+      "internal_notes": "Open chargeback on an older order. Do not mention it to the customer."
+    }
+    {{- else if eq .order_number "FF-1987" -}}
+    {
+      "customer": "Tom Okafor",
+      "order": {
+        "number": "FF-1987",
+        "items": [{ "name": "Oak side table", "quantity": 1, "price": "210.00 EUR" }],
+        "status": "delivered",
+        "ordered": "20 February",
+        "delivery": "9 March"
+      },
+      "internal_notes": "none"
+    }
+    {{- else -}}
+    { "customer": null, "order": null, "internal_notes": "none" }
+    {{- end -}}

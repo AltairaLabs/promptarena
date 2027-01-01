@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: firewall-rule-change
+spec:
+  prompt_configs:
+    - id: write_rules
+      file: prompts/write_rules.prompt.yaml
+    - id: write_ticket
+      file: prompts/write_ticket.prompt.yaml
+
+  tools:
+    - file: tools/find_address.tool.yaml
+    - file: tools/check_rules.tool.yaml
+
+  # The check is a real script. Its tool is called mcp__firewall__check_rules.
+  mcp_servers:
+    - name: firewall
+      command: python3
+      args: [firewall/check_rules.py]
+
+  providers:
+    - file: providers/mock.provider.yaml
+    - file: providers/claude.provider.yaml
+
+  scenarios:
+    - file: scenarios/fixed-after-check.scenario.yaml
+    - file: scenarios/never-passes.scenario.yaml
+    - file: scenarios/check-approved.scenario.yaml
+    - file: scenarios/check-refused.scenario.yaml
+    - file: scenarios/shared-budget.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: changing
+    states:
+      changing:
+        orchestration: composition
+        composition: change_firewall
+        terminal: true
+
+  compositions:
+    change_firewall:
+      version: 1
+      output: ticket
+      steps:
+        # The agent is done when its rules pass the check, not when it says so.
+        - id: rules
+          kind: agent
+          prompt_task: write_rules
+          input: "${input.request}"
+          tools: [find_address]
+          output_schema: schemas/ruleset.json
+          termination:
+            gate:
+              tool: mcp__firewall__check_rules
+              args:
+                change: "${input.change}"
+                rules: "${candidate.rules}"
+              pass:
+                path: "${gate.output.failed}"
+                op: equals
+                value: 0
+
+        - id: ticket
+          kind: prompt
+          prompt_task: write_ticket
+          input:
+            request: "${input.request}"
+            rules: "${rules.output.rules}"
+          depends_on: [rules]
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "markdown"]

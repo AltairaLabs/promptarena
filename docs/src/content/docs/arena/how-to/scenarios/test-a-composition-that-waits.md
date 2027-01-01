@@ -121,7 +121,7 @@ compositions:
          expect_failure: freeze in place
    ```
 
-   The model of an `agent` step is told the reason and carries on, so leave `expect_failure` out there.
+   The model of an `agent` step is told the reason and carries on, so leave `expect_failure` out there. The exception is the step's exit gate: refusing its call fails the composition too.
 
 6. Run the scenario:
 

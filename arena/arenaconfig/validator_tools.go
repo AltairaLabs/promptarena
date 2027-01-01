@@ -76,7 +76,7 @@ func (v *ConfigValidator) validateToolUsage() {
 }
 
 // compositionToolNames returns the tools that compositions' steps call or offer
-// to their agents.
+// to their agents, exit gates' included.
 func compositionToolNames(compositions map[string]*composition.Composition) map[string]bool {
 	names := map[string]bool{}
 	var add func(steps []*composition.Step)
@@ -90,6 +90,9 @@ func compositionToolNames(compositions map[string]*composition.Composition) map[
 			}
 			for _, name := range step.Tools {
 				names[name] = true
+			}
+			if step.Termination != nil && step.Termination.Gate != nil {
+				names[step.Termination.Gate.Tool] = true
 			}
 			add(composition.NestedSteps(step))
 		}
