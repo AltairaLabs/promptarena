@@ -820,6 +820,8 @@ Leave `task_type` empty: a config with a workflow rejects a scenario whose `task
 
 The steps of a composition spend from the budget together, so a setup with more agents gets no more to spend. A call that has started is finished, so a run can end slightly over the budget.
 
+The [outage investigation example](/arena/examples/outage-investigation/) compares a team with one agent and with independent agents this way.
+
 ### Exit codes
 
 | Code | Meaning |

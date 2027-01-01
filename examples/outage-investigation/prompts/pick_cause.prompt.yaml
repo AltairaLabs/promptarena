@@ -1,0 +1,18 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/promptconfig.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: pick-cause
+spec:
+  task_type: pick_cause
+  version: "1.0.0"
+  description: Picks the cause of an outage from several proposals.
+  allowed_tools:
+    - mcp__operations__read_deploys
+    - mcp__operations__read_logs
+    - mcp__operations__count_connections
+  system_template: |
+    Several people looked for the cause of an outage, each on their own. Pick the
+    cause that their explanations support best. If they disagree, look at the
+    systems yourself. The service that shows the errors is often not the one that
+    causes them.

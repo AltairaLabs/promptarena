@@ -67,6 +67,7 @@ The example has only a mock provider. The replies of the model are scripted in
 | `query-approved` | A query on the production database waits for a person. The other investigator works on. |
 | `query-refused` | The person refuses. The team finds the cause without the query. |
 | `nobody-finishes` | The lead never proposes a cause. When everybody waits, the run fails. |
+| `compare` | The scenario for [comparing the team with one agent](#compare-the-team-with-one-agent). |
 
 ## How the scenarios work
 
@@ -104,6 +105,41 @@ the IDs are the same in every run.
 
 `approvals.tools` holds the query of one member. The turn ends when nobody else
 can go on, and an `external` turn answers the call.
+
+## Compare the team with one agent
+
+A team makes more model calls than one agent, so a better result alone does not
+show that the team helped. Three configs run the same scenario, with the same
+budget, tools and check:
+
+| Config | Who finds the cause |
+|---|---|
+| `single.arena.yaml` | One agent |
+| `independent.arena.yaml` | Three agents that work alone, and a fourth that picks an answer |
+| `config.arena.yaml` | The team |
+
+Run each into its own directory, then compare them. The first is the baseline:
+
+```bash
+promptarena run -c single.arena.yaml --ci --out out/single
+promptarena run -c independent.arena.yaml --ci --out out/independent
+promptarena run -c config.arena.yaml --scenario compare --ci --out out/team
+promptarena compare out/single out/independent out/team
+```
+
+The report has the pass rate of each setup with its range, the cost per success,
+and the number of trials that stopped at the budget.
+
+- `tool_policy.max_cost_usd` in `scenarios/compare.scenario.yaml` is what one run
+  may cost. All agents of a run spend from it. Set it to `0.01`, and only the
+  single agent finishes.
+- The scenario checks only the step `find_cause`, which every setup has.
+- `trials` says how often each setup runs.
+
+The mock replies are scripted, so these numbers show how the comparison works and
+not which setup is better. To find out, add a provider with a real model to all
+three configs and select it with `--provider`. Raise `trials` too, and add
+outages of your own: a result on one outage says little about the next.
 
 ## Check that the tests can fail
 
