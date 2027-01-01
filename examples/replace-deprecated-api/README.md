@@ -37,6 +37,8 @@ One step, in `config.arena.yaml`:
 - With `organize: self`, every member can give out tasks, add members and propose
   the change. Without it, only the first member can.
 - A member that has nothing to do is told of an open task.
+- Whoever creates a task closes it, and never does it. So each engineer works on
+  tasks that the other one found.
 - The output is the edits, not changed files. The gate checks them.
 
 `codebase/server.py` is a small MCP server that searches and reads the code in

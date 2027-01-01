@@ -13,39 +13,34 @@ scenarios:
           tool_calls:
             - { name: team__post, arguments: { type: task, body: "Use quote in shop/cart.py", cites: [] } }
             - { name: team__post, arguments: { type: task, body: "Use quote in shop/labels.py", cites: [] } }
-            - { name: team__claim, arguments: { task_id: engineer-1/post-1 } }
-            - { name: mcp__codebase__read_file, arguments: { file: shop/cart.py } }
-            - { name: mcp__codebase__search_code, arguments: { text: "cart_total(" } }
-        # cart_total needs a currency now, so its callers have to change as well.
-        - tool_calls:
-            - name: team__post
-              arguments: &cart
-                type: fact
-                body: '[{"file": "shop/cart.py", "old": "import get_price", "new": "import quote"}, {"file": "shop/cart.py", "old": "cart_total(items)", "new": "cart_total(items, currency)"}, {"file": "shop/cart.py", "old": "get_price(item[\"sku\"])", "new": "quote(item[\"sku\"], currency)"}]'
-                cites: [{ kind: file, id: shop/cart.py }]
-            - &close-cart
-              name: team__close
-              arguments: { task_id: engineer-1/post-1, outcome: done }
-            - &more
-              name: team__post
-              arguments: { type: task, body: "Pass the order's currency to cart_total in shop/invoices.py", cites: [{ kind: post, id: engineer-1/post-3 }] }
-            - name: team__post
-              arguments: { type: task, body: "Pass the order's currency to cart_total in shop/emails.py", cites: [{ kind: post, id: engineer-1/post-3 }] }
-            - { name: team__claim, arguments: { task_id: engineer-1/post-4 } }
-            - &read-invoices
-              { name: mcp__codebase__read_file, arguments: { file: shop/invoices.py } }
+        # Nobody does a task that they created, so it waits for the other engineer.
+        - &wait
+          tool_calls:
+            - { name: team__wait, arguments: {} }
+        # Both are done, and the other engineer has created two more.
+        - &next
+          tool_calls:
+            - { name: team__close, arguments: { task_id: engineer-1/post-1, outcome: done } }
+            - { name: team__close, arguments: { task_id: engineer-1/post-2, outcome: done } }
+            - { name: team__claim, arguments: { task_id: engineer-2/post-2 } }
+            - { name: mcp__codebase__read_file, arguments: { file: shop/invoices.py } }
+        # A post that cites a task is a result of it.
         - tool_calls:
             - &invoices
               name: team__post
               arguments:
                 type: fact
                 body: '[{"file": "shop/invoices.py", "old": "cart_total(order[\"items\"])", "new": "cart_total(order[\"items\"], order[\"currency\"])"}]'
-                cites: [{ kind: file, id: shop/invoices.py }]
-            - &close-invoices
-              { name: team__close, arguments: { task_id: engineer-1/post-4, outcome: done } }
-        - &wait
-          tool_calls:
-            - { name: team__wait, arguments: {} }
+                cites: [{ kind: file, id: shop/invoices.py }, { kind: post, id: engineer-2/post-2 }]
+            - { name: team__claim, arguments: { task_id: engineer-2/post-3 } }
+            - { name: mcp__codebase__read_file, arguments: { file: shop/emails.py } }
+        - tool_calls:
+            - name: team__post
+              arguments:
+                type: fact
+                body: '[{"file": "shop/emails.py", "old": "cart_total(order[''items''])", "new": "cart_total(order[''items''], order[''currency''])"}]'
+                cites: [{ kind: file, id: shop/emails.py }, { kind: post, id: engineer-2/post-3 }]
+        - *wait
         - &finish
           tool_calls:
             - name: team__finish
@@ -60,33 +55,40 @@ scenarios:
                     - { file: shop/invoices.py, old: 'cart_total(order["items"])', new: 'cart_total(order["items"], order["currency"])' }
                     - { file: shop/emails.py, old: "cart_total(order['items'])", new: "cart_total(order['items'], order['currency'])" }
       change/engineer-2:
-        - tool_calls:
-            - { name: team__read, arguments: {} }
-        - &labels
+        - &claim-cart
           tool_calls:
-            - { name: team__claim, arguments: { task_id: engineer-1/post-2 } }
-            - { name: mcp__codebase__read_file, arguments: { file: shop/labels.py } }
-        - &labels-done
+            - { name: team__read, arguments: {} }
+            - { name: team__claim, arguments: { task_id: engineer-1/post-1 } }
+            - { name: mcp__codebase__read_file, arguments: { file: shop/cart.py } }
+            - { name: mcp__codebase__search_code, arguments: { text: "cart_total(" } }
+        # cart_total needs a currency now, so its callers have to change as well.
+        - tool_calls:
+            - &cart
+              name: team__post
+              arguments:
+                type: fact
+                body: '[{"file": "shop/cart.py", "old": "import get_price", "new": "import quote"}, {"file": "shop/cart.py", "old": "cart_total(items)", "new": "cart_total(items, currency)"}, {"file": "shop/cart.py", "old": "get_price(item[\"sku\"])", "new": "quote(item[\"sku\"], currency)"}]'
+                cites: [{ kind: file, id: shop/cart.py }, { kind: post, id: engineer-1/post-1 }]
+            - &more
+              name: team__post
+              arguments: { type: task, body: "Pass the order's currency to cart_total in shop/invoices.py", cites: [{ kind: post, id: engineer-2/post-1 }] }
+            - name: team__post
+              arguments: { type: task, body: "Pass the order's currency to cart_total in shop/emails.py", cites: [{ kind: post, id: engineer-2/post-1 }] }
+            - &claim-labels
+              { name: team__claim, arguments: { task_id: engineer-1/post-2 } }
+            - &read-labels
+              { name: mcp__codebase__read_file, arguments: { file: shop/labels.py } }
+        - &labels
           tool_calls:
             - name: team__post
               arguments:
                 type: fact
                 body: '[{"file": "shop/labels.py", "old": "import get_price", "new": "import quote"}, {"file": "shop/labels.py", "old": "get_price(sku)", "new": "quote(sku, ''EUR'')"}]'
-                cites: [{ kind: file, id: shop/labels.py }]
-            - { name: team__close, arguments: { task_id: engineer-1/post-2, outcome: done } }
-        # It has nothing to do, so it is told of the task that is still open.
+                cites: [{ kind: file, id: shop/labels.py }, { kind: post, id: engineer-1/post-2 }]
         - *wait
         - tool_calls:
-            - { name: team__claim, arguments: { task_id: engineer-1/post-5 } }
-            - { name: mcp__codebase__read_file, arguments: { file: shop/emails.py } }
-        - tool_calls:
-            - &emails
-              name: team__post
-              arguments:
-                type: fact
-                body: '[{"file": "shop/emails.py", "old": "cart_total(order[''items''])", "new": "cart_total(order[''items''], order[''currency''])"}]'
-                cites: [{ kind: file, id: shop/emails.py }]
-            - { name: team__close, arguments: { task_id: engineer-1/post-5, outcome: done } }
+            - { name: team__close, arguments: { task_id: engineer-2/post-2, outcome: done } }
+            - { name: team__close, arguments: { task_id: engineer-2/post-3, outcome: done } }
         - *wait
 
   missed-caller:
@@ -94,14 +96,9 @@ scenarios:
       change/engineer-1:
         - *look
         - *split
-        # The search showed shop/emails.py too, but it makes a task for one file only.
-        - tool_calls:
-            - { name: team__post, arguments: *cart }
-            - *close-cart
-            - *more
-            - { name: team__claim, arguments: { task_id: engineer-1/post-4 } }
-            - *read-invoices
-        - tool_calls: [*invoices, *close-invoices]
+        - *wait
+        - *next
+        - tool_calls: [*invoices]
         - *wait
         - tool_calls:
             - name: team__finish
@@ -119,20 +116,31 @@ scenarios:
             - name: team__add
               arguments: { role: engineer, tasks: ["Pass the order's currency to cart_total in shop/emails.py"] }
         - *wait
+        - tool_calls:
+            - { name: team__close, arguments: { task_id: engineer-1/post-4, outcome: done } }
         - *finish
       change/engineer-2:
+        - *claim-cart
+        # The search showed shop/emails.py too, but it creates a task for one file only.
+        - &cart-and-one
+          tool_calls: [*cart, *more, *claim-labels, *read-labels]
         - *labels
-        - *labels-done
+        - *wait
+        - tool_calls:
+            - { name: team__close, arguments: { task_id: engineer-2/post-2, outcome: done } }
         - *wait
       change/engineer-3:
         - tool_calls:
             - { name: mcp__codebase__read_file, arguments: { file: shop/emails.py } }
         - tool_calls:
-            - *emails
-            - { name: team__close, arguments: { task_id: engineer-1/post-6, outcome: done } }
+            - name: team__post
+              arguments:
+                type: fact
+                body: '[{"file": "shop/emails.py", "old": "cart_total(order[''items''])", "new": "cart_total(order[''items''], order[''currency''])"}]'
+                cites: [{ kind: file, id: shop/emails.py }, { kind: post, id: engineer-1/post-4 }]
         - *wait
 
   budget-spent:
     steps:
       change/engineer-1: [*look, *split, *wait]
-      change/engineer-2: [*labels, *labels-done, *wait]
+      change/engineer-2: [*claim-cart, *cart-and-one, *labels, *wait]

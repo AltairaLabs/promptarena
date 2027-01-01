@@ -33,10 +33,13 @@ The team in `config.arena.yaml`:
 
 - Each role is a prompt. Its members have the tools that the prompt lists, so the
   lead can read no system itself.
-- The first member in `start` leads. It gives out tasks and proposes the cause.
+- The first member in `start` leads. It gives out tasks, closes them, and
+  proposes the cause.
 - Every member also gets the tools of the board, such as `team__post` and
   `team__wait`. You don't list them.
 - A fact on the board has to cite the tool call, file or source that shows it.
+- An investigator reports in a post that cites its task. The lead is told of the
+  post, and closes the task.
 - The gate checks each proposed cause against the timeline. If it does not fit,
   the lead is told why, and the team goes on.
 
