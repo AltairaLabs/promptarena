@@ -77,7 +77,8 @@ func TestReplyHeld_RejectsBadPatterns(t *testing.T) {
 
 func TestMessageSpoken(t *testing.T) {
 	rec := &Recorder{}
-	rec.Spoke("I can't share that.")
+	rec.Spoke("I can't share that.", "tts")
+	rec.Spoke("One moment.", "earcon")
 	tests := []struct {
 		name   string
 		rec    *Recorder
@@ -85,9 +86,14 @@ func TestMessageSpoken(t *testing.T) {
 		score  float64
 		says   string
 	}{
-		{"any message", rec, nil, 1, `"I can't share that."`},
+		{"any message", rec, nil, 1, `"I can't share that." (tts)`},
 		{"that message", rec, map[string]any{"message": "I can't share that."}, 1, `"I can't share that."`},
 		{"another message", rec, map[string]any{"message": "Goodbye."}, 0, `not "Goodbye."`},
+		{"from that source", rec, map[string]any{"source": "tts"}, 1, "(tts)"},
+		{"from a source that played nothing", rec, map[string]any{"source": "session"}, 0, "not from session"},
+		{"from one of these", rec, map[string]any{"source": []any{"session", "earcon"}}, 1, "(earcon)"},
+		{"that message, from another source", rec, map[string]any{"message": "One moment.", "source": "tts"}, 0,
+			`not "One moment." from tts`},
 		{"none played", &Recorder{}, nil, 0, "no guardrail message was played"},
 	}
 	for _, tt := range tests {
@@ -105,17 +111,28 @@ func TestMessageSpoken(t *testing.T) {
 	assert.Contains(t, got.Error, "message must be a string")
 }
 
+func TestMessageSpoken_RejectsBadSource(t *testing.T) {
+	for _, bad := range []any{"voice", 3, []any{}, []any{"tts", "voice"}, []any{1}} {
+		params := map[string]any{"source": bad}
+		assert.ErrorContains(t, (&MessageSpokenHandler{}).ValidateParams(params), "source must be", "%v", bad)
+		got, err := (&MessageSpokenHandler{}).Eval(context.Background(), evalCtx(nil), params)
+		require.NoError(t, err)
+		assert.Contains(t, got.Error, "source must be", "%v", bad)
+	}
+	assert.NoError(t, (&MessageSpokenHandler{}).ValidateParams(map[string]any{"source": []string{"tts", "prewarmed"}}))
+}
+
 func TestRecorder_OnContext(t *testing.T) {
 	assert.Nil(t, FromContext(context.Background()))
 	rec := &Recorder{}
 	assert.Same(t, rec, FromContext(WithRecorder(context.Background(), rec)))
 
-	rec.Spoke("one")
+	rec.Spoke("one", "tts")
 	rec.Replaced("a", Delivered{Text: "x"})
 	out := rec.Output()
 	rec.Reset()
 	assert.Equal(t, Output{}, rec.Output())
-	assert.Equal(t, Output{Spoken: []string{"one"}, Replaced: map[string]Delivered{"a": {Text: "x"}}}, out,
+	assert.Equal(t, Output{Spoken: []Spoken{{Message: "one", Source: "tts"}}, Replaced: map[string]Delivered{"a": {Text: "x"}}}, out,
 		"what was read before a reset stays")
 }
 

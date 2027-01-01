@@ -458,7 +458,7 @@ When a guardrail replaces a spoken reply with its message, the listener hears th
 | A `mock` provider with `output_voice` in its `additional_config` | The message, in the voice set by `cues.voice`. Without one, a short tone |
 | A session with text replies, such as a `mock` provider without `output_voice` | Nothing. The message is in the transcript |
 
-To check that a message was played, use the [`guardrail_message_spoken`](/arena/reference/assertions/#what-a-guarded-caller-got) assertion.
+To check that a message was played, use the [`guardrail_message_spoken`](/arena/reference/assertions/#what-a-guarded-caller-got) assertion. Its `source` param tells the message from the tone.
 
 OpenAI and hosted TTS services bill for speaking the messages. Arena has them spoken when the session starts, so that a message can play without a delay, and keeps the audio for the later runs of the same process in that voice, or in `cues.clips_dir` for later processes too. The run that had them spoken carries the cost, whether or not a guardrail fired: it is in the run's `Cost`, under the capability `cue` in `breakdown`.
 

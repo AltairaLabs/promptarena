@@ -83,7 +83,10 @@ duplex:
     voice: guard
 conversation_assertions:
   - type: guardrail_message_spoken
+    params: {source: tts}
 ```
+
+`source: tts` requires the message in the `guard` voice. Without `cues.voice`, this mock agent's caller hears only a short tone, and the check fails.
 
 The mock agent sets `output_voice` in its `additional_config`, which makes its replies spoken. See [What a guarded caller got](/arena/reference/assertions/#what-a-guarded-caller-got) for both assertions.
 

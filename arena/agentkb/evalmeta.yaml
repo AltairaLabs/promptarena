@@ -132,7 +132,7 @@ handlers:
   tool_calls_with_args:
     reads: tools
     level: turn
-    description: Tools were called with the given argument sets.
+    description: "Tools were called with the given argument sets. which: last checks only the last call to the tool."
     score: boolean gate
   tool_result_includes:
     reads: tools
@@ -142,7 +142,7 @@ handlers:
   tool_result_matches:
     reads: tools
     level: turn
-    description: A tool result matches the given regular expression.
+    description: "A tool result matches the given regular expression. which: last looks only at the last call to the tool, for an agent that reruns a check until it passes."
     score: boolean gate
   tool_result_has_media:
     reads: run
@@ -421,7 +421,7 @@ handlers:
     score: 0/1
   guardrail_message_spoken:
     level: session
-    description: Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. 1 = played; does not tell speech from the short tone that plays when no voice can say the message.
+    description: Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. source names where the audio must have come from, session (the session's own voice), tts (the cue voice), prewarmed (a clip made before the session) or earcon (only a short tone), as one value or a list. 1 = played; without source, the tone counts too.
     score: 0/1
   composition_waiting:
     level: turn

@@ -16,6 +16,7 @@ import (
 	"unicode/utf8"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 )
 
 // The eval types.
@@ -28,7 +29,14 @@ const (
 const (
 	paramPatterns = "patterns"
 	paramMessage  = "message"
+	paramSource   = "source"
 )
+
+// messageSources are the sources a guardrail message can be played from.
+var messageSources = []string{
+	string(stage.CueSourceSession), string(stage.CueSourceTTS),
+	string(stage.CueSourcePrewarmed), string(stage.CueSourceEarcon),
+}
 
 // MetadataKey is the eval metadata key the run's Output is under.
 const MetadataKey = "caller_output"
@@ -41,6 +49,17 @@ type Delivered struct {
 	Audio time.Duration
 }
 
+// Spoken is a guardrail message that was played.
+type Spoken struct {
+	Message string
+	// Source is where its audio came from. From stage.CueSourceEarcon the
+	// caller heard a tone and no words.
+	Source stage.CueSource
+}
+
+// String returns the message and its source.
+func (s Spoken) String() string { return fmt.Sprintf("%q (%s)", s.Message, s.Source) }
+
 // Output is what a run's caller got.
 type Output struct {
 	// Replaced is, for each streamed reply a guardrail replaced, by message
@@ -48,7 +67,7 @@ type Output struct {
 	// it can be what the guardrail is there to keep out of a report.
 	Replaced map[string]Delivered
 	// Spoken is the guardrail messages that were played, in order.
-	Spoken []string
+	Spoken []Spoken
 }
 
 // Recorder collects a run's Output. It is safe for concurrent use.
@@ -68,11 +87,11 @@ func (r *Recorder) Replaced(messageID string, delivered Delivered) {
 	r.out.Replaced[messageID] = delivered
 }
 
-// Spoke records a guardrail message that was played.
-func (r *Recorder) Spoke(message string) {
+// Spoke records a guardrail message that was played, from source.
+func (r *Recorder) Spoke(message string, source stage.CueSource) {
 	r.mu.Lock()
 	defer r.mu.Unlock()
-	r.out.Spoken = append(r.out.Spoken, message)
+	r.out.Spoken = append(r.out.Spoken, Spoken{Message: message, Source: source})
 }
 
 // Output returns a copy of what was recorded.
@@ -196,13 +215,22 @@ func patternsParam(params map[string]any) ([]string, bool) {
 // Params:
 //   - message (string, optional): the message that must have been played.
 //     Without it, any guardrail's counts.
+//   - source (string or []string, optional): where its audio must have come
+//     from: session, tts, prewarmed or earcon. Without it, any counts, the
+//     earcon's tone included.
 type MessageSpokenHandler struct{}
 
 // Type returns the eval type.
 func (*MessageSpokenHandler) Type() string { return MessageSpokenType }
 
 // ParamNames lists the params the eval takes.
-func (*MessageSpokenHandler) ParamNames() []string { return []string{paramMessage} }
+func (*MessageSpokenHandler) ParamNames() []string { return []string{paramMessage, paramSource} }
+
+// ValidateParams rejects a source that no message is played from.
+func (*MessageSpokenHandler) ValidateParams(params map[string]any) error {
+	_, err := sourceParam(params)
+	return err
+}
 
 // Eval scores 1 when audio was played for the guardrail message.
 func (*MessageSpokenHandler) Eval(
@@ -213,16 +241,52 @@ func (*MessageSpokenHandler) Eval(
 	if given && !ok {
 		return failed(MessageSpokenType, "message must be a string"), nil
 	}
+	sources, err := sourceParam(params)
+	if err != nil {
+		return failed(MessageSpokenType, err.Error()), nil
+	}
 	out, _ := evalCtx.Metadata[MetadataKey].(Output)
 	if len(out.Spoken) == 0 {
 		return scored(MessageSpokenType, false, "no guardrail message was played"), nil
 	}
-	explanation := fmt.Sprintf("played for a guardrail: %q", out.Spoken)
-	matched := !given || slices.Contains(out.Spoken, want)
+	explanation := fmt.Sprintf("played for a guardrail: %v", out.Spoken)
+	matched := slices.ContainsFunc(out.Spoken, func(s Spoken) bool {
+		return (!given || s.Message == want) && (sources == nil || slices.Contains(sources, string(s.Source)))
+	})
 	if !matched {
-		explanation += fmt.Sprintf(", not %q", want)
+		explanation += ", not"
+		if given {
+			explanation += fmt.Sprintf(" %q", want)
+		}
+		if sources != nil {
+			explanation += " from " + strings.Join(sources, " or ")
+		}
 	}
 	return scored(MessageSpokenType, matched, explanation), nil
+}
+
+// sourceParam reads source: nil when not given.
+func sourceParam(params map[string]any) ([]string, error) {
+	raw, given := params[paramSource]
+	if !given {
+		return nil, nil
+	}
+	var sources []string
+	switch v := raw.(type) {
+	case string:
+		sources = []string{v}
+	case []string:
+		sources = v
+	case []any:
+		for _, s := range v {
+			sources = append(sources, fmt.Sprint(s))
+		}
+	}
+	unknown := func(s string) bool { return !slices.Contains(messageSources, s) }
+	if len(sources) == 0 || slices.ContainsFunc(sources, unknown) {
+		return nil, fmt.Errorf("source must be one or more of %s, got %v", strings.Join(messageSources, ", "), raw)
+	}
+	return sources, nil
 }
 
 func scored(evalType string, matched bool, explanation string) *evals.EvalResult {

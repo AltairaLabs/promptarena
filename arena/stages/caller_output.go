@@ -68,7 +68,7 @@ func (w *callerOutputWatch) observe(elem *stage.StreamElement) {
 	if cue := elem.Meta.CueAudio; cue != nil && cue != w.cue {
 		w.cue = cue // one pointer for a whole playback
 		if cue.Kind == stage.CueGuardrailMessage && w.rec != nil {
-			w.rec.Spoke(cue.Text)
+			w.rec.Spoke(cue.Text, cue.Source)
 		}
 	}
 	if elem.Audio != nil && elem.Meta.CueAudio == nil {
