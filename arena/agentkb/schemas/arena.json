@@ -1531,6 +1531,29 @@
         "hook"
       ]
     },
+    "ExitGate": {
+      "properties": {
+        "args": {
+          "type": "object",
+          "description": "Argument bindings, as in a tool step. May also reference '${candidate}', the output the step would have if it ended now, and, when the step has an output_schema, '${candidate.X}'."
+        },
+        "pass": {
+          "$ref": "#/$defs/Predicate",
+          "description": "The step ends only when this is true. May also reference '${gate.output.X}', the gate tool's output, and '${candidate.X}'."
+        },
+        "tool": {
+          "type": "string",
+          "description": "Key in the pack's tools. The runtime calls it directly, and does not offer it to the model unless the step also gets it as a tool."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "pass",
+        "tool"
+      ],
+      "description": "A tool the runtime calls each time an agent step would end, and the predicate its output must satisfy. If 'pass' is false, the tool's output goes back to the model and the loop continues. If the tool errors, or 'pass' compares a value the output does not have, the step fails (RFC 0021)."
+    },
     "ExternalEvent": {
       "properties": {
         "name": {
@@ -1610,9 +1633,17 @@
           "type": "string",
           "description": "Name of the event the step waits for."
         },
+        "gate": {
+          "$ref": "#/$defs/ExitGate",
+          "description": "Optional check that a proposed output must pass before the step ends (RFC 0021)."
+        },
+        "goal": {
+          "$ref": "#/$defs/StepInput",
+          "description": "What the team must achieve. Every member receives it. As with a step's input, an object fills the declared variables of each role's prompt, and a string is the user message (RFC 0023)."
+        },
         "input": {
           "$ref": "#/$defs/StepInput",
-          "description": "Optional input binding. Variables resolved against the composition's input and prior steps' outputs."
+          "description": "Optional input binding, resolved against the composition's input and prior steps' outputs. An object's top-level keys fill the prompt's declared variables of the same name, and the other keys are sent as one JSON object in the user message. A string is always the user message, even if it resolves to an object (RFC 0023)."
         },
         "kind": {
           "anyOf": [
@@ -1635,6 +1666,10 @@
           "$ref": "#/$defs/StepModifiers",
           "description": "Optional declarative modifiers (retry, eval attachment, timeout)."
         },
+        "organize": {
+          "type": "string",
+          "description": "Who may add members, assign tasks and propose the result. 'lead' (the default) is the member started for the first entry in 'start'; 'self' is every member."
+        },
         "output_schema": {
           "type": "string",
           "description": "Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema."
@@ -1655,6 +1690,20 @@
           "$ref": "#/$defs/Reducer",
           "description": "Parallel steps only: how the branch outputs are merged."
         },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Prompt keys that members of this team may run."
+        },
+        "start": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Roles present at the beginning, one member per entry. The first entry is the lead, unless 'organize' is 'self'."
+        },
         "termination": {
           "$ref": "#/$defs/TerminationPredicate",
           "description": "Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020)."
@@ -1668,7 +1717,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Subset of the pack's tools available to this agent step. Acts as a per-step scoped tool registry."
+          "description": "Exactly the tools this agent step gets, whether or not its prompt lists them. Each must be a key in the pack's tools. Absent means the prompt's tools; an empty list means none. The prompt's tool_policy still applies (RFC 0023)."
         }
       },
       "additionalProperties": false,
@@ -4637,13 +4686,21 @@
           "type": "string",
           "description": "Name of the event the step waits for."
         },
+        "gate": {
+          "$ref": "#/$defs/ExitGate",
+          "description": "Optional check that a proposed output must pass before the step ends (RFC 0021)."
+        },
+        "goal": {
+          "$ref": "#/$defs/StepInput",
+          "description": "What the team must achieve. Every member receives it. As with a step's input, an object fills the declared variables of each role's prompt, and a string is the user message (RFC 0023)."
+        },
         "id": {
           "type": "string",
           "description": "Stable identifier for this step. Must be unique within the composition. Used for output references, eval attachment, and trace records."
         },
         "input": {
           "$ref": "#/$defs/StepInput",
-          "description": "Optional input binding. Variables resolved against the composition's input and prior steps' outputs."
+          "description": "Optional input binding, resolved against the composition's input and prior steps' outputs. An object's top-level keys fill the prompt's declared variables of the same name, and the other keys are sent as one JSON object in the user message. A string is always the user message, even if it resolves to an object (RFC 0023)."
         },
         "items": {
           "type": "string",
@@ -4680,6 +4737,10 @@
           "$ref": "#/$defs/StepModifiers",
           "description": "Optional declarative modifiers (retry, eval attachment, timeout). Semantics of 'retry' and 'eval' are runtime-defined; 'timeout' is defined by RFC 0019."
         },
+        "organize": {
+          "type": "string",
+          "description": "Who may add members, assign tasks and propose the result. 'lead' (the default) is the member started for the first entry in 'start'; 'self' is every member."
+        },
         "output_schema": {
           "type": "string",
           "description": "Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema."
@@ -4704,6 +4765,20 @@
           "$ref": "#/$defs/Reducer",
           "description": "Parallel steps only: how the branch outputs are merged."
         },
+        "roles": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Prompt keys that members of this team may run."
+        },
+        "start": {
+          "items": {
+            "type": "string"
+          },
+          "type": "array",
+          "description": "Roles present at the beginning, one member per entry. The first entry is the lead, unless 'organize' is 'self'."
+        },
         "step": {
           "$ref": "#/$defs/ForeachInnerStep",
           "description": "Foreach steps only: the step to run for each item."
@@ -4725,7 +4800,7 @@
             "type": "string"
           },
           "type": "array",
-          "description": "Subset of the pack's tools available to this agent step. Acts as a per-step scoped tool registry."
+          "description": "Exactly the tools this agent step gets, whether or not its prompt lists them. Each must be a key in the pack's tools. Absent means the prompt's tools; an empty list means none. The prompt's tool_policy still applies (RFC 0023)."
         }
       },
       "additionalProperties": false,
@@ -4881,6 +4956,10 @@
     },
     "TerminationPredicate": {
       "properties": {
+        "gate": {
+          "$ref": "#/$defs/ExitGate",
+          "description": "Optional deterministic check that must pass before the step ends (RFC 0021). A runtime that does not implement gates MUST reject the composition at load time."
+        },
         "max_steps": {
           "type": "integer",
           "description": "DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to.",
@@ -4888,7 +4967,7 @@
         },
         "tool_called": {
           "type": "string",
-          "description": "Tool name; agent terminates when the LLM successfully invokes this tool."
+          "description": "Tool name; agent terminates when the LLM successfully invokes this tool. With a gate, the step ends only if the gate then passes (RFC 0021)."
         }
       },
       "additionalProperties": false,
@@ -5024,7 +5103,7 @@
         },
         "max_cost_usd": {
           "type": "number",
-          "description": "MaxCostUSD is the most one run may cost, in USD, over all its turns and\nsimulated users. A run that passes it stops and fails. In a composition\nit applies to each step on its own, so the steps together can cost more.\n0/unset means use the Arena default ($2.00). Never unlimited."
+          "description": "MaxCostUSD is the most one run may cost, in USD, over all its turns and\nsimulated users. A run that passes it stops and fails. The steps of a\ncomposition spend from it together.\n0/unset means use the Arena default ($2.00). Never unlimited."
         },
         "max_identical_tool_calls": {
           "type": "integer",

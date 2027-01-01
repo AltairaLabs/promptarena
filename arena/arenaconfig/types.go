@@ -1048,8 +1048,8 @@ type ToolPolicy struct {
 	// Never unlimited.
 	MaxRounds int `json:"max_rounds,omitempty" yaml:"max_rounds,omitempty"`
 	// MaxCostUSD is the most one run may cost, in USD, over all its turns and
-	// simulated users. A run that passes it stops and fails. In a composition
-	// it applies to each step on its own, so the steps together can cost more.
+	// simulated users. A run that passes it stops and fails. The steps of a
+	// composition spend from it together.
 	// 0/unset means use the Arena default ($2.00). Never unlimited.
 	MaxCostUSD float64 `json:"max_cost_usd,omitempty" yaml:"max_cost_usd,omitempty"`
 	// MaxIdenticalToolCalls is the maximum number of times the same tool may be

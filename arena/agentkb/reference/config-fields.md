@@ -113,31 +113,37 @@ Fields under `spec`:
 | `description` | string |  | Human-readable description of what this step does. |
 | `else` | string |  | Step ID to execute when the predicate evaluates false. |
 | `event` | string |  | Name of the event the step waits for. |
+| `gate` | object |  | Optional check that a proposed output must pass before the step ends (RFC 0021). |
+| `goal` | object |  | What the team must achieve. Every member receives it. As with a step's input, an object fills the declared variables of each role's prompt, and a string is the user message (RFC 0023). |
 | `id` | string | ✓ | Stable identifier for this step. Must be unique within the composition. Used for output references, eval attachment, and trace records. |
-| `input` | object |  | Optional input binding. Variables resolved against the composition's input and prior steps' outputs. |
+| `input` | object |  | Optional input binding, resolved against the composition's input and prior steps' outputs. An object's top-level keys fill the prompt's declared variables of the same name, and the other keys are sent as one JSON object in the user message. A string is always the user message, even if it resolves to an object (RFC 0023). |
 | `items` | string |  | Reference to the list to iterate, e.g. '${input.services}'. Resolved once when the step starts; must resolve to an array. |
 | `key` | string |  | Optional reference, evaluated per element, giving a stable identity, e.g. '${service.name}'. Must resolve to a non-empty string, unique within the list. The iteration's identity is '<id>[<key>]'; without a key it is '<id>[<index>]'. |
 | `kind` | — | ✓ | Step kind. The spec's kinds are suggested; a runtime may support additional vendor-namespaced kinds. |
 | `max_items` | integer |  | Optional static upper bound on the list's length. A longer list fails the step before any iteration starts. |
 | `modifiers` | object |  | Optional declarative modifiers (retry, eval attachment, timeout). Semantics of 'retry' and 'eval' are runtime-defined; 'timeout' is defined by RFC 0019. |
+| `organize` | string |  | Who may add members, assign tasks and propose the result. 'lead' (the default) is the member started for the first entry in 'start'; 'self' is every member. |
 | `output_schema` | string |  | Reference to a JSON Schema for the expected output shape. Runtimes parse the LLM response against this schema. |
 | `payload_schema` | string |  | Reference to a JSON Schema the event payload must conform to. A non-conforming delivery is rejected and the step keeps waiting. |
 | `predicate` | object |  | Branch steps only: the condition that selects then or else. |
 | `prompt_task` | string |  | Reference to a prompt key defined in the pack's prompts object. |
 | `provider` | string |  | Key of the provider requirement that runs this step, overriding the provider of the step's prompt_task. Absent means the prompt's provider (RFC 0017). |
 | `reduce` | object |  | Parallel steps only: how the branch outputs are merged. |
+| `roles` | array |  | Prompt keys that members of this team may run. |
+| `start` | array |  | Roles present at the beginning, one member per entry. The first entry is the lead, unless 'organize' is 'self'. |
 | `step` | object |  | Foreach steps only: the step to run for each item. |
 | `termination` | object |  | Optional condition under which the loop exits. Absent, or '{}', the step ends when the model returns a response with no tool calls. The runtime bounds the loop (RFC 0020). |
 | `then` | string |  | Step ID to execute when the predicate evaluates true. |
 | `tool` | string |  | Reference to a tool key defined in the pack's tools object. |
-| `tools` | array |  | Subset of the pack's tools available to this agent step. Acts as a per-step scoped tool registry. |
+| `tools` | array |  | Exactly the tools this agent step gets, whether or not its prompt lists them. Each must be a key in the pack's tools. Absent means the prompt's tools; an empty list means none. The prompt's tool_policy still applies (RFC 0023). |
 
 ### `steps[].termination`
 
 | field | type | required | description |
 |-------|------|----------|-------------|
+| `gate` | object |  | Optional deterministic check that must pass before the step ends (RFC 0021). A runtime that does not implement gates MUST reject the composition at load time. |
 | `max_steps` | integer |  | DEPRECATED as of v1.10.0, removed in v2.0.0 (RFC 0020). Resource limits are runtime policy: runtimes bound every loop and report a stop at a limit as 'budget_exhausted'. Runtimes MUST NOT use this value as a limit unless an operator setting tells them to. |
-| `tool_called` | string |  | Tool name; agent terminates when the LLM successfully invokes this tool. |
+| `tool_called` | string |  | Tool name; agent terminates when the LLM successfully invokes this tool. With a gate, the step ends only if the gate then passes (RFC 0021). |
 
 ### `steps[].predicate`
 
