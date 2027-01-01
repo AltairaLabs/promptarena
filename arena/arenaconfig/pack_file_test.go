@@ -165,3 +165,18 @@ func TestPackFile_WaitingComposition(t *testing.T) {
 	require.Contains(t, cfg.LoadedCompositions, "flow")
 	assert.Equal(t, "approved", cfg.LoadedCompositions["flow"].Steps[0].Event)
 }
+
+func TestPackFile_TeamComposition(t *testing.T) {
+	dir := t.TempDir()
+	writePack(t, dir, `{"id":"shop","name":"shop","version":"1.0.0","prompts":{
+		"lead":{"id":"lead","name":"lead","version":"1.0.0","system_template":"Lead."}},
+		"compositions":{"flow":{"version":1,"steps":[
+		  {"id":"solve","kind":"team","goal":"${input}","roles":["lead"],"start":["lead"],
+		   "output_schema":"cause.json"}]}}}`)
+	cfg := &Config{PackFile: "p.pack.json"}
+
+	require.NoError(t, cfg.loadPackFile(filepath.Join(dir, "config.arena.yaml")))
+
+	require.Contains(t, cfg.LoadedCompositions, "flow")
+	assert.Equal(t, []string{"lead"}, cfg.LoadedCompositions["flow"].Steps[0].Roles)
+}

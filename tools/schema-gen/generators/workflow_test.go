@@ -123,8 +123,8 @@ func TestArenaSchema_CompositionShapes(t *testing.T) {
 
 	t.Run("step kinds suggested are the ones the spec allows in each place", func(t *testing.T) {
 		for def, want := range map[string][]string{
-			"Step":             {"prompt", "agent", "tool", "branch", "parallel", "foreach", "await_event"},
-			"ForeachInnerStep": {"prompt", "agent", "tool", "parallel", "await_event"},
+			"Step":             {"prompt", "agent", "tool", "branch", "parallel", "foreach", "await_event", "team"},
+			"ForeachInnerStep": {"prompt", "agent", "tool", "parallel", "await_event", "team"},
 		} {
 			got := enumStrings(t, defProperty(t, defs, def, "kind").AnyOf[0].Enum)
 			if !slices.Equal(got, want) {

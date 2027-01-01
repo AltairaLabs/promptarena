@@ -205,6 +205,28 @@ Examples showcasing advanced PromptKit capabilities like human-in-the-loop workf
 - One budget that a composition's steps spend together
 - **Requires**: `python3`
 
+### 17. **outage-investigation**
+
+**Category**: Arena Testing
+**Purpose**: Tests a team of agents that a lead organizes
+
+- Agents that share a board, give each other tasks and cite their evidence
+- A check that refuses a cause that does not fit the timeline
+- One member's call held for a person while the others work on
+- A team in which nobody can go on
+- **Requires**: `python3`
+
+### 18. **replace-deprecated-api**
+
+**Category**: Arena Testing
+**Purpose**: Tests a team of agents that organizes itself
+
+- Work that turns up more work, which members add as tasks
+- A check of the change that finds a caller the team forgot
+- A member that joins while the team works
+- One budget for the whole team
+- **Requires**: `python3`
+
 ---
 
 ## Getting Started

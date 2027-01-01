@@ -91,8 +91,8 @@ func compositionToolNames(compositions map[string]*composition.Composition) map[
 			for _, name := range step.Tools {
 				names[name] = true
 			}
-			if step.Termination != nil && step.Termination.Gate != nil {
-				names[step.Termination.Gate.Tool] = true
+			if gate := composition.GateOf(step); gate != nil {
+				names[gate.Tool] = true
 			}
 			add(composition.NestedSteps(step))
 		}

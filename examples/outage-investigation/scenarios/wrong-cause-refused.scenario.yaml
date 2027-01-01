@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: wrong-cause-refused
+spec:
+  id: wrong-cause-refused
+  task_type: ""
+  description: The lead first blames the service that shows the errors. The gate refuses it.
+  # The mock provider's lead makes the mistake every time.
+  providers: [mock]
+  turns:
+    - role: user
+      content: |
+        { "outage": "Checkout has failed since about 14:00. Customers cannot place orders." }
+      assertions:
+        - type: composition_team_proposals
+          params: { step: find_cause, gate: failed, contains: "came after the first error", max: 1, min: 1 }
+          message: "The first cause was deployed too late"
+        - type: composition_team_proposals
+          params: { step: find_cause, gate: passed, contains: "v88" }
+          message: "The second one fits"

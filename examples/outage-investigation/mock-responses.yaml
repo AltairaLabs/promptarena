@@ -1,0 +1,123 @@
+# Scripted model replies, keyed by scenario name, then by step and member. A
+# list holds one entry per model call. With the mock provider, members run one at
+# a time, so a script always plays out the same way.
+scenarios:
+  cause-found:
+    steps:
+      find_cause/lead-1:
+        - &assign
+          tool_calls:
+            - name: team__assign
+              arguments: { member: investigator-1, task: "Read today's deploys, and the logs of checkout and inventory." }
+            - name: team__assign
+              arguments: { member: investigator-2, task: "Count the connections of the database." }
+        - &wait
+          tool_calls:
+            - { name: team__wait, arguments: {} }
+        # It is woken once both tasks have a result, and closes them.
+        - &close
+          tool_calls:
+            - &close-first
+              { name: team__close, arguments: { task_id: lead-1/post-1, outcome: done } }
+            - &close-second
+              { name: team__close, arguments: { task_id: lead-1/post-2, outcome: done } }
+        - &finish
+          tool_calls:
+            - name: team__finish
+              arguments:
+                output:
+                  service: inventory
+                  version: v88
+                  explanation: Inventory v88 raised its database pool to 280 connections. That left too few of the 300 for checkout.
+      find_cause/investigator-1: &reader
+        - tool_calls:
+            - { name: mcp__operations__read_deploys, arguments: {} }
+            - { name: mcp__operations__read_logs, arguments: { service: checkout } }
+            - { name: mcp__operations__read_logs, arguments: { service: inventory } }
+        # A fact cites the call that shows it, by the ID the board gave the call,
+        # and the task it is a result of.
+        - tool_calls:
+            - name: team__post
+              arguments:
+                type: fact
+                body: Inventory v88 was deployed at 13:57 and raised its pool from 20 to 280. Checkout v212 followed at 14:09.
+                cites: [{ kind: call, id: investigator-1/call-1 }, { kind: post, id: lead-1/post-1 }]
+            - name: team__post
+              arguments:
+                type: fact
+                body: Checkout has had "too many clients already" from the database since 14:02.
+                cites: [{ kind: call, id: investigator-1/call-2 }, { kind: post, id: lead-1/post-1 }]
+        - *wait
+      find_cause/investigator-2: &counter
+        - &count
+          tool_calls:
+            - { name: mcp__operations__count_connections, arguments: {} }
+        - tool_calls:
+            - name: team__post
+              arguments:
+                type: fact
+                body: The database is at its limit of 300 connections. Inventory holds 280 of them.
+                cites: [{ kind: call, id: investigator-2/call-1 }, { kind: post, id: lead-1/post-2 }]
+        - *wait
+      update: &update "Orders cannot be placed at the moment. We have found the change that causes this and are rolling it back."
+
+  wrong-cause-refused:
+    steps:
+      find_cause/lead-1:
+        - *assign
+        - *wait
+        - *close
+        # Checkout shows the errors, but v212 came out after they began.
+        - tool_calls:
+            - name: team__finish
+              arguments:
+                output:
+                  service: checkout
+                  version: v212
+                  explanation: Checkout v212 retries failed payments and overloads the database.
+        - *finish
+      find_cause/investigator-1: *reader
+      find_cause/investigator-2: *counter
+      update: *update
+
+  query-approved:
+    steps:
+      # The first result comes while the query of the other investigator is held.
+      find_cause/lead-1:
+        - *assign
+        - *wait
+        - tool_calls: [*close-first]
+        - *wait
+        - tool_calls: [*close-second]
+        - *finish
+      find_cause/investigator-1: *reader
+      find_cause/investigator-2: *counter
+      update: *update
+
+  query-refused:
+    steps:
+      find_cause/lead-1:
+        - *assign
+        - *wait
+        - tool_calls: [*close-first]
+        - *wait
+        - tool_calls:
+            - { name: team__close, arguments: { task_id: lead-1/post-2, outcome: dropped } }
+        - *finish
+      find_cause/investigator-1: *reader
+      find_cause/investigator-2:
+        - *count
+        - tool_calls:
+            - name: team__post
+              arguments:
+                type: finding
+                body: The connections cannot be counted. The query was refused, because the database is overloaded.
+                cites: [{ kind: post, id: lead-1/post-2 }]
+        - *wait
+      update: *update
+
+  nobody-finishes:
+    steps:
+      find_cause/lead-1: [*assign, *wait, *close, *wait]
+      find_cause/investigator-1: *reader
+      find_cause/investigator-2: *counter

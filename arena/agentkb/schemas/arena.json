@@ -354,6 +354,10 @@
                 "composition_parallel_complete",
                 "composition_step_error",
                 "composition_step_output",
+                "composition_team_members",
+                "composition_team_posts",
+                "composition_team_proposals",
+                "composition_tool_calls",
                 "composition_waiting",
                 "contains",
                 "contains_any",
@@ -1653,7 +1657,8 @@
                 "agent",
                 "tool",
                 "parallel",
-                "await_event"
+                "await_event",
+                "team"
               ]
             },
             {
@@ -3009,6 +3014,10 @@
                 "composition_parallel_complete",
                 "composition_step_error",
                 "composition_step_output",
+                "composition_team_members",
+                "composition_team_posts",
+                "composition_team_proposals",
+                "composition_tool_calls",
                 "composition_waiting",
                 "contains",
                 "contains_any",
@@ -4720,7 +4729,8 @@
                 "branch",
                 "parallel",
                 "foreach",
-                "await_event"
+                "await_event",
+                "team"
               ]
             },
             {

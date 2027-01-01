@@ -66,14 +66,14 @@ func applyCompositionShapes(schema *jsonschema.Schema) {
 		applyOpenTypeEnum(def, "kind", []string{
 			composition.KindPrompt, composition.KindAgent, composition.KindTool,
 			composition.KindBranch, composition.KindParallel,
-			composition.KindForeach, composition.KindAwaitEvent,
+			composition.KindForeach, composition.KindAwaitEvent, composition.KindTeam,
 		}, stepKindDescription)
 		def.Required = []string{"id", "kind"}
 	}
 	for _, def := range definitionsNamed(schema, "ForeachInnerStep") {
 		applyOpenTypeEnum(def, "kind", []string{
 			composition.KindPrompt, composition.KindAgent, composition.KindTool,
-			composition.KindParallel, composition.KindAwaitEvent,
+			composition.KindParallel, composition.KindAwaitEvent, composition.KindTeam,
 		}, stepKindDescription)
 		def.Required = []string{"kind"}
 	}

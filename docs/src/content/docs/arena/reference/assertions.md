@@ -103,6 +103,10 @@ The table lists the most commonly used assertion types. The [Checks Reference](h
 | `guardrail_message_spoken` | A realtime session played a guardrail's message |
 | `composition_waiting` | The scenario's composition is paused, waiting for an event or for a tool call's approval |
 | `composition_step_error` | A composition step ended with `timed_out` or `budget_exhausted` |
+| `composition_team_posts` | A `team` step has posts on its board of a kind, or a number of them |
+| `composition_team_members` | A `team` step had members of a role, or a number of them |
+| `composition_team_proposals` | The members of a `team` step proposed an output, and what its gate said |
+| `composition_tool_calls` | A composition step, or one member of a `team` step, called a tool |
 | `json_schema` | Response conforms to a JSON Schema |
 | `no_tool_errors` | All tool calls completed without errors |
 | `tool_call_chain` | Tool calls form a chain of `steps`, in order, each with optional constraints on its result and arguments |
@@ -448,6 +452,50 @@ One wait must match every param given. Without params, the check scores 1 when t
 | `kind` | required | `timed_out` when its `timeout` ran out, `budget_exhausted` when it reached a resource limit. |
 
 See [Test a composition that waits](/arena/how-to/scenarios/test-a-composition-that-waits/).
+
+### Teams
+
+Four checks count what happened in a composition step. Three read the record of a `team` step, and `composition_tool_calls` works for every step.
+
+```yaml
+assertions:
+  - type: composition_team_posts
+    params: {step: find_cause, type: fact, cites_tool: read_deploys}
+  - type: composition_team_members
+    params: {step: find_cause, ended: lost, max: 0}
+  - type: composition_team_proposals
+    params: {step: find_cause, gate: failed, min: 1}
+  - type: composition_tool_calls
+    params: {step: find_cause, member: investigator-1, tool: read_logs}
+```
+
+All four take these params:
+
+| Param | Default | Meaning |
+|---|---|---|
+| `step` | required | The step's `id`. A step inside a `foreach` has its item's key, such as `builds[api]`. |
+| `min` | 1, or 0 with `max` | The least that must match. |
+| `max` | none | The most that may match. |
+
+The others narrow what counts. Something counts when it matches every param given.
+
+| Check | Param | Meaning |
+|---|---|---|
+| `composition_team_posts` | `author` | The member that wrote the post, such as `lead-1`. |
+| | `type` | `fact`, `finding`, `task`, `question` or `notice`. |
+| | `status` | What has become of a task: `open`, `claimed`, `done` or `dropped`. |
+| | `cites_tool` | A tool whose call the post cites. |
+| | `contains` | Text in the post. |
+| `composition_team_members` | `role` | The prompt the member runs. |
+| | `added_by` | The member that added it. |
+| | `ended` | `retired` or `lost`, for a member that left before the team ended. |
+| `composition_team_proposals` | `member` | The member that proposed the output. |
+| | `gate` | What the gate said: `passed`, `failed`, `held`, `error` or `denied`. |
+| | `contains` | Text in the output, or in what the gate returned. |
+| `composition_tool_calls` | `tool` | The tool. |
+| | `member`, `role` | Who called it, in a `team` step. |
+
+Withdrawn posts don't count. When no team ran in `step`, the three team checks score 0, even with `max: 0`.
 
 ### JSON Schema validation
 

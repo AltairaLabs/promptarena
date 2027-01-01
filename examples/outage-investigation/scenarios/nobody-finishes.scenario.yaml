@@ -1,0 +1,23 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: nobody-finishes
+spec:
+  id: nobody-finishes
+  task_type: ""
+  description: The lead never proposes a cause. The run fails when everybody waits.
+  # The mock provider's lead only waits.
+  providers: [mock]
+  turns:
+    - role: user
+      content: |
+        { "outage": "Checkout has failed since about 14:00. Customers cannot place orders." }
+      expect_failure: every member waits
+  conversation_assertions:
+    - type: composition_team_proposals
+      params: { step: find_cause, max: 0 }
+      message: "Nobody proposed a cause"
+    - type: composition_team_posts
+      params: { step: find_cause, type: task, status: done, min: 2 }
+      message: "The investigators had done their work"

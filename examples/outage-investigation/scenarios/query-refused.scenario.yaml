@@ -1,0 +1,31 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: query-refused
+spec:
+  id: query-refused
+  task_type: ""
+  description: A person refuses the query. The team finds the cause without it.
+  approvals:
+    tools: [mcp__operations__count_connections]
+  turns:
+    - role: user
+      content: |
+        { "outage": "Checkout has failed since about 14:00. Customers cannot place orders." }
+      assertions:
+        - type: composition_waiting
+          params: { tool: mcp__operations__count_connections }
+          message: "The query is held"
+
+    - role: external
+      reject:
+        tool: mcp__operations__count_connections
+        reason: The database is overloaded.
+      assertions:
+        - type: composition_step_output
+          params: { step: find_cause, contains: "v88" }
+          message: "The logs and the deploys are enough"
+        - type: composition_team_posts
+          params: { step: find_cause, cites_tool: mcp__operations__count_connections, max: 0 }
+          message: "Nobody claims to have counted"

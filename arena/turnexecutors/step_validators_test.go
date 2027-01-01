@@ -155,3 +155,36 @@ func TestCompositionTurn_UnknownStepValidatorFailsTheTurn(t *testing.T) {
 		})
 	}
 }
+
+// Each member of a team runs the validators of its own role's prompt.
+func TestStepHookRegistries_RolesOfATeam(t *testing.T) {
+	req := &TurnRequest{
+		Provider: mock.NewProvider("m", "m", false),
+		PromptRegistry: prompt.NewRegistryWithRepository(taskPrompts{
+			"lead":   taskPrompt("lead"),
+			"worker": taskPrompt("worker", blockForbidden("worker blocked")),
+		}),
+		ActiveComposition: &composition.Composition{Version: 1, Steps: []*composition.Step{{
+			ID: "solve", Kind: composition.KindTeam, Roles: []string{"lead", "worker"},
+		}}},
+	}
+
+	hooksOf, err := stepHookRegistries(req, nil)
+
+	require.NoError(t, err)
+	assert.Nil(t, hooksOf("lead"), "a role without validators runs the shared hooks")
+	assert.NotSame(t, hooksOf("lead"), hooksOf("worker"), "worker has hooks of its own")
+}
+
+// Scripted members have to run one at a time, or the same script gives another
+// run each time.
+func TestCompositionLimits_ScriptedTeamsRunInOrder(t *testing.T) {
+	sc := &arenaconfig.Scenario{ID: "sc", Limits: &arenaconfig.RunLimits{MaxRounds: 7}}
+
+	scripted := compositionLimits(&TurnRequest{Provider: mock.NewProvider("m", "m", false), Scenario: sc})
+	assert.Equal(t, 1, scripted.TeamConcurrency)
+	assert.Equal(t, 7, scripted.MaxRounds)
+
+	real := compositionLimits(&TurnRequest{Scenario: sc})
+	assert.Equal(t, 0, real.TeamConcurrency, "a real model has the runtime's default")
+}

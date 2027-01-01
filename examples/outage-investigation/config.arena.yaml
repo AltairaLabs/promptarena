@@ -1,0 +1,78 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/arena.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Arena
+metadata:
+  name: outage-investigation
+spec:
+  prompt_configs:
+    - id: lead
+      file: prompts/lead.prompt.yaml
+    - id: investigator
+      file: prompts/investigator.prompt.yaml
+    - id: write_update
+      file: prompts/write_update.prompt.yaml
+
+  tools:
+    - file: tools/check_cause.tool.yaml
+
+  # The systems of the shop. Tools are called mcp__operations__<tool>.
+  mcp_servers:
+    - name: operations
+      command: python3
+      args: [operations/server.py]
+
+  providers:
+    - file: providers/mock.provider.yaml
+
+  scenarios:
+    - file: scenarios/cause-found.scenario.yaml
+    - file: scenarios/wrong-cause-refused.scenario.yaml
+    - file: scenarios/query-approved.scenario.yaml
+    - file: scenarios/query-refused.scenario.yaml
+    - file: scenarios/nobody-finishes.scenario.yaml
+
+  workflow:
+    version: 1
+    entry: outage
+    states:
+      outage:
+        orchestration: composition
+        composition: investigate
+        terminal: true
+
+  compositions:
+    investigate:
+      version: 1
+      output: update
+      steps:
+        - id: find_cause
+          kind: team
+          goal: "${input.outage}"
+          roles: [lead, investigator]
+          # The first one leads: it gives out tasks and proposes the cause.
+          start: [lead, investigator, investigator]
+          output_schema: schemas/cause.json
+          # The team is done when the cause fits the timeline.
+          gate:
+            tool: mcp__operations__check_cause
+            args:
+              service: "${candidate.service}"
+              version: "${candidate.version}"
+            pass:
+              path: "${gate.output.fits}"
+              op: equals
+              value: true
+
+        - id: update
+          kind: prompt
+          prompt_task: write_update
+          input:
+            outage: "${input.outage}"
+            cause: "${find_cause.output.explanation}"
+          depends_on: [find_cause]
+
+  defaults:
+    max_tokens: 2048
+    output:
+      dir: out
+      formats: ["json", "markdown"]

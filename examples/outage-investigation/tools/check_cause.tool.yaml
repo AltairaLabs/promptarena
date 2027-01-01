@@ -1,0 +1,22 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/tool.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Tool
+metadata:
+  name: check-cause
+spec:
+  # mcp__<server>__<tool>: the server is in config.arena.yaml.
+  name: mcp__operations__check_cause
+  description: Check whether a deploy fits the timeline of the outage.
+  mode: mcp
+  input_schema:
+    type: object
+    properties:
+      service: { type: string }
+      version: { type: string }
+    required: [service, version]
+  output_schema:
+    type: object
+    properties:
+      fits: { type: boolean }
+      reason: { type: string }
+    required: [fits, reason]

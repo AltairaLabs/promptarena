@@ -27,9 +27,9 @@ func StepProviderKey(promptProviders map[string]string, step *composition.Step) 
 }
 
 // CompositionCallSites lists, in a stable order, every prompt and agent step in
-// compositions that runs on a named provider key rather than the default, for
-// a host to check against what it binds before a run starts. An agent step
-// needs a provider with tool support.
+// compositions, and every role of a team step, that runs on a named provider key rather than the default, for
+// a host to check against what it binds before a run starts. An agent step and
+// a role need a provider with tool support.
 func CompositionCallSites(
 	compositions map[string]*composition.Composition, promptProviders map[string]string,
 ) []prompt.CallSite {
@@ -50,6 +50,10 @@ func appendStepSites(
 			continue
 		}
 		sites = appendStepSites(sites, compName, composition.NestedSteps(step), promptProviders)
+		if step.Kind == composition.KindTeam {
+			sites = appendRoleSites(sites, compName, step, promptProviders)
+			continue
+		}
 		isAgent := step.Kind == composition.KindAgent
 		if !isAgent && step.Kind != composition.KindPrompt {
 			continue
@@ -63,6 +67,21 @@ func appendStepSites(
 			Key:        key,
 			NeedsTools: isAgent,
 		})
+	}
+	return sites
+}
+
+// appendRoleSites adds the roles of a team step. Every member gets the team's
+// tools, whatever its prompt lists.
+func appendRoleSites(
+	sites []prompt.CallSite, compName string, step *composition.Step, promptProviders map[string]string,
+) []prompt.CallSite {
+	for _, role := range step.Roles {
+		if key := promptProviders[role]; prompt.IsNamedProviderKey(key) {
+			sites = append(sites, prompt.CallSite{
+				Site: fmt.Sprintf("composition %q step %q role %q", compName, step.ID, role), Key: key, NeedsTools: true,
+			})
+		}
 	}
 	return sites
 }

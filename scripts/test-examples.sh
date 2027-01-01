@@ -96,8 +96,10 @@ run presented-outputs --config config.arena.yaml --ci --provider mock-analyst --
 run security-alert-triage --config config.arena.yaml --ci --provider mock --formats json
 run release-approval --config config.arena.yaml --ci --provider mock --formats json
 run customer-email-reply --config config.arena.yaml --ci --provider mock --formats json
-# Its MCP server is a Python script in the example, with no dependencies.
+# The MCP servers of these are Python scripts in the example, with no dependencies.
 run firewall-rule-change --config config.arena.yaml --ci --provider mock --formats json
+run outage-investigation --config config.arena.yaml --ci --provider mock --formats json
+run replace-deprecated-api --config config.arena.yaml --ci --provider mock --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-noisy-line --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-voice-best-of-n --formats json
 # Self-play and tool calls, keyless: the selfplay-user role and persona voices
