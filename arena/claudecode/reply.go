@@ -28,9 +28,10 @@ func toolsSection(descs []*providers.ToolDescriptor, active []string) string {
 	b.WriteString("\n\n# Tools\n\nYou have no tools of your own in this session. Instead you request the " +
 		"operations below by writing them in your reply, and the system runs them and shows you the results in " +
 		"the next turn inside <tool_result> tags. Your whole reply must be one JSON object and nothing else: " +
-		`{"text": what you say to the person (may be empty), "tool_calls": [{"name": an operation name, ` +
+		`{"text": what you say to the person, "tool_calls": [{"name": an operation name, ` +
 		`"arguments": {...}}]}. List every operation you want run now in tool_calls; leave it empty only when ` +
-		"you are finished or need the person's answer.\n")
+		"you are finished or need the person's answer. text may be empty while you request operations; when you " +
+		"are finished, your whole final answer goes in it.\n")
 	for _, d := range descs {
 		if active != nil && !allowed[d.Name] {
 			continue
@@ -103,11 +104,28 @@ var callSeq atomic.Int64
 // The model sometimes slips into its native tool-call markup instead
 // (<invoke name="x"><parameter name="y">...</parameter></invoke>), most often
 // after a long tool result. Those calls are recovered, so the turn runs them
-// instead of ending as text the person was never meant to see.
+// instead of ending as text the person was never meant to see. So are calls in
+// the markup the history shows its earlier calls in (parseHistoryCalls).
+//
+// It also sometimes writes an envelope that says nothing and then its answer.
+// The reply is then what follows the envelope.
 func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, []types.MessageToolCall) {
 	if text, calls := parseInvokes(result, descs); len(calls) > 0 {
 		return text, calls
 	}
+	if before, calls := parseHistoryCalls(result); len(calls) > 0 {
+		text, asked := parseEnvelope(before)
+		return text, append(asked, calls...)
+	}
+	if rest := afterEmptyEnvelope(result); rest != "" {
+		return parseToolReply(rest, descs)
+	}
+	return parseEnvelope(result)
+}
+
+// parseEnvelope reads the tool envelope, or the whole of result as text when it
+// is not one.
+func parseEnvelope(result string) (string, []types.MessageToolCall) {
 	var r toolReply
 	if !decodeJSONObject(result, &r) || (r.Text == nil && r.ToolCalls == nil) {
 		return strings.TrimSpace(result), nil
@@ -124,15 +142,94 @@ func parseToolReply(result string, descs []*providers.ToolDescriptor) (string, [
 		if c.Name == "" {
 			continue
 		}
-		args := c.Arguments
-		if len(args) == 0 || string(args) == jsonNull {
-			args = json.RawMessage("{}")
-		}
-		calls = append(calls, types.MessageToolCall{
-			ID: fmt.Sprintf("cli_%d", callSeq.Add(1)), Name: c.Name, Args: args,
-		})
+		calls = append(calls, newCall(c.Name, c.Arguments))
 	}
 	return text, calls
+}
+
+// newCall is a call to the named tool with an ID of its own. Arguments that are
+// missing or null are an empty object.
+func newCall(name string, args json.RawMessage) types.MessageToolCall {
+	if len(args) == 0 || string(args) == jsonNull {
+		args = json.RawMessage("{}")
+	}
+	return types.MessageToolCall{ID: fmt.Sprintf("cli_%d", callSeq.Add(1)), Name: name, Args: args}
+}
+
+// afterEmptyEnvelope returns what follows an envelope with no text and no calls
+// that result starts with, in a ``` fence or not, and "" when it does not start
+// with one.
+func afterEmptyEnvelope(result string) string {
+	s := strings.TrimSpace(result)
+	fenced := strings.HasPrefix(s, "```")
+	if fenced {
+		_, s, _ = strings.Cut(s, "\n")
+	}
+	var r toolReply
+	dec := json.NewDecoder(strings.NewReader(s))
+	if dec.Decode(&r) != nil || (r.Text == nil && r.ToolCalls == nil) ||
+		(r.Text != nil && strings.TrimSpace(*r.Text) != "") || (r.ToolCalls != nil && len(*r.ToolCalls) > 0) {
+		return ""
+	}
+	rest := strings.TrimSpace(s[dec.InputOffset():])
+	if fenced {
+		rest = strings.TrimSpace(strings.TrimPrefix(rest, "```"))
+	}
+	return rest
+}
+
+const historyCallEnd = "</tool_call>"
+
+var reHistoryCall = regexp.MustCompile(`<tool_call name="([^"]+)"[^>]*>`)
+
+// parseHistoryCalls reads tool calls written as transcriptBody writes the
+// earlier ones, which the model copies:
+// <tool_call name="x" id="cli_1">{...}</tool_call>. It returns what came before
+// the first call, without the tag of the assistant's turn. An element whose body
+// is not a JSON object is no call. Nothing after a <tool_result> is read: the
+// model made that result up, and its later calls rest on it.
+func parseHistoryCalls(result string) (before string, calls []types.MessageToolCall) {
+	for pos := 0; ; {
+		m := reHistoryCall.FindStringSubmatchIndex(result[pos:])
+		if m == nil {
+			return before, calls
+		}
+		start, body := pos+m[0], pos+m[1]
+		if len(calls) > 0 && strings.Contains(result[pos:start], "<tool_result") {
+			return before, calls
+		}
+		args, size, ok := historyCallArgs(result[body:])
+		if !ok {
+			pos = body
+			continue
+		}
+		if len(calls) == 0 {
+			before = strings.TrimSpace(strings.TrimPrefix(strings.TrimSpace(result[:start]), "<"+roleAssistant+">"))
+		}
+		calls = append(calls, newCall(result[pos+m[2]:pos+m[3]], args))
+		pos = body + size
+	}
+}
+
+// historyCallArgs reads the arguments at the start of s, up to the end tag of
+// their call, and returns how much of s they and the tag take. It decodes them
+// rather than searching for the tag, which an argument may contain.
+func historyCallArgs(s string) (args json.RawMessage, size int, ok bool) {
+	var end int
+	if !strings.HasPrefix(strings.TrimSpace(s), historyCallEnd) {
+		var fields map[string]json.RawMessage
+		dec := json.NewDecoder(strings.NewReader(s))
+		if dec.Decode(&fields) != nil {
+			return nil, 0, false
+		}
+		end = int(dec.InputOffset())
+		args = json.RawMessage(strings.TrimSpace(s[:end]))
+	}
+	rest := strings.TrimLeft(s[end:], " \t\r\n")
+	if !strings.HasPrefix(rest, historyCallEnd) {
+		return nil, 0, false
+	}
+	return args, len(s) - len(rest) + len(historyCallEnd), true
 }
 
 // decodeJSONObject decodes the JSON object in s into v. It accepts the object

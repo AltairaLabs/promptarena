@@ -256,6 +256,7 @@ func TestToolsSection_ActiveTools(t *testing.T) {
 	descs := []*providers.ToolDescriptor{weatherTool, other}
 
 	all := toolsSection(descs, nil)
+	assert.Contains(t, all, "when you are finished, your whole final answer goes in it")
 	assert.Contains(t, all, "## get_weather")
 	assert.Contains(t, all, "## send_email\nSend mail.\nArguments schema: {}")
 
