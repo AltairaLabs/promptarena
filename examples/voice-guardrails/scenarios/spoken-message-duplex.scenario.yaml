@@ -30,4 +30,6 @@ spec:
 
   conversation_assertions:
     - type: guardrail_message_spoken
+      params:
+        source: tts # the guard voice; "earcon" would be only a tone
       message: "The caller must hear the guardrail's message"

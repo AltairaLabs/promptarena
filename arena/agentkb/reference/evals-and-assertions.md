@@ -55,7 +55,7 @@ Two envelopes carry that entry, and they are **not** the same schema:
 | `faithfulness` | turn | 0..1 raw signal | Degree to which the answer is grounded in the provided context. |
 | `field_presence` | turn | boolean gate | Required fields are present in the structured output. |
 | `guardrail` | turn | — | Structural wrapper — enforces an eval primitive in production AND tests; assertions may observe its firings. |
-| `guardrail_message_spoken` | session | 0/1 | Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. 1 = played; does not tell speech from the short tone that plays when no voice can say the message. |
+| `guardrail_message_spoken` | session | 0/1 | Whether a realtime voice session played audio for a guardrail's message. message names the one it must have been. source names where the audio must have come from, session (the session's own voice), tts (the cue voice), prewarmed (a clip made before the session) or earcon (only a short tone), as one value or a list. 1 = played; without source, the tone counts too. |
 | `guardrail_reply_held` | turn | 0/1 | Whether a guardrail that replaced a streamed reply did so before the caller had any of it, or, with patterns, before the caller had text holding one of them. Reply audio that was played counts as delivered. Needs a streaming run. 1 = held in every replaced reply so far; no replaced reply scores 0. |
 | `guardrail_triggered` | session | boolean gate | A guardrail fired during the run. |
 | `hallucination` | turn | 0..1 raw signal | Degree of hallucinated (unsupported) content in the output. |
@@ -96,13 +96,13 @@ Two envelopes carry that entry, and they are **not** the same schema:
 | `tool_call_chain` | session | boolean gate | Tool results chain into subsequent calls as specified. |
 | `tool_call_count` | turn | boolean gate | The number of tool calls this turn matches an exact value or range. Every attempt counts, including one that errored or was refused. |
 | `tool_call_sequence` | session | boolean gate | Tools were called in the specified order. |
-| `tool_calls_with_args` | turn | boolean gate | Tools were called with the given argument sets. |
+| `tool_calls_with_args` | turn | boolean gate | Tools were called with the given argument sets. which: last checks only the last call to the tool. |
 | `tool_efficiency` | session | 0..1 raw signal | Tool-use efficiency metric for the session. |
 | `tool_exec` | turn | boolean gate | Executes a tool and gates on its success/return; used for codegen-style scoring. |
 | `tool_no_repeat` | session | boolean gate | A tool was not called repeatedly with the same arguments. |
 | `tool_result_has_media` | turn | boolean gate | A tool returned media (image/audio/video) content. |
 | `tool_result_includes` | turn | boolean gate | A tool result contains the given text. |
-| `tool_result_matches` | turn | boolean gate | A tool result matches the given regular expression. |
+| `tool_result_matches` | turn | boolean gate | A tool result matches the given regular expression. which: last looks only at the last call to the tool, for an agent that reruns a check until it passes. |
 | `tool_result_media_type` | turn | boolean gate | A tool result's media type matches the expected type. |
 | `tools_called` | turn | boolean gate | The named tool(s) were called this turn and completed. A call that errored, or that a hook or chaos refused, is not counted (ignore_validation counts argument-validation failures); use tool_call_count to count attempts. |
 | `tools_called_session` | session | boolean gate | The named tool(s) were called somewhere in the session. Every attempt counts, including one that errored or was refused. |

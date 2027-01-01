@@ -15,13 +15,13 @@ import (
 // Evals see what the run's caller got, up to when they run.
 func TestWithArenaEvalMetadata_CallerOutput(t *testing.T) {
 	rec := &calleroutput.Recorder{}
-	rec.Spoke("Blocked.")
+	rec.Spoke("Blocked.", "tts")
 	rec.Replaced("a", calleroutput.Delivered{Audio: time.Second})
 	shared := map[string]any{"k": "v"}
 
 	got := withArenaEvalMetadata(calleroutput.WithRecorder(context.Background(), rec), &evals.EvalContext{Metadata: shared})
 	out, ok := got.Metadata[calleroutput.MetadataKey].(calleroutput.Output)
-	if !ok || len(out.Spoken) != 1 || out.Spoken[0] != "Blocked." || out.Replaced["a"].Audio != time.Second {
+	if !ok || len(out.Spoken) != 1 || out.Spoken[0] != (calleroutput.Spoken{Message: "Blocked.", Source: "tts"}) || out.Replaced["a"].Audio != time.Second {
 		t.Errorf("caller output = %+v, want what was recorded", out)
 	}
 	if got.Metadata["k"] != "v" || len(shared) != 1 {

@@ -221,6 +221,18 @@ A tool call can be refused before it runs: by a hook, by the scenario's `chaos.t
 
 To assert that the agent tried a tool, even when the call was refused, use `tool_call_count` with `min: 1`.
 
+### Only the last call to a tool
+
+An agent can run a check, see it fail, fix the work and run the check again. `which: last` judges only the last call to the tool, so the earlier failure doesn't decide the result:
+
+```yaml
+conversation_assertions:
+  - type: tool_result_matches
+    params: {tool: run_tests, which: last, pattern: "exit: 0"}
+```
+
+`tool_result_matches` and `tool_calls_with_args` take it. Without it, `tool_result_matches` passes when any call matches, even if a later run of the check failed. `occurrence` above 1 can't be combined with `which: last`.
+
 ### Tools offered
 
 `tools_called` sees what the model called. `tools_offered` sees what the turn offered it: the tools array the provider received. Use it to check a skill grant or a prompt's `allowed_tools`.
@@ -413,16 +425,27 @@ assertions:
     params: {patterns: ["jane.doe@example.com"]}
 conversation_assertions:
   - type: guardrail_message_spoken
+    params: {source: [session, tts]}
 ```
 
 | Param | Default | Meaning |
 |---|---|---|
 | `guardrail_reply_held`: `patterns` | none | Text that must not have reached the caller, ignoring case. Without it, no text at all may have. |
 | `guardrail_message_spoken`: `message` | none | The exact message that must have been played. Without it, any guardrail's message counts. |
+| `guardrail_message_spoken`: `source` | none | Where the audio must have come from, as one value or a list. Without it, any source counts, a tone included. |
 
 `guardrail_reply_held` checks every reply replaced so far. It scores 0 when no streamed reply was replaced, so set `streaming: true` on the scenario. It also scores 0 when reply audio was played, whatever `patterns` says, because a realtime provider speaks ahead of its transcript. Arena doesn't hold realtime audio, so expect 0 on a duplex scenario whose guardrail judges the finished reply.
 
-`guardrail_message_spoken` doesn't tell speech from the short tone that plays when no voice can say the message. Use it in `conversation_assertions`, because a message can start after its turn's assertions have run.
+| `source` | The caller heard |
+|---|---|
+| `session` | The message, in the session's own voice |
+| `tts` | The message, in the voice set by [`cues.voice`](/arena/reference/duplex-config/#duplexcuesconfig) |
+| `prewarmed` | The message, from a clip made earlier in the session's voice |
+| `earcon` | A short tone and no words, because no voice could say the message |
+
+Set `source` to check that the caller heard words: `[session, tts, prewarmed]` leaves out only the tone. The result names every message that was played and its source.
+
+Use `guardrail_message_spoken` in `conversation_assertions`, because a message can start after its turn's assertions have run.
 
 A replaced reply's message records how much was delivered, in its `meta`: `delivered_chars` and `delivered_audio_ms`. The delivered text isn't stored, because it can be what the guardrail keeps out of the results.
 

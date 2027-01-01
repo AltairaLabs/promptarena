@@ -103,14 +103,16 @@ func TestCallerOutputStage_SpokenReplies(t *testing.T) {
 
 func TestCallerOutputStage_Cues(t *testing.T) {
 	rec := &calleroutput.Recorder{}
-	first := &stage.Cue{Kind: stage.CueGuardrailMessage, Text: "Blocked."}
-	again := &stage.Cue{Kind: stage.CueGuardrailMessage, Text: "Blocked."}
+	first := &stage.Cue{Kind: stage.CueGuardrailMessage, Text: "Blocked.", Source: stage.CueSourceTTS}
+	again := &stage.Cue{Kind: stage.CueGuardrailMessage, Text: "Blocked.", Source: stage.CueSourceEarcon}
 	runCallerOutput(calleroutput.WithRecorder(context.Background(), rec), t,
 		cueAudio(first), cueAudio(first),
 		cueAudio(&stage.Cue{Kind: stage.CueBackchannel, Text: "mm-hm"}),
 		cueAudio(again),
 	)
-	assert.Equal(t, []string{"Blocked.", "Blocked."}, rec.Output().Spoken)
+	assert.Equal(t, []calleroutput.Spoken{
+		{Message: "Blocked.", Source: "tts"}, {Message: "Blocked.", Source: "earcon"},
+	}, rec.Output().Spoken)
 }
 
 func TestCallerOutputStage_WithoutRecorderStillCounts(t *testing.T) {
