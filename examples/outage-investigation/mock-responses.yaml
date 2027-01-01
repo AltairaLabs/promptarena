@@ -121,3 +121,28 @@ scenarios:
       find_cause/lead-1: [*assign, *wait, *close, *wait]
       find_cause/investigator-1: *reader
       find_cause/investigator-2: *counter
+
+  # One scenario with three setups, whose steps have different names.
+  compare:
+    steps:
+      # The team, in config.arena.yaml.
+      find_cause/lead-1: [*assign, *wait, *close, *finish]
+      find_cause/investigator-1: *reader
+      find_cause/investigator-2: *counter
+      # Independent agents, in independent.arena.yaml. The third one is wrong.
+      look_1: &alone
+        - tool_calls:
+            - { name: mcp__operations__read_deploys, arguments: {} }
+            - { name: mcp__operations__count_connections, arguments: {} }
+        - &right '{"service":"inventory","version":"v88","explanation":"Inventory v88 raised its database pool to 280 connections. That left too few of the 300 for checkout."}'
+      look_2: *alone
+      look_3:
+        - &read-errors
+          tool_calls:
+            - { name: mcp__operations__read_deploys, arguments: {} }
+            - { name: mcp__operations__read_logs, arguments: { service: checkout } }
+        - &wrong '{"service":"checkout","version":"v212","explanation":"Checkout v212 retries failed payments and overloads the database."}'
+      # The agent that answers: the only one in single.arena.yaml, and the one that
+      # picks in independent.arena.yaml. Its first answer does not fit the timeline.
+      find_cause: [*read-errors, *wrong, *right]
+      update: *update

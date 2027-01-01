@@ -1,0 +1,24 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/scenario.json
+#
+# Runs with every setup: the team, one agent, and independent agents. It checks
+# only what all of them have, the step find_cause.
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: compare
+spec:
+  id: compare
+  task_type: ""
+  description: Find the deploy that caused the outage, within a budget.
+  trials: 3
+  tool_policy:
+    # What one run may cost, whatever the number of agents.
+    max_cost_usd: 0.50
+  turns:
+    - role: user
+      content: |
+        { "outage": "Checkout has failed since about 14:00. Customers cannot place orders." }
+      assertions:
+        - type: composition_step_output
+          params: { step: find_cause, contains: "v88" }
+          message: "Checkout shows the errors, but a deploy of inventory causes them"

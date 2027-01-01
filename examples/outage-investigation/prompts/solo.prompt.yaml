@@ -1,0 +1,19 @@
+# yaml-language-server: $schema=https://promptkit.altairalabs.ai/schemas/v1alpha1/promptconfig.json
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: PromptConfig
+metadata:
+  name: solo
+spec:
+  task_type: solo
+  version: "1.0.0"
+  description: Finds the cause of an outage alone.
+  allowed_tools:
+    - mcp__operations__read_deploys
+    - mcp__operations__read_logs
+    - mcp__operations__count_connections
+  system_template: |
+    You find the cause of an outage. Look at the deploys, the logs of the
+    services, and the connections of the database.
+
+    Name a deploy as the cause only when what you read supports it. The service
+    that shows the errors is often not the one that causes them.
