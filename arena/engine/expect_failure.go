@@ -45,6 +45,7 @@ func settleTurn(
 	ctx context.Context, req *ConversationRequest, turn *arenaconfig.TurnDefinition, err error,
 ) error {
 	keepFailedTurn(ctx, req, err)
+	err = blameTeam(req, err)
 	want := turn.ExpectFailure
 	switch {
 	case want == "":

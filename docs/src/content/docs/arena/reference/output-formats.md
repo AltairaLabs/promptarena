@@ -188,7 +188,7 @@ A run is inconclusive when it didn't pass but nothing it evaluated failed. Somet
 - The run timed out.
 - A check couldn't be made, such as an `llm_judge` call that failed.
 
-A failed turn assertion, an attack objective that was achieved, and a stop at a limit the agent ran into (`max_rounds`, for example) are verdicts, so those runs fail. Conversation assertions on a run that an error ended judged only part of the conversation, so they decide nothing: the report shows their results, and the run stays inconclusive.
+A failed turn assertion, an attack objective that was achieved, a stop at a limit the agent ran into (`max_rounds`, for example), and a [team](/arena/reference/assertions/#teams) that stalled because every member waited are verdicts, so those runs fail. A team that stalled after it lost a member to an error, such as a provider outage, stays inconclusive. Conversation assertions on a run that an error ended judged only part of the conversation, so they decide nothing: the report shows their results, and the run stays inconclusive.
 
 With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), the scenario is inconclusive when some trials reached no verdict and the verdicts of the others meet every `pass_threshold`. `trial_results.inconclusive_trials` counts the trials without one. A scenario that `--max-cost` or `--max-errored` stopped partway through its trials is also inconclusive unless it had failed; `trial_results.trials_not_run` counts the ones that never started.
 
@@ -262,7 +262,7 @@ With [trials](/arena/reference/assertions/#pass-threshold-trial-based-testing), 
 | `Duration` | number | Nanoseconds. |
 | `Error` | string | Error message. Empty string when none. |
 | `Skipped` | boolean | `true` for skipped runs. Omitted otherwise. A `SkipReason` accompanies it. |
-| `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit, `expected_failure` when its last turn did not fail as its `expect_failure` says; empty otherwise. |
+| `StopReason` | string | `budget_exhausted` when the run stopped at a runtime limit, `expected_failure` when its last turn did not fail as its `expect_failure` says, `team_stalled` when every member of a team waited; empty otherwise. |
 | `StopLimit` | string | The limit behind `StopReason`: `max_rounds`, `agent_step_max_rounds`, `max_total_visits`, `max_tool_calls`, `max_wall_time_sec`, `max_execution_time` or `max_cost_usd`. |
 | `CostCapUSD` | number | The cost cap the run was given, in USD: the scenario's `tool_policy.max_cost_usd`, or the default of 2. Omitted for recorded evals. |
 | `SelfPlay`, `PersonaID` | boolean, string | Self-play run and its persona. |
@@ -420,7 +420,7 @@ Every row starts with the same fixed columns:
 | `passed` | `true` when the run is not skipped and passes the run pass rule every report uses (see [Markdown Format](#markdown-format)). Skipped runs are `false`. |
 | `skipped` | Run never ran, because `--max-cost` or `--max-errored` stopped the run first |
 | `inconclusive` | Run reached no verdict. See [Inconclusive runs](#inconclusive-runs) |
-| `stop_reason` | Why a failed run stopped: `budget_exhausted` at a runtime limit, `client_error` when the simulated client could not answer, `external_turn` when an external turn did not go as expected, `composition_waiting` when the composition was left waiting, or the reverse under `ends_waiting`. Empty otherwise |
+| `stop_reason` | Why a failed run stopped: `budget_exhausted` at a runtime limit, `client_error` when the simulated client could not answer, `external_turn` when an external turn did not go as expected, `composition_waiting` when the composition was left waiting, or the reverse under `ends_waiting`, `team_stalled` when every member of a team waited. Empty otherwise |
 | `stop_limit` | The limit the run stopped at, such as `max_rounds` or `max_total_visits`; empty otherwise |
 | `error` | Error message, if any |
 | `duration_ms` | Wall-clock duration |
