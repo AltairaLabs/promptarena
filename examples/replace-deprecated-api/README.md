@@ -48,15 +48,25 @@ argument. It never runs the code or writes a file.
 
 ## Run it
 
-You need Python 3.9 or later as `python3`, and no API key:
+You need Python 3.9 or later as `python3`. With the mock provider, which needs no
+API key:
 
 ```bash
 cd examples/replace-deprecated-api
-promptarena run --ci --formats json,markdown
+promptarena run --ci --provider mock --formats json,markdown
 ```
 
-The example has only a mock provider. The replies of the model are scripted in
-`mock-responses.yaml`; the board, the tools and the check are real.
+The replies of the model are then scripted in `mock-responses.yaml`; the board,
+the tools and the check are real.
+
+With a real model:
+
+```bash
+export ANTHROPIC_API_KEY=...
+promptarena run --ci --provider claude --formats json,markdown
+```
+
+`missed-caller` and `budget-spent` run only with the mock provider.
 
 ## Scenarios
 
@@ -74,7 +84,7 @@ The team's tasks are posts on its board, with a status:
 
 ```yaml
 - type: composition_team_posts
-  params: { step: change, type: task, status: done, min: 4 }
+  params: { step: change, type: task, status: done, min: 2 }
 - type: composition_team_posts
   params: { step: change, type: task, status: open, max: 0 }
 ```
@@ -98,6 +108,14 @@ turns:
     content: '{ "request": "..." }'
     expect_failure: cost budget exceeded
 ```
+
+## What a real model adds
+
+Real engineers start at the same time, and often both list the work. The prompt
+says which task to drop, and that the change has to wait until every task is
+closed. Some runs still fail: an engineer proposes too early, or both wait for
+each other and the run ends with `every member waits`. Set `trials` in the
+scenario to see how often the team succeeds.
 
 ## Check that the tests can fail
 

@@ -48,15 +48,25 @@ database connections, and with the check. It reads `operations/incident.json`.
 
 ## Run it
 
-You need Python 3.9 or later as `python3`, and no API key:
+You need Python 3.9 or later as `python3`. With the mock provider, which needs no
+API key:
 
 ```bash
 cd examples/outage-investigation
-promptarena run --ci --formats json,markdown
+promptarena run --ci --provider mock --formats json,markdown
 ```
 
-The example has only a mock provider. The replies of the model are scripted in
-`mock-responses.yaml`; the board, the tools and the check are real.
+The replies of the model are then scripted in `mock-responses.yaml`; the board,
+the tools and the check are real.
+
+With a real model:
+
+```bash
+export ANTHROPIC_API_KEY=...
+promptarena run --ci --provider claude --formats json,markdown
+```
+
+`wrong-cause-refused` and `nobody-finishes` run only with the mock provider.
 
 ## Scenarios
 
@@ -77,7 +87,7 @@ The final answer does not show how the team got there. These assertions do:
 
 ```yaml
 - type: composition_team_posts
-  params: { step: find_cause, type: fact, cites_tool: mcp__operations__read_deploys }
+  params: { step: find_cause, cites_tool: mcp__operations__read_deploys }
 - type: composition_team_proposals
   params: { step: find_cause, gate: passed, contains: "v88" }
 - type: composition_team_members
@@ -106,6 +116,20 @@ the IDs are the same in every run.
 `approvals.tools` holds the query of one member. The turn ends when nobody else
 can go on, and an `external` turn answers the call.
 
+## What a real model adds
+
+A real team takes another path in every run, so the scenarios check what it has
+to achieve and not each post. Some runs still fail:
+
+- The board refuses a post that cites a call a person refused. An investigator
+  that waits without noticing leaves the lead without a report, and the run ends
+  with `every member waits`. The investigator's prompt says how to report a
+  refusal.
+- A lead that has a query run twice needs a second approval, and the scenario
+  gives only one. The lead's prompt asks for one query.
+
+To see how often a team succeeds, set `trials` in a scenario.
+
 ## Compare the team with one agent
 
 A team makes more model calls than one agent, so a better result alone does not
@@ -121,9 +145,9 @@ budget, tools and check:
 Run each into its own directory, then compare them. The first is the baseline:
 
 ```bash
-promptarena run -c single.arena.yaml --ci --out out/single
-promptarena run -c independent.arena.yaml --ci --out out/independent
-promptarena run -c config.arena.yaml --scenario compare --ci --out out/team
+promptarena run -c single.arena.yaml --provider mock --ci --out out/single
+promptarena run -c independent.arena.yaml --provider mock --ci --out out/independent
+promptarena run -c config.arena.yaml --scenario compare --provider mock --ci --out out/team
 promptarena compare out/single out/independent out/team
 ```
 
@@ -137,9 +161,9 @@ and the number of trials that stopped at the budget.
 - `trials` says how often each setup runs.
 
 The mock replies are scripted, so these numbers show how the comparison works and
-not which setup is better. To find out, add a provider with a real model to all
-three configs and select it with `--provider`. Raise `trials` too, and add
-outages of your own: a result on one outage says little about the next.
+not which setup is better. To find out, use `--provider claude`. Raise `trials`
+too, and add outages of your own: a result on one outage says little about the
+next.
 
 ## Check that the tests can fail
 

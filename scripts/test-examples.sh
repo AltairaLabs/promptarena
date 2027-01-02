@@ -99,8 +99,8 @@ run customer-email-reply --config config.arena.yaml --ci --provider mock --forma
 # The MCP servers of these are Python scripts in the example, with no dependencies.
 run firewall-rule-change --config config.arena.yaml --ci --provider mock --formats json
 run outage-investigation --config config.arena.yaml --ci --provider mock --formats json
-run outage-investigation --config single.arena.yaml --ci --formats json
-run outage-investigation --config independent.arena.yaml --ci --formats json
+run outage-investigation --config single.arena.yaml --ci --provider mock --formats json
+run outage-investigation --config independent.arena.yaml --ci --provider mock --formats json
 run replace-deprecated-api --config config.arena.yaml --ci --provider mock --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-noisy-line --formats json
 run duplex-streaming  --config config.arena.yaml --ci --provider mock-duplex --scenario duplex-voice-best-of-n --formats json

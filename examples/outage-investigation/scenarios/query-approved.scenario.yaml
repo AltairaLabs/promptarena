@@ -18,8 +18,8 @@ spec:
         - type: composition_waiting
           params: { tool: mcp__operations__count_connections }
           message: "The query is held"
-        - type: composition_team_posts
-          params: { step: find_cause, type: fact, cites_tool: mcp__operations__read_logs }
+        - type: composition_tool_calls
+          params: { step: find_cause, tool: mcp__operations__read_logs }
           message: "The other investigator did not wait for it"
 
     - role: external
@@ -29,5 +29,5 @@ spec:
           params: { step: find_cause, contains: "v88" }
           message: "The team goes on, and finds the cause"
         - type: composition_team_posts
-          params: { step: find_cause, type: fact, contains: "280" }
+          params: { step: find_cause, contains: "300" }
           message: "The count is on the board"

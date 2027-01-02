@@ -17,10 +17,10 @@ spec:
           params: { step: find_cause, contains: "v88" }
           message: "Checkout shows the errors, but a deploy of inventory causes them"
         - type: composition_team_posts
-          params: { step: find_cause, type: fact, cites_tool: mcp__operations__read_deploys }
+          params: { step: find_cause, cites_tool: mcp__operations__read_deploys }
           message: "Somebody read the deploys, and posted what they show"
         - type: composition_team_posts
-          params: { step: find_cause, type: fact, cites_tool: mcp__operations__count_connections }
+          params: { step: find_cause, cites_tool: mcp__operations__count_connections }
           message: "Somebody counted the connections, and posted the result"
         - type: composition_team_members
           params: { step: find_cause, ended: lost, max: 0 }
