@@ -324,6 +324,9 @@ func NewEngineFromConfig(cfg *arenaconfig.Config, providerFilter ...string) (*En
 	if err := cfg.ValidateClients(); err != nil {
 		return nil, err
 	}
+	if err := cfg.ValidateSeedPosts(); err != nil {
+		return nil, err
+	}
 
 	// Build registries and executors from the config
 	mcpChanges := &mcpToolsListener{}

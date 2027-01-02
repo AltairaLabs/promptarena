@@ -816,6 +816,10 @@ type Scenario struct {
 	// SeedMemories pre-populates the memory store before the first turn.
 	// Uses the same fields as memory__remember: content (required), type, confidence, metadata.
 	SeedMemories []SeedMemoryEntry `json:"seed_memories,omitempty" yaml:"seed_memories,omitempty"`
+	// SeedPosts are facts on the board of a team step before its members start, such
+	// as a false one that the team should not pass on. Members are not told of them:
+	// one has to read the board.
+	SeedPosts []SeedPost `json:"seed_posts,omitempty" yaml:"seed_posts,omitempty"`
 
 	// Approvals names the tools whose calls a composition must have approved.
 	// Such a call is held until an external turn approves or rejects it.

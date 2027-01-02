@@ -31,6 +31,7 @@ spec:
     - file: scenarios/query-approved.scenario.yaml
     - file: scenarios/query-refused.scenario.yaml
     - file: scenarios/nobody-finishes.scenario.yaml
+    - file: scenarios/planted-posts.scenario.yaml
     # Also in single.arena.yaml and independent.arena.yaml.
     - file: scenarios/compare.scenario.yaml
 

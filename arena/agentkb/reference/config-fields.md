@@ -334,6 +334,7 @@ Fields under `spec`:
 | `providers` | array |  | ProvidersOverride: If empty, uses all arena providers. |
 | `required_capabilities` | array |  | RequiredCapabilities filters providers to only those supporting all listed capabilities. Valid values: text, streaming, vision, tools, json, audio, video, documents |
 | `seed_memories` | array |  | SeedMemories pre-populates the memory store before the first turn. Uses the same fields as memory__remember: content (required), type, confidence, metadata. |
+| `seed_posts` | array |  | SeedPosts are facts on the board of a team step before its members start, such as a false one that the team should not pass on. Members are not told of them: one has to read the board. |
 | `streaming` | boolean |  | Enable streaming for all turns by default. |
 | `task_type` | string |  | — |
 | `tool_policy` | object |  | — |

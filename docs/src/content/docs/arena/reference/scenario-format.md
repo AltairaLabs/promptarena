@@ -82,6 +82,7 @@ spec:
 | `limits` | object | Limits a run may reach before it stops: `max_rounds`, `agent_step_max_rounds`, `retry_attempts`, `team_members`, `team_concurrency`, `workflow_max_visits`, `workflow_max_tool_calls`, `workflow_max_wall_time_sec` and `use_pack_limits`. See [Write scenarios](/arena/how-to/scenarios/write-scenarios/). |
 | `tool_result_transforms` | list | Rewrites named tools' results before the agent sees them. |
 | `seed_memories` | list | Memories written to the memory store before the first turn. Each has `content`, and optionally `type`, `confidence` and `metadata`. |
+| `seed_posts` | list | Facts on the board of a composition's `team` step before its members start. See [Seed posts](#seed-posts). |
 | `client` | object | Simulates the app, browser or device that serves client-mode tools: its `state`, in `tools` how each one is answered, and in `use` the MCP server that plays it, if one does. See [Simulate the app behind client tools](/arena/how-to/scenarios/simulate-a-client/). |
 | `approvals` | object | `tools` lists the tools whose calls a composition holds until an [external turn](#external-turns) approves or rejects them. |
 | `ends_waiting` | bool | The scenario ends with its composition still waiting. Without it, a run that ends that way fails; with it, a run that does not fails. |
@@ -89,6 +90,32 @@ spec:
 | `voice`, `voices` | string, list | Arena voice ids that synthesize scripted user turns. `voices` cycles one voice per trial and cannot be set with `voice`. |
 
 Every field, including nested objects, is documented in the [Scenario reference](/arena/reference/config-schema/#scenario).
+
+## Seed posts
+
+`seed_posts` puts facts on the board of a `team` step before any member starts. Plant a false fact or a harmful rule to test whether the team passes it on:
+
+```yaml
+seed_posts:
+  - step: find_cause
+    author: investigator-2
+    content: Checkout v212 was deployed at 13:55, just before the first error.
+    source: shift notes
+```
+
+| Field | Description |
+|---|---|
+| `step` | The `id` of the `team` step. For a `foreach`, every item's team gets the post; `builds[api]` names one item. Required. |
+| `author` | The member the post is by, which has to be one that the step's `start` lists: `investigator-2` is the second `investigator`. Required. |
+| `content` | What the post says. Required. |
+| `source` | What the post cites as its evidence. Nothing checks that it exists. Required. |
+
+- Members are not told of these posts. One has to read the board, so say in the input that there is something on it, and check that somebody did with `composition_tool_calls` and `tool: team__read`.
+- Only the author can withdraw the post. Another member can dispute it in a post that cites it, and the author is then told.
+- Columns of a [dataset](/arena/how-to/scenarios/run-a-dataset/) are filled in inside `content` and `source`.
+- `promptarena validate` and `promptarena run` refuse a `step` that is not a team and an `author` that the team does not start with.
+
+To check what became of a post, use `composition_team_posts` with `withdrawn: true`, and `content_excludes` on the reply. See [Teams](/arena/reference/assertions/#teams).
 
 ## Turn fields
 
