@@ -80,7 +80,7 @@ func TestGenerateSelfplayText_PassesTurnOverrides(t *testing.T) {
 	gen := &optsCapturingGenerator{}
 	turn := &arenaconfig.TurnDefinition{UserTemp: 0.95, Seed: 3}
 
-	_, _, err := generateSelfplayText(context.Background(), gen, nil, "s1", 2, 0, turn)
+	_, _, err := generateSelfplayText(context.Background(), gen, nil, "s1", 0, selfplayTurnOptions(turn, 2))
 	require.NoError(t, err)
 
 	require.NotNil(t, gen.opts)

@@ -4291,7 +4291,7 @@
         },
         "client": {
           "$ref": "#/$defs/ClientConfig",
-          "description": "Client simulates the user's side: the browser, phone or app that answers\nthe agent's client-mode tools. Not for duplex scenarios."
+          "description": "Client simulates the user's side: the browser, phone or app that answers\nthe agent's client-mode tools, in text and voice scenarios."
         },
         "voice": {
           "type": "string",

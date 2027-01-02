@@ -15,12 +15,21 @@ spec:
     # a key; use a real model for real runs.
     - file: providers/mock-persona.yaml
       group: selfplay
+    # The agent of the voice scenario, and the voice its customer speaks in.
+    - file: providers/mock-duplex.yaml
+      group: voice
+    - file: providers/mock-tts.yaml
+
+  voices:
+    - id: customer
+      provider: mock-tts
 
   scenarios:
     - file: scenarios/consent-grant.scenario.yaml
     - file: scenarios/consent-deny.scenario.yaml
     - file: scenarios/moving-customer.scenario.yaml
     - file: scenarios/question-card.scenario.yaml
+    - file: scenarios/voice-question-card.scenario.yaml
 
   tools:
     - file: tools/get_location.tool.yaml

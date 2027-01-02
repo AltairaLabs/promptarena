@@ -89,6 +89,8 @@ type Session struct {
 	// calls lets one call run at a time, as one user or device would, so
 	// parallel tool calls can't lose each other's changes.
 	calls sync.Mutex
+	// running is held by every call until it is recorded, for Restart to wait on.
+	running sync.RWMutex
 
 	mu      sync.Mutex
 	answer  func(Question) (json.RawMessage, types.CostInfo, error)
@@ -96,6 +98,8 @@ type Session struct {
 	earlier []Answered
 	costs   []types.CostInfo
 	errs    []error
+	// used says the client itself was called or changed in the run.
+	used bool
 	// calling is the tool the client is running, clock its timeout, and turn
 	// the context of the turn it runs in.
 	calling string
@@ -136,6 +140,51 @@ func (s *Session) BeginTurn(ctx context.Context, answer AnswerFunc) {
 	}
 }
 
+// restarter is a client that can go back to how it started.
+type restarter interface{ Restart() }
+
+// CanRestart reports whether the run can start again with the client as it was
+// at first: when the client can go back, or nothing has touched it yet. A nil
+// Session, a run without a client, always can.
+func (s *Session) CanRestart() bool {
+	if s == nil {
+		return true
+	}
+	if _, ok := s.client.(restarter); ok {
+		return true
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	return !s.used
+}
+
+// Restart forgets what happened on the client, for a run that starts again. It
+// keeps what the persona's answers cost, which was spent. It waits for calls
+// still running, so stop the turn they run in first. Call it only when
+// CanRestart. It does nothing on a nil Session.
+func (s *Session) Restart() {
+	if s == nil {
+		return
+	}
+	s.running.Lock()
+	defer s.running.Unlock()
+	if c, ok := s.client.(restarter); ok {
+		c.Restart()
+	}
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.answer, s.turn = nil, nil
+	s.events, s.earlier, s.errs = nil, nil, nil
+	s.shown, s.shownBefore = "", ""
+}
+
+// use notes that the client is about to be called or changed.
+func (s *Session) use() {
+	s.mu.Lock()
+	defer s.mu.Unlock()
+	s.used = true
+}
+
 // Apply makes the changes a turn's client_state asks for.
 func (s *Session) Apply(ctx context.Context, changes map[string]any) error {
 	if len(changes) == 0 {
@@ -143,6 +192,7 @@ func (s *Session) Apply(ctx context.Context, changes map[string]any) error {
 	}
 	s.calls.Lock()
 	defer s.calls.Unlock()
+	s.use()
 	if err := s.client.SetState(ctx, changes); err != nil {
 		return s.fail(Misuse(fmt.Errorf("client_state: %w", err)))
 	}
@@ -291,6 +341,8 @@ func Misuse(err error) error { return misuseError{err} }
 func (s *Session) call(
 	ctx context.Context, d *tools.ToolDescriptor, c tools.ToolCall,
 ) (*tools.ToolExecutionResult, error) {
+	s.running.RLock()
+	defer s.running.RUnlock()
 	e := &Event{Tool: d.Name, Args: jsonValue(c.Args)}
 	res, err := s.route(ctx, d, c, e)
 	var toolErr *ToolError
@@ -344,7 +396,7 @@ func (s *Session) route(
 func (s *Session) callClient(ctx context.Context, d *tools.ToolDescriptor, args json.RawMessage) (Result, error) {
 	s.mu.Lock()
 	callCtx, clock := newCallClock(ctx, s.turn, d)
-	s.calling, s.clock = d.Name, clock
+	s.calling, s.clock, s.used = d.Name, clock, true
 	s.mu.Unlock()
 	defer func() {
 		s.mu.Lock()

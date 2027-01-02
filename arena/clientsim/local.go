@@ -17,6 +17,7 @@ import (
 // set it as the scenario's client block says.
 type Local struct {
 	tools map[string]arenaconfig.ClientToolConfig
+	start map[string]any
 
 	mu    sync.Mutex
 	state map[string]any
@@ -33,7 +34,7 @@ func NewLocal(cfg *arenaconfig.ClientConfig) *Local {
 		tc.Sets = cloneMap(tc.Sets)
 		plain[name] = tc
 	}
-	return &Local{tools: plain, state: cloneMap(cfg.State)}
+	return &Local{tools: plain, start: cloneMap(cfg.State), state: cloneMap(cfg.State)}
 }
 
 // Serves reports whether the scenario says what the tool returns or sets.
@@ -99,6 +100,13 @@ func (l *Local) SetState(_ context.Context, changes map[string]any) error {
 	defer l.mu.Unlock()
 	maps.Copy(l.state, cloneMap(changes))
 	return nil
+}
+
+// Restart puts the client back in the state it started from.
+func (l *Local) Restart() {
+	l.mu.Lock()
+	defer l.mu.Unlock()
+	l.state = cloneMap(l.start)
 }
 
 // Close does nothing: the client holds only memory.

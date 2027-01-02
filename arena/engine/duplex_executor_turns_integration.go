@@ -146,10 +146,16 @@ func (de *DuplexConversationExecutor) processTurnIterations(
 		de.emitTurnStarted(args.emitter, args.state.logicalTurnIdx, turn.Role, args.req.Scenario.ID)
 
 		selfplayTurnNum := iteration + 1
-		err := de.processSingleDuplexTurn(
-			ctx, args.req, turn, args.state.logicalTurnIdx, selfplayTurnNum,
-			args.baseDir, args.inputChan, args.outputChan,
-		)
+		var err error
+		if iteration == 0 {
+			err = applyClientState(ctx, args.req, turn)
+		}
+		if err == nil {
+			err = de.processSingleDuplexTurn(
+				ctx, args.req, turn, args.state.logicalTurnIdx, selfplayTurnNum,
+				args.baseDir, args.inputChan, args.outputChan,
+			)
+		}
 
 		if err != nil {
 			de.handleTurnError(err, args, turn, scenarioTurnIdx, iteration, turnsToExecute)
@@ -313,6 +319,7 @@ func (de *DuplexConversationExecutor) processSingleDuplexTurn(
 	//   2. Text content with no audio parts → run through TTS (scripted-text)
 	//   3. Empty → error
 	if turn.Role == "user" {
+		req.Client.BeginTurn(ctx, nil) // no persona is there to answer a client tool
 		if turnHasAudioPart(turn) {
 			return de.streamAudioTurn(ctx, turn, baseDir, inputChan, outputChan)
 		}
@@ -692,11 +699,26 @@ func (de *DuplexConversationExecutor) processSelfPlayDuplexTurn(
 	// context into the LLM's output ("stuff that isn't in the prompt").
 	history := selfplayHistoryView(de.getConversationHistory(ctx, req))
 
-	generatedText, textResult, err := generateSelfplayText(
-		ctx, textGen, history, req.Scenario.ID, selfplayTurnNum, turnIdx, turn)
+	opts := selfplayTurnOptions(turn, selfplayTurnNum)
+	err = turnexecutors.ShowClient(ctx, req.Client, opts)
 	if err != nil {
 		return err
 	}
+	generatedText, textResult, err := generateSelfplayText(ctx, textGen, history, req.Scenario.ID, turnIdx, opts)
+	if err != nil {
+		return err
+	}
+	// The persona fills in what the app shows it in writing, and nothing of it
+	// is spoken. It saw its own message as it wrote it, before any transforms.
+	turnexecutors.BeginPersonaTurn(ctx, req.Client, &turnexecutors.PersonaTurn{
+		Persona:    turn.Persona,
+		ScenarioID: req.Scenario.ID,
+		Generator: func() (selfplay.Generator, error) {
+			return de.selfPlayRegistry.GetContentGenerator(turn.Role, turn.Persona)
+		},
+		Seen:    append(history, types.Message{Role: roleUser, Content: generatedText}),
+		Options: selfplayTurnOptions(turn, selfplayTurnNum),
+	})
 
 	turnMeta := de.buildSelfplayTurnMeta(turn, selfplayTurnNum, textResult)
 
@@ -740,24 +762,29 @@ func (de *DuplexConversationExecutor) wireSelfplayRubric(textGen selfplay.Genera
 	}
 }
 
-// generateSelfplayText runs the selfplay text generator for one turn and
-// validates that it produced non-empty content. The selfplay turn number is
-// forwarded so the mock provider selects the correct canned response. Returns
-// the generated text and the raw execution result (for metadata extraction).
-func generateSelfplayText(
-	ctx context.Context,
-	textGen selfplay.Generator,
-	history []types.Message,
-	scenarioID string,
-	selfplayTurnNum, turnIdx int,
-	turn *arenaconfig.TurnDefinition,
-) (string, *pipeline.ExecutionResult, error) {
-	opts := &selfplay.GeneratorOptions{
+// selfplayTurnOptions are the persona's generation options for one turn. The
+// selfplay turn number is forwarded so the mock provider selects the correct
+// canned response.
+func selfplayTurnOptions(turn *arenaconfig.TurnDefinition, selfplayTurnNum int) *selfplay.GeneratorOptions {
+	return &selfplay.GeneratorOptions{
 		SelfplayTurnIndex: selfplayTurnNum,
 		Temperature:       positiveFloat32OrNil(turn.UserTemp),
 		Seed:              seedOrNil(turn.Seed),
 		Variables:         &map[string]string{selfplay.VarExchange: strconv.Itoa(selfplayTurnNum)},
 	}
+}
+
+// generateSelfplayText runs the selfplay text generator for one turn and
+// validates that it produced non-empty content. Returns the generated text and
+// the raw execution result (for metadata extraction).
+func generateSelfplayText(
+	ctx context.Context,
+	textGen selfplay.Generator,
+	history []types.Message,
+	scenarioID string,
+	turnIdx int,
+	opts *selfplay.GeneratorOptions,
+) (string, *pipeline.ExecutionResult, error) {
 	textResult, err := textGen.NextUserTurn(ctx, history, scenarioID, opts)
 	if err != nil {
 		return "", nil, fmt.Errorf("failed to generate text for turn %d: %w", turnIdx, err)

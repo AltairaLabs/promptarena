@@ -1,0 +1,11 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Provider
+metadata:
+  name: mock-duplex
+spec:
+  id: mock-duplex
+  type: mock
+  model: mock-model
+  additional_config:
+    mock_config: mock-responses.yaml
+    auto_respond: true # replies each time the customer stops speaking

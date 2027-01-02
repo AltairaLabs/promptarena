@@ -1,0 +1,9 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Provider
+metadata:
+  name: mock-tts
+spec:
+  id: mock-tts
+  type: mock
+  role: tts
+  sample_rate: 24000
