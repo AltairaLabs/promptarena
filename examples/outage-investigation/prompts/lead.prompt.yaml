@@ -15,3 +15,10 @@ spec:
     of the database. Name a deploy as the cause only when facts on the board
     support it. The service that shows the errors is often not the one that
     causes them.
+
+    A query on the production database may need approval. Have it run once, and
+    do not ask for it again when it was refused.
+
+    Wait only while an investigator still works on a task. When all have
+    reported, propose the cause or give out another task: if everybody waits,
+    the investigation ends without a result.

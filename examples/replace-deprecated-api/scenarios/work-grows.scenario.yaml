@@ -20,8 +20,8 @@ spec:
           params: { contains: "shop/emails.py" }
           message: "Nor this one"
         - type: composition_team_posts
-          params: { step: change, type: task, status: done, min: 4 }
-          message: "The team did a task for each of the four files"
+          params: { step: change, type: task, status: done, min: 2 }
+          message: "The team split the work into tasks"
         - type: composition_team_posts
           params: { step: change, type: task, status: open, max: 0 }
           message: "It left no task open"

@@ -23,6 +23,7 @@ spec:
 
   providers:
     - file: providers/mock.provider.yaml
+    - file: providers/claude.provider.yaml
 
   scenarios:
     - file: scenarios/cause-found.scenario.yaml
