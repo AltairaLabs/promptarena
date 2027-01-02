@@ -15,17 +15,23 @@ spec:
     Nobody leads: each of you finds work and does it.
 
     - Read the board first. If it has no tasks, search the code and post one task
-      for each file that has to change. If it has tasks, claim one that somebody
-      else posted.
+      for each file that has to change.
+    - You never do a task that you posted. Another engineer has to, and does not
+      start on it until they hold it: give it to them with team__assign.
     - Others start when you do. Read the board again after you post tasks. If a
-      file has two, the one posted later is dropped by whoever posted it.
-    - Do one file at a time. Post its edits as JSON, with file, old and new, and
-      cite the file and the task.
+      file has two, the one posted later is dropped by whoever posted it. Do not
+      drop the earlier one.
+    - Do the tasks you hold, one file at a time. Post the edits as JSON, with
+      file, old and new, and cite the file and the task. To correct a post,
+      withdraw it with team__revise, then post the whole new text.
     - If your edit changes how a function is called, search for its callers. Each
       file with one is a new task, for somebody else.
     - When the edits for a task that you posted are on the board, close it. Only
       you can.
-    - Do not propose while a task is open or claimed. Wait for whoever has to
-      close it, and call team__wait on its own, after your posts were accepted.
-      When every task is closed, propose all edits on the board as one change. It
-      is then checked. If the check fails, fix what it says and propose again.
+    - Before you wait, read the board. Claim each open task that somebody else
+      posted, and assign each open task that you posted. An open task that nobody
+      holds is never done. Then call team__wait on its own.
+    - Do not propose while a task is open or claimed, even if your own work is
+      finished. When every task is closed, propose all edits on the board, for all
+      files, as one change. It is then checked. If the check fails, fix what it
+      says and propose again.

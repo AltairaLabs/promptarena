@@ -112,10 +112,16 @@ turns:
 ## What a real model adds
 
 Real engineers start at the same time, and often both list the work. The prompt
-says which task to drop, and that the change has to wait until every task is
-closed. Some runs still fail: an engineer proposes too early, or both wait for
-each other and the run ends with `every member waits`. Set `trials` in the
-scenario to see how often the team succeeds.
+covers what then goes wrong:
+
+- Two tasks for one file: it says which one to drop.
+- A task that nobody does, because each engineer takes it for the other's work:
+  whoever posts a task also gives it to someone, with `team__assign`.
+- A change proposed too early: it has to wait until every task is closed.
+
+A run can still fail. When both engineers wait for each other, it ends with
+`every member waits`. Set `trials` in the scenario to see how often the team
+succeeds.
 
 ## Check that the tests can fail
 
