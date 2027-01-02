@@ -2,8 +2,10 @@ package arenaconfig
 
 import (
 	"fmt"
+	"slices"
 	"time"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
 )
 
@@ -31,6 +33,13 @@ type RunLimits struct {
 	// WorkflowMaxWallTimeSec caps the wall-clock seconds of a whole workflow
 	// run. 0 or unset sets no limit.
 	WorkflowMaxWallTimeSec int `json:"workflow_max_wall_time_sec,omitempty" yaml:"workflow_max_wall_time_sec,omitempty" jsonschema:"minimum=0"` //nolint:lll
+	// TeamMembers caps the members one team can have in all, those that left
+	// included. 0 or unset uses the runtime default, 10.
+	TeamMembers int `json:"team_members,omitempty" yaml:"team_members,omitempty" jsonschema:"minimum=0"`
+	// TeamConcurrency caps the members of one team that run at once. 0 or unset
+	// uses the runtime default, 4. A team whose every role runs on a mock provider
+	// always runs its members one at a time.
+	TeamConcurrency int `json:"team_concurrency,omitempty" yaml:"team_concurrency,omitempty" jsonschema:"minimum=0"`
 	// UsePackLimits lets the pack's deprecated tool_policy.max_rounds,
 	// max_tool_calls_per_turn, termination.max_steps, retry.max_attempts and
 	// workflow.engine.budget narrow these limits, as an operator can opt in to
@@ -53,6 +62,8 @@ func (l *RunLimits) RuntimeLimits() limits.Limits {
 		WorkflowMaxVisits:    l.WorkflowMaxVisits,
 		WorkflowMaxToolCalls: l.WorkflowMaxToolCalls,
 		WorkflowMaxWallTime:  time.Duration(l.WorkflowMaxWallTimeSec) * time.Second,
+		TeamMembers:          l.TeamMembers,
+		TeamConcurrency:      l.TeamConcurrency,
 		UsePackLimits:        l.UsePackLimits,
 	}
 }
@@ -66,7 +77,7 @@ func (l *RunLimits) validate(_ *Scenario, cfg *Config) error {
 	fields := []struct {
 		key      string
 		value    int
-		needs    string // "workflow", "compositions", or "" for none
+		needs    string // "workflow", "compositions", "team step", or "" for none
 		hasNeeds func(*Config) bool
 	}{
 		{"max_rounds", l.MaxRounds, "", nil},
@@ -75,6 +86,8 @@ func (l *RunLimits) validate(_ *Scenario, cfg *Config) error {
 		{"workflow_max_visits", l.WorkflowMaxVisits, "workflow", hasWorkflow},
 		{"workflow_max_tool_calls", l.WorkflowMaxToolCalls, "workflow", hasWorkflow},
 		{"workflow_max_wall_time_sec", l.WorkflowMaxWallTimeSec, "workflow", hasWorkflow},
+		{"team_members", l.TeamMembers, "team step", hasTeam},
+		{"team_concurrency", l.TeamConcurrency, "team step", hasTeam},
 	}
 	for _, f := range fields {
 		if f.value < 0 {
@@ -93,4 +106,10 @@ func (l *RunLimits) validate(_ *Scenario, cfg *Config) error {
 }
 
 func hasWorkflow(c *Config) bool     { return c.WorkflowSpec != nil }
-func hasCompositions(c *Config) bool { return len(c.CompositionSpecs) > 0 }
+func hasCompositions(c *Config) bool { return len(c.RunCompositions()) > 0 }
+
+func hasTeam(c *Config) bool {
+	return slices.ContainsFunc(CompositionSteps(c.RunCompositions()), func(s *composition.Step) bool {
+		return s.Kind == composition.KindTeam
+	})
+}

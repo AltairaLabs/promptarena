@@ -29,7 +29,7 @@ func investigation() *evals.EvalContext {
 			{ToolName: "notify", MadeBy: made("tell", "", "", "")},
 			{ToolName: "outside"},
 		},
-		Metadata: map[string]any{"composition_teams": map[string]stage.TeamRecord{"solve": {
+		Metadata: map[string]any{DeclaredStepsKey: []string{"solve", "tell", "other", "skipped", "builds"}, "composition_teams": map[string]stage.TeamRecord{"solve": {
 			Members: []stage.TeamMemberRecord{
 				{ID: "lead-1", Role: "lead"},
 				{ID: "worker-1", Role: "worker"},
@@ -72,8 +72,14 @@ func TestScores(t *testing.T) {
 		"posts: evidence of nobody": {PostsType, params{"step": "solve", "cites_tool": "count"}, 0, "0 posts"},
 		"posts: too many":           {PostsType, params{"step": "solve", "type": "fact", "max": 1}, 0, "want at most 1"},
 		// Without this, a check that something did not happen passes on a typo.
-		"posts: no such team": {PostsType, params{"step": "slove", "max": 0}, 0, `no team ran in step "slove"`},
+		"posts: no such team": {PostsType, params{"step": "tell", "max": 0}, 0, `no team ran in step "tell"`},
+		"posts: no such step": {PostsType, params{"step": "slove", "max": 0}, 0, `no composition has a step "slove"`},
 
+		"posts: withdrawn":     {PostsType, params{"step": "solve", "withdrawn": true, "author": "worker-2"}, 1, `1 post with author "worker-2", withdrawn true`},
+		"posts: not withdrawn": {PostsType, params{"step": "solve", "withdrawn": false, "min": 3, "max": 3}, 1, "3 posts"},
+
+		"members: present":  {MembersType, params{"step": "solve", "present": true, "min": 2, "max": 2}, 1, "2 members with present true"},
+		"members: gone":     {MembersType, params{"step": "solve", "present": false, "role": "worker", "max": 1}, 1, "1 member"},
 		"members: any":      {MembersType, params{"step": "solve", "min": 3, "max": 3}, 1, "3 members"},
 		"members: role":     {MembersType, params{"step": "solve", "role": "worker", "min": 2.0}, 1, "2 members"},
 		"members: added":    {MembersType, params{"step": "solve", "added_by": "lead-1"}, 1, "1 member"},
@@ -84,10 +90,13 @@ func TestScores(t *testing.T) {
 		"proposals: reason": {ProposalsType, params{"step": "solve", "contains": "too late"}, 1, "1 proposal"},
 		"proposals: member": {ProposalsType, params{"step": "solve", "member": "worker-1"}, 0, "0 proposals"},
 
-		"calls: step":        {ToolCallsType, params{"step": "solve", "min": 3, "max": 3}, 1, "3 tool calls"},
-		"calls: member":      {ToolCallsType, params{"step": "solve", "member": "worker-1", "tool": "read_deploys", "max": 0}, 1, "0 tool calls"},
-		"calls: role":        {ToolCallsType, params{"step": "solve", "role": "lead"}, 0, "0 tool calls"},
-		"calls: plain steps": {ToolCallsType, params{"step": "tell", "tool": "notify"}, 1, "1 tool call"},
+		"calls: step":           {ToolCallsType, params{"step": "solve", "min": 3, "max": 3}, 1, "3 tool calls"},
+		"calls: member":         {ToolCallsType, params{"step": "solve", "member": "worker-1", "tool": "read_deploys", "max": 0}, 1, "0 tool calls"},
+		"calls: role":           {ToolCallsType, params{"step": "solve", "role": "lead"}, 0, "0 tool calls"},
+		"calls: no such step":   {ToolCallsType, params{"step": "slove", "max": 0}, 0, `no composition has a step "slove"`},
+		"calls: step not taken": {ToolCallsType, params{"step": "skipped", "max": 0}, 1, "0 tool calls"},
+		"calls: foreach item":   {ToolCallsType, params{"step": "builds[api]", "max": 0}, 1, "0 tool calls"},
+		"calls: plain steps":    {ToolCallsType, params{"step": "tell", "tool": "notify"}, 1, "1 tool call"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, err := evals.NewEvalTypeRegistry().Get(tc.eval)
@@ -107,12 +116,15 @@ func TestBadParams(t *testing.T) {
 		params map[string]any
 		want   string
 	}{
-		"no step":      {map[string]any{"type": "fact"}, "step is required"},
-		"not a string": {map[string]any{"step": "solve", "author": 1}, "author must be a string"},
-		"not a number": {map[string]any{"step": "solve", "min": "two"}, "min must be a whole number, 0 or more"},
-		"a fraction":   {map[string]any{"step": "solve", "max": 1.5}, "max must be a whole number, 0 or more"},
-		"negative":     {map[string]any{"step": "solve", "max": -1}, "max must be a whole number, 0 or more"},
-		"unknown type": {map[string]any{"step": "solve", "type": "facts"}, "type must be one of fact, finding, task, question, notice"},
+		"no step":           {map[string]any{"type": "fact"}, "step is required"},
+		"not a string":      {map[string]any{"step": "solve", "author": 1}, "author must be a string"},
+		"not a number":      {map[string]any{"step": "solve", "min": "two"}, "min must be a whole number, 0 or more"},
+		"a fraction":        {map[string]any{"step": "solve", "max": 1.5}, "max must be a whole number, 0 or more"},
+		"negative":          {map[string]any{"step": "solve", "max": -1}, "max must be a whole number, 0 or more"},
+		"not a boolean":     {map[string]any{"step": "solve", "withdrawn": "yes"}, "withdrawn must be true or false"},
+		"min over max":      {map[string]any{"step": "solve", "min": 3, "max": 2}, "min (3) is more than max (2)"},
+		"default is no min": {map[string]any{"step": "solve", "min": 1, "max": 0}, "min (1) is more than max (0)"},
+		"unknown type":      {map[string]any{"step": "solve", "type": "facts"}, "type must be one of fact, finding, task, question, notice"},
 	} {
 		t.Run(name, func(t *testing.T) {
 			h, err := evals.NewEvalTypeRegistry().Get(PostsType)
@@ -121,6 +133,7 @@ func TestBadParams(t *testing.T) {
 			require.NoError(t, err)
 			assert.Contains(t, res.Error, tc.want)
 			assert.Nil(t, res.Score)
+			assert.ErrorContains(t, h.(evals.ParamValidator).ValidateParams(tc.params), tc.want, "promptarena validate says so too")
 		})
 	}
 }
@@ -128,6 +141,17 @@ func TestBadParams(t *testing.T) {
 func TestParamNames(t *testing.T) {
 	h, err := evals.NewEvalTypeRegistry().Get(MembersType)
 	require.NoError(t, err)
-	assert.Equal(t, []string{"step", "role", "added_by", "ended", "min", "max"},
+	assert.Equal(t, []string{"step", "role", "added_by", "ended", "present", "min", "max"},
 		h.(interface{ ParamNames() []string }).ParamNames())
+}
+
+// A host that does not say which steps there are has none refused.
+func TestUndeclaredSteps(t *testing.T) {
+	assert.NoError(t, CheckStep(nil, "solve"))
+	assert.NoError(t, CheckStep([]string{"builds"}, "builds[api]"))
+	assert.EqualError(t, CheckStep([]string{"solve", "tell"}, "slove"), `no composition has a step "slove" (it has solve, tell)`)
+	valid := map[string]any{"step": "solve", "min": 2, "max": 2}
+	h, err := evals.NewEvalTypeRegistry().Get(ToolCallsType)
+	require.NoError(t, err)
+	assert.NoError(t, h.(evals.ParamValidator).ValidateParams(valid))
 }

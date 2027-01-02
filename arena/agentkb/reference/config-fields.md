@@ -352,6 +352,8 @@ Fields under `spec`:
 | `agent_step_max_rounds` | integer |  | AgentStepMaxRounds caps the tool-call rounds in one composition agent step. 0 or unset uses the runtime default, the value of max_rounds. |
 | `max_rounds` | integer |  | MaxRounds caps the tool-call rounds in one turn. 0 or unset uses the runtime default, 50. |
 | `retry_attempts` | integer |  | RetryAttempts caps the attempts for a composition step that declares retry. 0 or unset uses the runtime default, 3. |
+| `team_concurrency` | integer |  | TeamConcurrency caps the members of one team that run at once. 0 or unset uses the runtime default, 4. A team whose every role runs on a mock provider always runs its members one at a time. |
+| `team_members` | integer |  | TeamMembers caps the members one team can have in all, those that left included. 0 or unset uses the runtime default, 10. |
 | `use_pack_limits` | boolean |  | UsePackLimits lets the pack's deprecated tool_policy.max_rounds, max_tool_calls_per_turn, termination.max_steps, retry.max_attempts and workflow.engine.budget narrow these limits, as an operator can opt in to in production. |
 | `workflow_max_tool_calls` | integer |  | WorkflowMaxToolCalls caps the tool calls across a whole workflow run. 0 or unset sets no limit. |
 | `workflow_max_visits` | integer |  | WorkflowMaxVisits caps the total state visits of a workflow run, across all states. 0 or unset uses the runtime default, 100. |

@@ -15,6 +15,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/providers"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/providers/mock"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/tools"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/types"
@@ -179,12 +180,34 @@ func TestStepHookRegistries_RolesOfATeam(t *testing.T) {
 // Scripted members have to run one at a time, or the same script gives another
 // run each time.
 func TestCompositionLimits_ScriptedTeamsRunInOrder(t *testing.T) {
-	sc := &arenaconfig.Scenario{ID: "sc", Limits: &arenaconfig.RunLimits{MaxRounds: 7}}
+	scripted := mock.NewProvider("m", "m", false)
+	live := &liveProvider{}
+	e := NewPipelineExecutor(nil, nil)
+	e.SetProviderBinding(keyBinding{"scripted": scripted, "live": live})
+	sc := &arenaconfig.Scenario{ID: "sc", Limits: &arenaconfig.RunLimits{MaxRounds: 7, TeamConcurrency: 3}}
+	solve := &composition.Step{ID: "solve", Kind: composition.KindTeam, Roles: []string{"lead", "worker"}}
 
-	scripted := compositionLimits(&TurnRequest{Provider: mock.NewProvider("m", "m", false), Scenario: sc})
-	assert.Equal(t, 1, scripted.TeamConcurrency)
-	assert.Equal(t, 7, scripted.MaxRounds)
-
-	real := compositionLimits(&TurnRequest{Scenario: sc})
-	assert.Equal(t, 0, real.TeamConcurrency, "a real model has the runtime's default")
+	for name, tc := range map[string]struct {
+		provider providers.Provider
+		roles    map[string]string
+		want     int
+	}{
+		"the scenario's provider is the mock":  {scripted, nil, 1},
+		"the scenario's provider is a model":   {live, nil, 3},
+		"every role names the mock":            {live, map[string]string{"lead": "scripted", "worker": "scripted"}, 1},
+		"one role names the mock":              {live, map[string]string{"worker": "scripted"}, 3},
+		"a role names a model beside the mock": {scripted, map[string]string{"worker": "live"}, 3},
+	} {
+		t.Run(name, func(t *testing.T) {
+			got := e.compositionLimits(&TurnRequest{
+				Provider: tc.provider, Scenario: sc, PromptProviders: tc.roles,
+				ActiveComposition: &composition.Composition{Version: 1, Steps: []*composition.Step{solve}},
+			})
+			assert.Equal(t, tc.want, got.TeamConcurrency)
+			assert.Equal(t, 7, got.MaxRounds)
+		})
+	}
 }
+
+// liveProvider is no mock.
+type liveProvider struct{ providers.Provider }

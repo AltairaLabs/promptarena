@@ -390,15 +390,39 @@ func scenarioLimits(scenario *arenaconfig.Scenario) limits.Limits {
 	return scenario.Limits.RuntimeLimits()
 }
 
-// compositionLimits returns the scenario's limits for a composition. Scripted
-// members of a team run one at a time, so that a script plays out the same way
-// every time.
-func compositionLimits(req *TurnRequest) limits.Limits {
+// compositionLimits returns the scenario's limits for a composition. When every
+// member of its teams is scripted they run one at a time, so that a script plays
+// out the same way every time. A real model among them never does.
+func (e *PipelineExecutor) compositionLimits(req *TurnRequest) limits.Limits {
 	l := scenarioLimits(req.Scenario)
-	if isMockProvider(req.Provider) {
+	if scripted, live := e.stepProviders(req, true); scripted && !live {
 		l.TeamConcurrency = 1
 	}
 	return l
+}
+
+// stepProviders reports whether any step of the turn's composition runs on a mock
+// provider, and whether any runs on another. With teams, it looks at the roles of
+// teams alone. A provider that cannot be resolved counts as neither: the step
+// reports it.
+func (e *PipelineExecutor) stepProviders(req *TurnRequest, teams bool) (scripted, live bool) {
+	resolve := e.stepProviderResolver(req)
+	look := func(step *composition.Step) {
+		if prov, err := resolve(step); err == nil {
+			mocked := isMockProvider(prov)
+			scripted, live = scripted || mocked, live || !mocked
+		}
+	}
+	all := arenaconfig.CompositionSteps(map[string]*composition.Composition{"": req.ActiveComposition})
+	for _, step := range all {
+		for _, role := range step.Roles {
+			look(&composition.Step{PromptTask: role})
+		}
+		if !teams && (step.Kind == composition.KindPrompt || step.Kind == composition.KindAgent) {
+			look(step)
+		}
+	}
+	return scripted, live
 }
 
 // rawToolPolicy is the scenario's host tool policy before its limits are
@@ -662,7 +686,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 	// into composition sub-pipelines so the mock provider can key per-step
 	// responses against the right scenario.
 	baseMetadata := map[string]interface{}{}
-	if req.Scenario != nil && req.Scenario.ID != "" && isMockProvider(req.Provider) {
+	if scripted, _ := e.stepProviders(req, false); scripted && req.Scenario != nil && req.Scenario.ID != "" {
 		baseMetadata["mock_scenario_id"] = req.Scenario.ID
 	}
 	deps := stage.CompositionExecutorDeps{
@@ -686,7 +710,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		// Limits to each step itself, and an agent step's rounds are the lower of
 		// this policy's MaxRounds and agent_step_max_rounds.
 		ToolPolicy: rawToolPolicy(req.Scenario),
-		Limits:     compositionLimits(req),
+		Limits:     e.compositionLimits(req),
 		CallOrigin: CallOriginFor(req.RunID, req.ConversationID),
 		Now:        req.now,
 		// Held until an external turn answers.

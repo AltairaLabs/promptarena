@@ -178,12 +178,14 @@ Write a scenario: the scripted conversation Arena sends to a provider, with the 
    | `max_rounds` | Tool-call rounds in one turn. | 50 |
    | `agent_step_max_rounds` | Tool-call rounds in one composition agent step. A scenario `tool_policy.max_rounds` also caps agent steps, and the lower of the two applies. | The value of `max_rounds` |
    | `retry_attempts` | Attempts for a composition step that declares `retry`. | 3 |
+   | `team_members` | Members one composition `team` can have in all, those that left included. | 10 |
+   | `team_concurrency` | Members of one team that run at once. When every role runs on a mock provider, members always run one at a time. | 4 |
    | `workflow_max_visits` | Entries into workflow states across the whole run. | 100 |
    | `workflow_max_tool_calls` | Tool calls across the whole workflow run. The call that would go past it is refused and the turn stops. | No limit |
    | `workflow_max_wall_time_sec` | Wall-clock seconds for the whole workflow run, checked before each tool call and at each transition. | No limit |
    | `use_pack_limits` | Lets the pack's deprecated limits narrow the values above. | `false` |
 
-   The `agent_step_max_rounds` and `retry_attempts` fields need a composition in the pack, and the `workflow_*` fields need a workflow; `promptarena validate` reports one set without it. A run that stops at a limit fails with `StopReason` (CSV `stop_reason`) set to `budget_exhausted` and a `StopLimit` (CSV `stop_limit`) that names the limit (see [Output formats](/arena/reference/output-formats/#stop-limits)). `promptarena validate` and `packc` warn about pack fields that set limits, including `workflow.engine.budget`, `termination.max_steps` and `retry.max_attempts`.
+   The `agent_step_max_rounds` and `retry_attempts` fields need a composition in the pack, the `team_*` fields need a `team` step, and the `workflow_*` fields need a workflow; `promptarena validate` reports one set without it. A run that stops at a limit fails with `StopReason` (CSV `stop_reason`) set to `budget_exhausted` and a `StopLimit` (CSV `stop_limit`) that names the limit (see [Output formats](/arena/reference/output-formats/#stop-limits)). `promptarena validate` and `packc` warn about pack fields that set limits, including `workflow.engine.budget`, `termination.max_steps` and `retry.max_attempts`.
 
 ## Verify
 
