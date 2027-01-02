@@ -6,6 +6,7 @@ import (
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/limits"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/packspec"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/workflow"
 	"github.com/stretchr/testify/assert"
 	"github.com/stretchr/testify/require"
@@ -15,6 +16,10 @@ import (
 func TestRunLimits_Validate(t *testing.T) {
 	withWorkflow := &Config{WorkflowSpec: &workflow.Spec{}}
 	withComps := &Config{CompositionSpecs: map[string]*composition.Composition{"c": {}}}
+	// The team is in a foreach, in a pack.
+	withTeam := &Config{LoadedCompositions: map[string]*composition.Composition{"c": {Steps: []*composition.Step{
+		{ID: "each", Kind: composition.KindForeach, Step: &packspec.ForeachInnerStep{Kind: composition.KindTeam}},
+	}}}}
 	cases := []struct {
 		name   string
 		limits *RunLimits
@@ -27,6 +32,14 @@ func TestRunLimits_Validate(t *testing.T) {
 		{"workflow keys with workflow", &RunLimits{WorkflowMaxVisits: 5, WorkflowMaxToolCalls: 5,
 			WorkflowMaxWallTimeSec: 5}, withWorkflow, ""},
 		{"composition keys with compositions", &RunLimits{AgentStepMaxRounds: 5, RetryAttempts: 2}, withComps, ""},
+		{"composition keys with a pack's compositions", &RunLimits{AgentStepMaxRounds: 5}, withTeam, ""},
+		{"team keys with a team", &RunLimits{TeamMembers: 5, TeamConcurrency: 2}, withTeam, ""},
+		{"negative team_members", &RunLimits{TeamMembers: -1}, withTeam, "limits.team_members must be >= 0"},
+		{"negative team_concurrency", &RunLimits{TeamConcurrency: -1}, withTeam, "limits.team_concurrency must be >= 0"},
+		{"team_members without a team", &RunLimits{TeamMembers: 5}, withComps,
+			"limits.team_members is set but the config has no team step"},
+		{"team_concurrency without a team", &RunLimits{TeamConcurrency: 5}, &Config{},
+			"limits.team_concurrency is set but the config has no team step"},
 		{"negative max_rounds", &RunLimits{MaxRounds: -1}, &Config{}, "limits.max_rounds must be >= 0"},
 		{"negative agent_step_max_rounds", &RunLimits{AgentStepMaxRounds: -1}, withComps,
 			"limits.agent_step_max_rounds must be >= 0"},
@@ -85,6 +98,8 @@ limits:
   workflow_max_visits: 9
   workflow_max_tool_calls: 10
   workflow_max_wall_time_sec: 11
+  team_members: 12
+  team_concurrency: 3
   use_pack_limits: true
 `
 	var s Scenario
@@ -92,7 +107,7 @@ limits:
 	require.NotNil(t, s.Limits)
 	assert.Equal(t, RunLimits{
 		MaxRounds: 7, AgentStepMaxRounds: 8, RetryAttempts: 2, WorkflowMaxVisits: 9,
-		WorkflowMaxToolCalls: 10, WorkflowMaxWallTimeSec: 11, UsePackLimits: true,
+		WorkflowMaxToolCalls: 10, WorkflowMaxWallTimeSec: 11, TeamMembers: 12, TeamConcurrency: 3, UsePackLimits: true,
 	}, *s.Limits)
 }
 
@@ -102,10 +117,10 @@ func TestRunLimits_RuntimeLimits(t *testing.T) {
 
 	full := &RunLimits{
 		MaxRounds: 1, AgentStepMaxRounds: 2, RetryAttempts: 3, WorkflowMaxVisits: 4,
-		WorkflowMaxToolCalls: 5, WorkflowMaxWallTimeSec: 6, UsePackLimits: true,
+		WorkflowMaxToolCalls: 5, WorkflowMaxWallTimeSec: 6, TeamMembers: 7, TeamConcurrency: 8, UsePackLimits: true,
 	}
 	assert.Equal(t, limits.Limits{
 		MaxRounds: 1, AgentStepMaxRounds: 2, RetryAttempts: 3, WorkflowMaxVisits: 4,
-		WorkflowMaxToolCalls: 5, WorkflowMaxWallTime: 6 * time.Second, UsePackLimits: true,
+		WorkflowMaxToolCalls: 5, WorkflowMaxWallTime: 6 * time.Second, TeamMembers: 7, TeamConcurrency: 8, UsePackLimits: true,
 	}, full.RuntimeLimits())
 }

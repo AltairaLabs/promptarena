@@ -4,6 +4,7 @@ import (
 	"fmt"
 	"maps"
 	"slices"
+	"strings"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
@@ -24,6 +25,39 @@ func StepProviderKey(promptProviders map[string]string, step *composition.Step) 
 		return key
 	}
 	return prompt.RequirementKeyDefault
+}
+
+// CompositionSteps lists, in a stable order, every step compositions declare: also
+// the branches of a parallel, and what a foreach runs for each item.
+func CompositionSteps(compositions map[string]*composition.Composition) []*composition.Step {
+	var all []*composition.Step
+	var add func(steps []*composition.Step)
+	add = func(steps []*composition.Step) {
+		for _, step := range steps {
+			if step != nil {
+				all = append(all, step)
+				add(composition.NestedSteps(step))
+			}
+		}
+	}
+	for _, name := range slices.Sorted(maps.Keys(compositions)) {
+		if comp := compositions[name]; comp != nil {
+			add(comp.Steps)
+		}
+	}
+	return all
+}
+
+// CompositionStepIDs lists the IDs of the steps compositions declare. What a
+// foreach runs has none: it goes by the ID of the foreach and the item.
+func CompositionStepIDs(compositions map[string]*composition.Composition) []string {
+	var ids []string
+	for _, step := range CompositionSteps(compositions) {
+		if !strings.Contains(step.ID, ".") && !slices.Contains(ids, step.ID) {
+			ids = append(ids, step.ID)
+		}
+	}
+	return ids
 }
 
 // CompositionCallSites lists, in a stable order, every prompt and agent step in

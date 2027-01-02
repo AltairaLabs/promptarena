@@ -509,16 +509,18 @@ The others narrow what counts. Something counts when it matches every param give
 | | `status` | What has become of a task: `open`, `claimed`, `done` or `dropped`. |
 | | `cites_tool` | A tool whose call the post cites. |
 | | `contains` | Text in the post. |
+| | `withdrawn` | `true` for posts that their author withdrew. Otherwise, and by default, only the posts that stand count. |
 | `composition_team_members` | `role` | The prompt the member runs. |
 | | `added_by` | The member that added it. |
 | | `ended` | `retired` or `lost`, for a member that left before the team ended. |
+| | `present` | `true` for members that were still in the team when it ended, `false` for those that had left. |
 | `composition_team_proposals` | `member` | The member that proposed the output. |
 | | `gate` | What the gate said: `passed`, `failed`, `held`, `error` or `denied`. |
 | | `contains` | Text in the output, or in what the gate returned. |
 | `composition_tool_calls` | `tool` | The tool. |
 | | `member`, `role` | Who called it, in a `team` step. |
 
-Withdrawn posts don't count. When no team ran in `step`, the three team checks score 0, even with `max: 0`.
+All four score 0 when no composition has a step named `step`, even with `max: 0`, and `promptarena validate` reports it. The three team checks also score 0 when no team ran in `step`. A `min` above `max` is an error.
 
 ### JSON Schema validation
 

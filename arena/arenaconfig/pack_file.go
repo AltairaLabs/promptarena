@@ -116,6 +116,9 @@ func (c *Config) RunEvalDefs() []evals.EvalDef {
 // RunCompositions returns the compositions a run can use: LoadedCompositions,
 // with the config's own CompositionSpecs over them by name.
 func (c *Config) RunCompositions() map[string]*composition.Composition {
+	if c == nil {
+		return nil
+	}
 	if len(c.LoadedCompositions) == 0 {
 		return c.CompositionSpecs
 	}

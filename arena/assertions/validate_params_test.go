@@ -8,6 +8,7 @@ import (
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
 
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 )
 
@@ -154,4 +155,24 @@ func TestValidateConfigAssertionParams_EveryLocation(t *testing.T) {
 		assert.True(t, found, "missing %q in %v", want, f.Errors)
 	}
 	assert.Empty(t, ValidateConfigAssertionParams(nil, evals.NewEvalTypeRegistry()).Errors)
+}
+
+// A check of a step that no composition has can only pass by accident.
+func TestValidateConfigAssertionParams_UnknownStep(t *testing.T) {
+	cfg := scenarioWith(
+		arenaconfig.AssertionConfig{Type: "composition_tool_calls", Params: map[string]any{"step": "solve", "max": 0}},
+		arenaconfig.AssertionConfig{Type: "composition_tool_calls", Params: map[string]any{"step": "slove", "max": 0}},
+		arenaconfig.AssertionConfig{Type: "composition_team_posts", Params: map[string]any{"step": "builds[api]", "min": 3, "max": 2}},
+		arenaconfig.AssertionConfig{Type: "assertion", Params: map[string]any{
+			"eval_type": "composition_team_members", "eval_params": map[string]any{"step": "salve"},
+		}},
+	)
+	cfg.LoadedCompositions = map[string]*composition.Composition{"c": {Steps: []*composition.Step{{ID: "solve"}, {ID: "builds"}}}}
+
+	f := ValidateConfigAssertionParams(cfg, evals.NewEvalTypeRegistry())
+
+	require.Len(t, f.Errors, 3, "%v", f.Errors)
+	assert.Contains(t, f.Errors[0], `no composition has a step "salve" (it has solve, builds)`)
+	assert.Contains(t, f.Errors[1], "min (3) is more than max (2)")
+	assert.Contains(t, f.Errors[2], `no composition has a step "slove"`)
 }

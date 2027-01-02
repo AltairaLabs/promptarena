@@ -223,7 +223,9 @@ func (e *Engine) prepareWorkflowScenario(scenario *arenaconfig.Scenario, runID s
 		rec := stage.NewCompositionRecorder()
 		e.workflowTransExec.SetCompositionRecorder(runID, rec)
 		if orch != nil {
-			orch.SetCompositionMetadataProvider(rec)
+			orch.SetCompositionMetadataProvider(&declaredSteps{
+				CompositionRecorder: rec, ids: arenaconfig.CompositionStepIDs(e.config.RunCompositions()),
+			})
 		}
 	}
 

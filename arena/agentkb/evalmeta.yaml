@@ -433,11 +433,11 @@ handlers:
     score: 0/1
   composition_team_posts:
     level: turn
-    description: Whether a team step (step) has as many posts on its board as min and max allow, at least one by default. author, type, status, cites_tool (a tool whose call the post cites) and contains narrow which posts count. Withdrawn posts do not.
+    description: Whether a team step (step) has as many posts on its board as min and max allow, at least one by default. author, type, status, cites_tool (a tool whose call the post cites) and contains narrow which posts count. withdrawn true counts the posts that were withdrawn, which otherwise do not.
     score: 0/1
   composition_team_members:
     level: turn
-    description: Whether a team step (step) had as many members as min and max allow, at least one by default. role, added_by and ended (retired or lost) narrow which members count.
+    description: Whether a team step (step) had as many members as min and max allow, at least one by default. role, added_by, ended (retired or lost) and present (true or false, in the team when it ended) narrow which members count.
     score: 0/1
   composition_team_proposals:
     level: turn

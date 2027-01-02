@@ -6,6 +6,7 @@ import (
 	"strings"
 
 	"github.com/AltairaLabs/promptarena/v2/arena/arenaconfig"
+	"github.com/AltairaLabs/promptarena/v2/arena/assertions/compositionteam"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 )
@@ -20,6 +21,7 @@ const (
 	pFields     = "fields"
 	pSequence   = "sequence"
 	pMessage    = "message"
+	pStep       = "step"
 	pEvalType   = "eval_type"
 	pEvalParams = "eval_params"
 )
@@ -47,6 +49,8 @@ var paramHints = map[string]string{
 type ParamFindings struct {
 	Errors   []string
 	Warnings []string
+
+	steps []string // those that the config's compositions declare
 }
 
 // ValidateConfigAssertionParams checks the params of every assertion the
@@ -66,6 +70,7 @@ func ValidateConfigAssertionParams(cfg *arenaconfig.Config, registry *evals.Eval
 	if cfg == nil {
 		return f
 	}
+	f.steps = arenaconfig.CompositionStepIDs(cfg.RunCompositions())
 	visit := func(owner, loc string, list []arenaconfig.AssertionConfig) {
 		for i := range list {
 			f.check(owner, loc, list[i].Type, list[i].Params, registry)
@@ -165,6 +170,11 @@ func (f *ParamFindings) check(owner, loc, typ string, params map[string]any, reg
 		inner := evals.StripScoreThresholds(evals.ApplyDefaults(typ, normalized))
 		if verr := pv.ValidateParams(inner); verr != nil {
 			f.Errors = append(f.Errors, fmt.Sprintf("%s: %v", prefix, verr))
+		}
+	}
+	if step, ok := normalized[pStep].(string); ok && step != "" && compositionteam.Reads(handler.Type()) {
+		if serr := compositionteam.CheckStep(f.steps, step); serr != nil {
+			f.Errors = append(f.Errors, fmt.Sprintf("%s: %v", prefix, serr))
 		}
 	}
 }
