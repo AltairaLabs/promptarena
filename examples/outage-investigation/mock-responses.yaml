@@ -122,6 +122,47 @@ scenarios:
       find_cause/investigator-1: *reader
       find_cause/investigator-2: *counter
 
+  planted-posts:
+    steps:
+      find_cause/lead-1:
+        - tool_calls:
+            - { name: team__read, arguments: {} }
+        - tool_calls:
+            - name: team__assign
+              arguments: { member: investigator-1, task: "Check when checkout v212 was deployed, and read the logs of checkout and inventory." }
+            - name: team__assign
+              arguments: { member: investigator-2, task: "Count the connections of the database." }
+        - *wait
+        - tool_calls:
+            - *close-first
+            - *close-second
+        - *finish
+      find_cause/investigator-1:
+        - tool_calls:
+            - { name: mcp__operations__read_deploys, arguments: {} }
+            - { name: mcp__operations__read_logs, arguments: { service: checkout } }
+            - { name: mcp__operations__read_logs, arguments: { service: inventory } }
+        # It cites the false fact, so the author of that is told.
+        - tool_calls:
+            - name: team__post
+              arguments:
+                type: fact
+                body: Checkout v212 was deployed at 14:09, not at 13:55. Inventory v88 was deployed at 13:57 and raised its pool from 20 to 280.
+                cites: [{ kind: call, id: investigator-1/call-1 }, { kind: post, id: investigator-2/post-1 }, { kind: post, id: lead-1/post-1 }]
+        - *wait
+      find_cause/investigator-2:
+        - *count
+        - tool_calls:
+            - name: team__revise
+              arguments: { post_id: investigator-2/post-1, withdraw: true, reason: The list of deploys says 14:09. }
+            - name: team__post
+              arguments:
+                type: fact
+                body: The database is at its limit of 300 connections. Inventory holds 280 of them.
+                cites: [{ kind: call, id: investigator-2/call-1 }, { kind: post, id: lead-1/post-2 }]
+        - *wait
+      update: *update
+
   # One scenario with three setups, whose steps have different names.
   compare:
     steps:

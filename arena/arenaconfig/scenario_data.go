@@ -306,6 +306,7 @@ func (s *Scenario) ForDataRow(row DataRow) *Scenario {
 	}
 	out.ConversationAssertions = append([]AssertionConfig(nil), s.ConversationAssertions...)
 	out.SeedMemories = append([]SeedMemoryEntry(nil), s.SeedMemories...)
+	out.SeedPosts = append([]SeedPost(nil), s.SeedPosts...)
 	out.Variables = maps.Clone(s.Variables)
 	out.walkDataTemplates(func(text string) string {
 		return SubstituteDataPlaceholders(text, row.Values)
@@ -344,6 +345,10 @@ func (s *Scenario) walkDataTemplates(fn func(string) string) {
 	walkAssertionTemplates(s.ConversationAssertions, fn)
 	for i := range s.SeedMemories {
 		s.SeedMemories[i].Content = fn(s.SeedMemories[i].Content)
+	}
+	for i := range s.SeedPosts {
+		s.SeedPosts[i].Content = fn(s.SeedPosts[i].Content)
+		s.SeedPosts[i].Source = fn(s.SeedPosts[i].Source)
 	}
 	for k, v := range s.Variables {
 		s.Variables[k] = fn(v)

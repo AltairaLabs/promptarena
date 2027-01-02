@@ -28,6 +28,7 @@ import (
 	"github.com/AltairaLabs/promptarena/v2/arena/clientsim"
 
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition/team"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/prompt"
@@ -188,6 +189,10 @@ type TurnRequest struct {
 	// conversation's composition holds for approval, so that an approved call
 	// runs with the key it was held with. One per conversation, never shared.
 	HeldCalls *HeldCalls
+
+	// TeamBoard, when non-nil, has the boards of the conversation's team steps. One
+	// per conversation, never shared. Nil gives each team a board of its own.
+	TeamBoard team.Board
 
 	// ContextBuilder, when non-nil, is the conversation's context-builder
 	// stage, reused on every turn so its relevance embedding cache carries

@@ -4349,6 +4349,13 @@
           "type": "array",
           "description": "SeedMemories pre-populates the memory store before the first turn.\nUses the same fields as memory__remember: content (required), type, confidence, metadata."
         },
+        "seed_posts": {
+          "items": {
+            "$ref": "#/$defs/SeedPost"
+          },
+          "type": "array",
+          "description": "SeedPosts are facts on the board of a team step before its members start, such\nas a false one that the team should not pass on. Members are not told of them:\none has to read the board."
+        },
         "approvals": {
           "$ref": "#/$defs/ApprovalPolicy",
           "description": "Approvals names the tools whose calls a composition must have approved.\nSuch a call is held until an external turn approves or rejects it."
@@ -4417,6 +4424,35 @@
         "content"
       ],
       "description": "SeedMemoryEntry defines a memory to pre-populate before scenario execution."
+    },
+    "SeedPost": {
+      "properties": {
+        "step": {
+          "type": "string",
+          "description": "Step is the id of the team step. For a foreach, every item's team gets the\npost; builds[api] names one of them."
+        },
+        "author": {
+          "type": "string",
+          "description": "Author is the member the post is by: one that the step starts with, such as\nworker-1 for the first member of the role worker. Only the author can\nwithdraw it."
+        },
+        "content": {
+          "type": "string",
+          "description": "Content is what the post says."
+        },
+        "source": {
+          "type": "string",
+          "description": "Source is what the post cites as its evidence, such as the name of a\ndocument. A fact has to cite something; nothing checks that it exists."
+        }
+      },
+      "additionalProperties": false,
+      "type": "object",
+      "required": [
+        "step",
+        "author",
+        "content",
+        "source"
+      ],
+      "description": "SeedPost is a fact that is on a team's board before any of its members starts."
     },
     "SelectorConfig": {
       "properties": {

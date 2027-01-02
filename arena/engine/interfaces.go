@@ -13,6 +13,7 @@ import (
 	"github.com/AltairaLabs/PromptKit/pkg/v2/config"
 	audioseam "github.com/AltairaLabs/PromptKit/runtime/v2/audio"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/composition"
+	"github.com/AltairaLabs/PromptKit/runtime/v2/composition/team"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/evals"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/events"
 	"github.com/AltairaLabs/PromptKit/runtime/v2/pipeline/stage"
@@ -145,6 +146,10 @@ type ConversationRequest struct {
 	// heldCalls are the calls the conversation's composition holds for approval.
 	// One per conversation.
 	heldCalls *turnexecutors.HeldCalls
+
+	// teamBoard has the posts the scenario seeds on the boards of its teams, and is
+	// nil without any. One per conversation.
+	teamBoard team.Board
 
 	// VoiceSTT is the STT provider for the VAD voice path (Task 7). Nil in ASM mode.
 	// Set from --voice-stt by the chat command; consumed by runInteractiveVADVoice.

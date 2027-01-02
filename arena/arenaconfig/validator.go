@@ -339,6 +339,9 @@ func (v *ConfigValidator) validateCrossReferences() {
 		if err := scenario.Limits.validate(scenario, v.config); err != nil {
 			v.errors = append(v.errors, fmt.Errorf("scenario %s: %w", id, err))
 		}
+		if err := scenario.validateSeedPosts(v.config); err != nil {
+			v.errors = append(v.errors, fmt.Errorf("scenario %s: %w", id, err))
+		}
 	}
 }
 

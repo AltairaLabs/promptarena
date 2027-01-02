@@ -715,6 +715,7 @@ func (e *PipelineExecutor) appendProviderOrCompositionStage(
 		Now:        req.now,
 		// Held until an external turn answers.
 		ApprovalChecker: approvalChecker(req),
+		TeamBoard:       req.TeamBoard,
 	}
 	if req.HeldCalls != nil {
 		deps.HoldRecorder = req.HeldCalls
