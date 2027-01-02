@@ -92,6 +92,15 @@ func TestClient_Loads(t *testing.T) {
 	assert.EqualValues(t, map[string]any{"location": map[string]any{"lat": 53.8}}, s.Turns[0].ClientState)
 }
 
+func TestClient_LoadsInAVoiceScenario(t *testing.T) {
+	cfg, err := loadClientScenario(t, "  client: {state: {a: 1}}\n  duplex: {timeout: 1m}\n"+scriptedTurn)
+	require.NoError(t, err)
+	s := cfg.LoadedScenarios["s"]
+	require.NotNil(t, s)
+	assert.Equal(t, "1m", s.Duplex.Timeout)
+	assert.EqualValues(t, map[string]any{"a": 1}, s.Client.State)
+}
+
 func TestClient_LoadErrors(t *testing.T) {
 	cases := map[string]struct{ spec, want string }{
 		"not a client tool": {"  client: {tools: {lookup: {returns: 1}}}\n" + scriptedTurn,
@@ -110,8 +119,8 @@ func TestClient_LoadErrors(t *testing.T) {
 			"client.tools.loc: state.pge: no such state"},
 		"persona without self-play": {"  client: {tools: {ask: {answered_by: persona}}}\n" + scriptedTurn,
 			"client.tools.ask: answered_by: persona needs a self-play turn"},
-		"duplex": {"  client: {state: {a: 1}}\n  duplex: {timeout: 1m}\n" + scriptedTurn,
-			"client can't be used with duplex"},
+		"persona without self-play in voice": {"  client: {tools: {ask: {answered_by: persona}}}\n" +
+			"  duplex: {timeout: 1m}\n" + scriptedTurn, "client.tools.ask: answered_by: persona needs a self-play turn"},
 		"search": {"  client: {state: {a: 1}}\n  turns:\n    - {role: shopper, persona: p, objective: " +
 			"{success: [{type: content_includes, params: {patterns: [x]}}], search: {strategy: tree}}}\n",
 			"client can't be used with objective.search"},

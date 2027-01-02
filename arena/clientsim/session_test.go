@@ -269,3 +269,68 @@ func TestSession_SyncExecute(t *testing.T) {
 	require.NoError(t, err)
 	assert.JSONEq(t, `{"lat":51.5,"lng":-0.1}`, string(out))
 }
+
+func TestSession_RestartForgetsAllButCosts(t *testing.T) {
+	s := restartable(t, NewLocal(&arenaconfig.ClientConfig{State: map[string]any{"page": "/home"}}))
+	s.BeginTurn(context.Background(), answering(`{"hours":"9 to 5"}`, 0.5, nil))
+	_, err := s.Executor().Execute(context.Background(), &tools.ToolDescriptor{Name: "ask"}, nil)
+	require.NoError(t, err)
+	require.NoError(t, s.Apply(context.Background(), map[string]any{"page": "/cart", "extra": 1}))
+	s.ShowPersona("the cart")
+	_ = s.fail(Misuse(assert.AnError))
+
+	require.True(t, s.CanRestart())
+	s.Restart()
+	state, err := s.State(context.Background())
+	require.NoError(t, err)
+	assert.Equal(t, map[string]any{"page": "/home"}, state)
+	assert.Empty(t, s.Events())
+	assert.Empty(t, s.Earlier())
+	assert.Empty(t, s.ShownPersona())
+	require.NoError(t, s.Err())
+	require.Len(t, s.Costs(), 1)
+	assert.InDelta(t, 0.5, s.Costs()[0].TotalCost, 1e-9)
+
+	_, err = s.Executor().Execute(context.Background(), &tools.ToolDescriptor{Name: "ask"}, nil)
+	assert.ErrorContains(t, err, "no persona to answer", "the persona of the turn that was stopped is gone")
+}
+
+// A client that can't go back can only start again untouched.
+func TestSession_CanRestart(t *testing.T) {
+	fixed := struct{ Client }{NewLocal(&arenaconfig.ClientConfig{State: map[string]any{"page": "/home"}})}
+	s := restartable(t, fixed)
+	assert.True(t, s.CanRestart())
+	require.NoError(t, s.Apply(context.Background(), map[string]any{"page": "/cart"}))
+	assert.False(t, s.CanRestart())
+
+	var none *Session
+	assert.True(t, none.CanRestart())
+	assert.NotPanics(t, none.Restart)
+}
+
+func TestSession_RestartWaitsForARunningCall(t *testing.T) {
+	s := restartable(t, NewLocal(&arenaconfig.ClientConfig{}))
+	asked := make(chan struct{})
+	ctx, stop := context.WithCancel(context.Background())
+	s.BeginTurn(ctx, func(ctx context.Context, _ Question) (json.RawMessage, types.CostInfo, error) {
+		close(asked)
+		<-ctx.Done()
+		return nil, types.CostInfo{TotalCost: 0.1}, ctx.Err()
+	})
+	go func() {
+		_, _ = s.Executor().Execute(context.Background(), &tools.ToolDescriptor{Name: "ask"}, nil)
+	}()
+	<-asked
+	stop()
+	s.Restart()
+	assert.Empty(t, s.Events(), "the stopped call is not recorded after the restart")
+	require.NoError(t, s.Err())
+	assert.Len(t, s.Costs(), 1)
+}
+
+func restartable(t *testing.T, c Client) *Session {
+	t.Helper()
+	return NewSession(c, &arenaconfig.ClientConfig{Tools: map[string]arenaconfig.ClientToolConfig{
+		"ask": {AnsweredBy: arenaconfig.ClientAnsweredByPersona},
+	}}, nil)
+}

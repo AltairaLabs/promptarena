@@ -252,13 +252,9 @@ func checksWithoutClient(s *Scenario) error {
 	return nil
 }
 
-// validateClientFits rejects what a client can't follow: voice runs, which run
-// tools outside the turn pipeline, and objectives that replay part of a
-// conversation, which would leave the client's state behind.
+// validateClientFits rejects what a client can't follow: objectives that replay
+// part of a conversation, which would leave the client's state behind.
 func validateClientFits(s *Scenario) error {
-	if s.Duplex != nil {
-		return fmt.Errorf("client can't be used with duplex")
-	}
 	for i := range s.Turns {
 		o := s.Turns[i].Objective
 		if o == nil {

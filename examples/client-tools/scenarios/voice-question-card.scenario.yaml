@@ -1,0 +1,46 @@
+apiVersion: promptkit.altairalabs.ai/v1alpha1
+kind: Scenario
+metadata:
+  name: voice-question-card
+spec:
+  id: voice-question-card
+  task_type: shop
+  provider_group: voice
+  description: "On a voice call, the customer fills in the question card on their phone"
+
+  voice: customer
+  duplex:
+    timeout: 1m
+
+  client:
+    state:
+      location: {city: London, lat: 51.5, lng: -0.1}
+      page: /orders
+    tools:
+      get_location: {returns: state.location}
+      ask_questions: {answered_by: persona}
+      open_page:
+        sets: {page: args.path}
+        returns: {page: state.page}
+
+  turns:
+    - role: user
+      content: "Hi, which of your shops is nearest to me?"
+      client_state:
+        location: {city: Leeds, lat: 53.8, lng: -1.5}
+
+    # The persona speaks its lines, and enters its answers on the card.
+    - role: customer
+      persona: busy-customer
+      turns: 2
+
+  conversation_assertions:
+    - type: tool_result_includes
+      params: {tool: get_location, patterns: ["Leeds"]}
+      message: "Should use the phone's location"
+    - type: tool_result_includes
+      params: {tool: ask_questions, patterns: ["Mill Lane"]}
+      message: "Should be given what the customer entered"
+    - type: content_includes_any
+      params: {patterns: ["Mill Lane"]}
+      message: "Should confirm the address the customer entered on the card"

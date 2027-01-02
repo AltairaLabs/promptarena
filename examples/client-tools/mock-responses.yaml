@@ -53,3 +53,20 @@ scenarios:
                 - {id: time, text: "What time of day suits you?"}
       3: "Booked: 12 Mill Lane, Leeds, in the morning."
       4: "You're welcome!"
+
+  voice-question-card:
+    turns:
+      1:
+        tool_calls:
+          - name: "get_location"
+            arguments: {}
+      2: "You're near our Leeds shop. What can I do for you?"
+      3:
+        tool_calls:
+          - name: "ask_questions"
+            arguments:
+              questions:
+                - {id: address, text: "Where should we deliver it?"}
+                - {id: time, text: "What time of day suits you?"}
+      4: "Thanks, I have it from the card: 12 Mill Lane, Leeds, in the morning."
+      5: "You're welcome!"

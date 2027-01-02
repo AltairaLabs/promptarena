@@ -95,7 +95,30 @@ A tool with `mode: client` runs in the app, browser or device your agent talks t
 - **Failures are told apart.** If the persona's model is unavailable, the run is inconclusive. If the `client` block can't answer a call, for example because the call has no argument that `args.path` names, the run fails.
 - **Placeholders** from a [dataset](/arena/reference/config-schema/#data) or [`perturbations`](/arena/reference/config-schema/#perturbations) are filled in inside `client` and `client_state`, in every value but not in names. A filled-in value in `returns` or `sets` that starts with `state.` or `args.` is read as a path.
 - **What happened is recorded.** The [web UI](/arena/how-to/interfaces/use-the-web-ui/) shows the client's tool calls, state changes and final state on the run's **Client** tab. The JSON result holds the same under `Client`.
-- **Voice scenarios** (`duplex`) and objectives with `search` or `rewind` can't have a `client` block.
+- **Objectives** with `search` or `rewind` can't be used with a `client` block.
+
+## Use it in a voice scenario
+
+The `client` block means the same in a scenario with [`duplex`](/arena/reference/duplex-config/):
+
+```yaml
+duplex: {timeout: 1m}
+client:
+  state: {page: /orders}
+  tools:
+    ask_questions: {answered_by: persona}
+turns:
+  - role: customer
+    persona: busy-customer
+    turns: 2
+```
+
+- **The persona speaks its lines and writes its answers.** An answer to a tool is entered on the card, as on a phone during a call. It is never spoken.
+- **Recorded turns are scripted turns.** No persona is there to answer a tool.
+- **Latency.** The time the persona takes to answer is its model's, not a person's. A latency check on that turn can include it.
+- **Retries.** When the session drops and the scenario retries, the built-in client starts again from `client.state`. What the persona's answers cost in the first attempt still counts. An MCP client can't be reset, so once the run has used it, the run fails with the dropped session instead of retrying.
+
+`voice-question-card` in `examples/client-tools/` is a complete scenario.
 
 ## Use a real app as the client
 

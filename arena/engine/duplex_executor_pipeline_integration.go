@@ -83,7 +83,10 @@ func (de *DuplexConversationExecutor) executeDuplexConversation(
 		// Build and execute the duplex pipeline
 		// The session is created inside the pipeline by DuplexProviderStage,
 		// using system_prompt from PromptAssemblyStage metadata.
-		result = de.executeDuplexPipeline(ctx, req, streamProvider, emitter)
+		attemptCtx, stopAttempt := context.WithCancel(ctx)
+		result = de.executeDuplexPipeline(attemptCtx, req, streamProvider, emitter)
+		// A call the persona is still answering belongs to this attempt.
+		stopAttempt()
 
 		// Check if we should retry
 		if !result.Failed {
@@ -98,6 +101,12 @@ func (de *DuplexConversationExecutor) executeDuplexConversation(
 		}
 
 		if attempt < maxRetries {
+			if !req.Client.CanRestart() {
+				logger.Warn("Duplex conversation failed and is not retried: "+
+					"the run's client has been used and can't go back to how it started", "error", result.Error)
+				break
+			}
+			req.Client.Restart()
 			logger.Warn("Duplex conversation failed with recoverable error, will retry",
 				"attempt", attempt+1,
 				"max_retries", maxRetries,

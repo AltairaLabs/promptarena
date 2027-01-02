@@ -30,15 +30,62 @@ func messageOptions(ctx context.Context, req *TurnRequest) (*selfplay.GeneratorO
 	if nt, ok := req.Metadata["natural_termination_enabled"].(bool); ok && nt {
 		opts.NaturalTerminationEnabled = true
 	}
-	if req.Client != nil {
-		state, err := req.Client.State(ctx)
-		if err != nil {
-			return nil, err
-		}
-		opts.ClientContext = selfplay.ClientContext(state, req.Client.Earlier())
-		req.Client.ShowPersona(opts.ClientContext)
+	if err := ShowClient(ctx, req.Client, opts); err != nil {
+		return nil, err
 	}
 	return opts, nil
+}
+
+// ShowClient adds to opts, the options for the persona's next message, what
+// the run's client shows and what the persona has entered there. It does
+// nothing in a run without a client.
+func ShowClient(ctx context.Context, client *clientsim.Session, opts *selfplay.GeneratorOptions) error {
+	if client == nil {
+		return nil
+	}
+	state, err := client.State(ctx)
+	if err != nil {
+		return err
+	}
+	opts.ClientContext = selfplay.ClientContext(state, client.Earlier())
+	client.ShowPersona(opts.ClientContext)
+	return nil
+}
+
+// PersonaTurn is a turn whose user a persona plays.
+type PersonaTurn struct {
+	Persona    string
+	ScenarioID string
+	// Generator returns the persona's generator. It is called for each answer.
+	Generator func() (selfplay.Generator, error)
+	// Seen is the conversation as the persona sees it, up to and including the
+	// message the agent is replying to.
+	Seen []types.Message
+	// Options are the options its answers are generated with.
+	Options *selfplay.GeneratorOptions
+}
+
+// BeginPersonaTurn has the turn's persona answer the client tools the agent
+// calls from here on. It does nothing in a run without a client.
+func BeginPersonaTurn(ctx context.Context, client *clientsim.Session, turn *PersonaTurn) {
+	client.BeginTurn(ctx, func(
+		ctx context.Context, q clientsim.Question,
+	) (json.RawMessage, types.CostInfo, error) {
+		gen, err := turn.Generator()
+		if err != nil {
+			return nil, types.CostInfo{}, fmt.Errorf("failed to get content generator: %w", err)
+		}
+		persona, ok := gen.(selfplay.ToolAnswerer)
+		if !ok {
+			return nil, types.CostInfo{}, clientsim.Misuse(
+				fmt.Errorf("persona %s can't answer tools: its generator has no AnswerTool", turn.Persona))
+		}
+		reply, cost, err := persona.AnswerTool(ctx, turn.Seen, turn.ScenarioID, q, turn.Options)
+		if errors.Is(err, selfplay.ErrAnswerShape) {
+			err = clientsim.Misuse(err)
+		}
+		return reply, cost, err
+	})
 }
 
 // beginClientTurn has the turn's persona answer the client tools the agent
@@ -50,23 +97,13 @@ func (e *SelfPlayExecutor) beginClientTurn(
 	if req.Client == nil {
 		return
 	}
-	seen := append(slices.Clone(filterOutToolMessages(history)), *userMessage)
-	req.Client.BeginTurn(ctx, func(
-		ctx context.Context, q clientsim.Question,
-	) (json.RawMessage, types.CostInfo, error) {
-		gen, err := e.contentProvider.GetContentGenerator(req.SelfPlayRole, req.SelfPlayPersona)
-		if err != nil {
-			return nil, types.CostInfo{}, fmt.Errorf("failed to get content generator: %w", err)
-		}
-		persona, ok := gen.(selfplay.ToolAnswerer)
-		if !ok {
-			return nil, types.CostInfo{}, clientsim.Misuse(
-				fmt.Errorf("persona %s can't answer tools: its generator has no AnswerTool", req.SelfPlayPersona))
-		}
-		reply, cost, err := persona.AnswerTool(ctx, seen, req.Scenario.ID, q, generatorOptions(req))
-		if errors.Is(err, selfplay.ErrAnswerShape) {
-			err = clientsim.Misuse(err)
-		}
-		return reply, cost, err
+	BeginPersonaTurn(ctx, req.Client, &PersonaTurn{
+		Persona:    req.SelfPlayPersona,
+		ScenarioID: req.Scenario.ID,
+		Generator: func() (selfplay.Generator, error) {
+			return e.contentProvider.GetContentGenerator(req.SelfPlayRole, req.SelfPlayPersona)
+		},
+		Seen:    append(slices.Clone(filterOutToolMessages(history)), *userMessage),
+		Options: generatorOptions(req),
 	})
 }

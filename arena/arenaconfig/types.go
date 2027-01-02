@@ -773,7 +773,7 @@ type Scenario struct {
 	ToolResultTransforms []ToolResultTransform `json:"tool_result_transforms,omitempty" yaml:"tool_result_transforms,omitempty"` //nolint:lll
 
 	// Client simulates the user's side: the browser, phone or app that answers
-	// the agent's client-mode tools. Not for duplex scenarios.
+	// the agent's client-mode tools, in text and voice scenarios.
 	Client *ClientConfig `json:"client,omitempty" yaml:"client,omitempty"`
 
 	// Voice references an arena-level voice id (see Config.Voices) used to

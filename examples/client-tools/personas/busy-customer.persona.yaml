@@ -4,6 +4,7 @@ metadata:
   name: busy-customer
 spec:
   id: busy-customer
+  voice: customer # only in a voice scenario
   description: "A customer who wants a sofa delivered"
   system_template: |
     You are a customer using a shop's app on your phone. You bought a sofa and
