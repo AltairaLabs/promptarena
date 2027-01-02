@@ -21,8 +21,11 @@ import (
 // was shown.
 const DumpDirEnv = "PROMPTARENA_CLAUDE_CODE_DUMP"
 
-// Runner runs bin with args and stdin, returning its stdout and stderr.
-type Runner func(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error)
+// Runner runs bin with args and stdin, returning its stdout and stderr. It is
+// an alias of the type New has always taken, so that New's signature stays.
+type Runner = runner
+
+type runner func(ctx context.Context, bin string, args []string, stdin string) (stdout, stderr []byte, err error)
 
 // ExecRunner runs the CLI as a child process, in the temp directory so no
 // project's CLAUDE.md is picked up, and with no Anthropic API credential in
