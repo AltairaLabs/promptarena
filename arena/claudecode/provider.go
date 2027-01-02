@@ -89,7 +89,7 @@ type Provider struct {
 	sessions *sessionStore
 }
 
-// Option changes how a Provider built with New runs the CLI.
+// Option changes how a Provider built with NewWithOptions runs the CLI.
 type Option func(*Provider)
 
 // WithAttempts sets how many times a call runs the CLI before it gives up: 3
@@ -101,7 +101,12 @@ func WithAttempts(n int) Option {
 // New builds a Provider that runs bin through run, or through ExecRunner when
 // run is nil. It does not check that bin exists; a call that cannot start it
 // fails. effort may be empty, in which case Claude Code's own default applies.
-func New(id, model, effort, bin string, run Runner, opts ...Option) *Provider {
+func New(id, model, effort, bin string, run runner) *Provider {
+	return NewWithOptions(id, model, effort, bin, run)
+}
+
+// NewWithOptions is New with options.
+func NewWithOptions(id, model, effort, bin string, run Runner, opts ...Option) *Provider {
 	if run == nil {
 		run = ExecRunner
 	}

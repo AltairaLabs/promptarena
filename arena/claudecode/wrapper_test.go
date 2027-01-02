@@ -64,7 +64,7 @@ func TestCall_ItsSessionIsRemovedOnClose(t *testing.T) {
 func TestWithAttempts(t *testing.T) {
 	for attempts, want := range map[int]int{1: 1, 0: 1, -2: 1} {
 		calls := 0
-		p := claudecode.New("cc", "m", "", "claude",
+		p := claudecode.NewWithOptions("cc", "m", "", "claude",
 			func(context.Context, string, []string, string) ([]byte, []byte, error) {
 				calls++
 				return nil, []byte("boom"), errors.New("exit 1")
@@ -85,7 +85,7 @@ func TestNew_DefaultRunnerStartsTheBinary(t *testing.T) {
 	require.NoError(t, err)
 	assert.Equal(t, "from the cli", out.Text())
 
-	missing := claudecode.New("cc", "m", "", filepath.Join(t.TempDir(), "none"), nil, claudecode.WithAttempts(1))
+	missing := claudecode.NewWithOptions("cc", "m", "", filepath.Join(t.TempDir(), "none"), nil, claudecode.WithAttempts(1))
 	_, err = missing.Call(t.Context(), "s", "p", "")
 	assert.ErrorContains(t, err, "no such file")
 }
